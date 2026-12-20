@@ -2,7 +2,7 @@
 
 Fly alongside a spacecraft, design a constellation and see how orbit choices affect coverage, radiation dose and power. Analyze missions in your browser with Studio and replay them with scripts.
 
-[Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Scripting](#scripts-and-trade-studies)
+[Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Scripting](#scripts-and-trade-studies) · [Films](#film)
 
 [![The International Space Station above Earth's blue horizon in Orbital Field](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
 
@@ -594,30 +594,31 @@ curl.exe -X POST http://127.0.0.1:4173/api/elements `
 
 ## Film
 
-[Compare distant terrain](output/horizon-detail.html). Drag the divider between two renders of the same ISS view. Clouds and their shadows are hidden in both frames to isolate surface detail.
+Select a title to **download the 1080p MP4**, then open it in a browser or video player. Sign in to GitHub with access to this private repository. You can also [browse all film downloads](https://github.com/nsspencer/orbital-field/releases/tag/orbital-field-films-v1).
 
-[Compare city lights under clouds](output/city-lights-through-clouds.html). Drag the divider to compare both renderers using the same GOES East scan over Northern Virginia and Washington, DC. Switch to the simulated layers to isolate the effect of cloud thickness.
+| Film | Length | What to look for |
+| --- | ---: | --- |
+| [Himalayas and Andes](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-relief.mp4) | 12 s | Terrain from the ISS at 24× on December 14, 2026. |
+| [ISS sunrise](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-atmosphere.mp4) | 15 s | Ocean reflections, cloud depth and exposure as the station crosses into sunlight at 24× on December 14, 2026. |
+| [Light and Motion](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-light-and-motion.mp4) | 23 s | Sunrise with the ISS, clouds under GRAB-1 and dusk with Tiangong at 24× on December 13, 2026. |
+| [Earthshine and ocean glint](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-earthshine.mp4) | 21 s | Follow the ISS, Starlink and Tiangong at 24×. A manual orbit around Hubble frames the glint over the Pacific. |
+| [ISS solar tracking](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/solar-tracking.mp4) | 14 s | About 22 minutes of solar array motion at 96×. |
+| [GRAB-1 in orbit](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/grab-1-flight.mp4) | 14 s | A full look around the model during a daylight pass. |
+| [ISS flyaround](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-orbit.mp4) | 25 s | One turn around the ISS, then shorter arcs around Hubble and Tiangong in daylight. |
+| [Lightning and attitude control](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-lightning.mp4) | 14 s | NOAA lightning over replayed Starlink passes, followed by a switch from LVLH to Sun pointing and back. The lightning and orbit clocks differ. |
+| [Four passes in changing light](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbit-light.mp4) | 21 s | Starlink from dawn through night at 24×. |
+| [Sky atlas](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-field.mp4) | 20 s | Eight simulated minutes using the live display’s SGP4 engine and renderer. [Download a still](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-field.png). |
+| [Starlink ride-along](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-ride.mp4) | 13 s | From the sky atlas into orbit, through day and night, and back to the ground. |
 
-[Fly over the Himalayas and Andes](output/iss-relief.mp4). This 12-second 1080p preview shows the terrain from the ISS with 24× playback at selected times on December 14, 2026. The clouds use the weather feed at recording time.
+These recordings use selected simulated passes and the catalog and weather imagery available at recording time. The two sky atlas recordings hide the original observer label and coordinates.
 
-[Watch the ISS cross into sunlight](output/iss-atmosphere.mp4). This 15-second, 1080p preview shows cloud depth, ocean reflections and exposure adapting at sunrise. It uses 24× playback at selected times on December 14, 2026 and weather imagery available at recording time.
+### Interactive comparisons
 
-[Watch Light and Motion](output/orbital-light-and-motion.mp4). This 23-second, 1080p preview follows the ISS through sunrise and daylight, passes over clouds with GRAB-1 and closes at dusk with Tiangong. The footage uses 24× playback at selected times on December 13, 2026. Cloud imagery comes from the feed at recording time.
+Download either HTML file and open it locally in a browser. Drag the divider to compare the two views.
 
-[Watch Earthshine and ocean glint](output/orbital-earthshine.mp4). The 21-second, 1080p preview follows the ISS, Hubble, Starlink and Tiangong at 24× orbital speed. The Hubble shot uses manual orbit to frame the glint over the Pacific. The other shots use the automatic chase camera.
+- [Distant terrain](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/horizon-detail.html) shows the same ISS view with clouds and their shadows hidden to isolate surface detail.
+- [City lights under clouds](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/city-lights-through-clouds.html) uses the same GOES East scan over Northern Virginia and Washington, DC. Switch to the simulated layers to isolate the effect of cloud thickness.
 
-[Watch the ISS arrays track the Sun](output/solar-tracking.mp4). This 14-second, 1080p time-lapse shows about 22 minutes of orbit at 96× speed.
-
-[Watch GRAB-1 in orbit](output/grab-1-flight.mp4). The 14-second, 1080p recording circles the model during a daylight pass.
-
-[Watch the ISS flyaround](output/iss-orbit.mp4). The 25-second, 1080p recording follows a full turn around the station and shorter arcs around Hubble and Tiangong. The viewer replays selected daylight passes for the recording.
-
-[Watch lightning and attitude control](output/orbital-lightning.mp4). This 14-second, 1080p preview places real NOAA observations over replayed Starlink passes to show the flashes at night and the turn from LVLH to Sun pointing and back in daylight. The lightning and simulated orbit clocks differ.
-
-[See four passes in changing light](output/orbit-light.mp4). This 21-second, 1080p preview replays Starlink passes at 24× from dawn through night. Cloud coverage uses the latest available weather at recording time throughout the film.
-
-[Play the 1080p film](output/orbital-field.mp4) or [view a still](output/orbital-field.png). The 20-second film advances through eight simulated minutes using the same SGP4 engine and renderer as the live display. It uses the catalog snapshots available at recording time.
-
-[Watch the ride-along preview](output/orbital-ride.mp4) to see the departure, daytime and nighttime Starlink passes, and the return to the sky atlas.
+### Record the sky atlas
 
 Run `npm ci` with development dependencies, then `npm run render` to render again. The recorder uses an installed Chrome or Edge browser and FFmpeg from the project dependencies. Set `CHROME_PATH` if your browser is installed in a different location. Pass `-- --time=2026-12-13T15:55:00Z` to choose the opening time.
