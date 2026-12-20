@@ -600,10 +600,10 @@ Select a title to **download the 1080p MP4**, then open it in a browser or video
 | --- | ---: | --- |
 | [Himalayas and Andes](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-relief.mp4) | 12 s | Terrain from the ISS at 24× on December 14, 2026. |
 | [ISS sunrise](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-atmosphere.mp4) | 15 s | Ocean reflections, cloud depth and exposure as the station crosses into sunlight at 24× on December 14, 2026. |
-| [Light and Motion](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-light-and-motion.mp4) | 23 s | Sunrise with the ISS, clouds under GRAB-1 and dusk with Tiangong at 24× on December 13, 2026. |
+| [Light and Motion](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-light-and-motion-sunlight.mp4) | 23 s | Sunrise with the ISS, clouds under GRAB-1 and dusk with Tiangong at 24× on December 13, 2026. |
 | [Earthshine and ocean glint](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-earthshine.mp4) | 21 s | Follow the ISS, Starlink and Tiangong at 24×. A manual orbit around Hubble frames the glint over the Pacific. |
 | [ISS solar tracking](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/solar-tracking.mp4) | 14 s | About 22 minutes of solar array motion at 96×. |
-| [GRAB-1 in orbit](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/grab-1-flight.mp4) | 14 s | A full look around the model during a daylight pass. |
+| [GRAB-1 in orbit](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/grab-1-sunlight.mp4) | 14 s | A full look around the model during a daylight pass. |
 | [ISS flyaround](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-orbit.mp4) | 25 s | One turn around the ISS, then shorter arcs around Hubble and Tiangong in daylight. |
 | [Lightning and attitude control](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-lightning.mp4) | 14 s | NOAA lightning over replayed Starlink passes, followed by a switch from LVLH to Sun pointing and back. The lightning and orbit clocks differ. |
 | [Four passes in changing light](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbit-light.mp4) | 21 s | Starlink from dawn through night at 24×. |
