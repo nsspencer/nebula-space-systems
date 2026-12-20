@@ -1,10 +1,45 @@
 # Orbital Field
 
-Explore live satellites in 3D or on a map, design missions in Studio, and inspect or replay the analysis with scripts. The browser runs the mission analysis. The Node.js service supplies the application, catalogs and imagery.
+Fly alongside the International Space Station, track satellites over your location, or design a constellation in Studio. Run mission analysis in your browser and replay it with scripts.
+
+[Quick start](#quick-start) · [Studio guide](STUDIO.md) · [Scripting](SCRIPT-EDITOR.md) · [Automation](AUTOMATION.md)
+
+[![Orbital Field ride-along view of the International Space Station above Earth's blue horizon](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/crosswind-orbits.jpg"><img src="docs/screenshots/crosswind-orbits.jpg" alt="Three color-coded orbital planes crossing above the Americas at dusk" width="100%"></a>
+      <br><strong>Orbit geometry</strong><br>Compare three orbital planes in the Crosswind relay constellation.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/crosswind-ground-tracks.jpg"><img src="docs/screenshots/crosswind-ground-tracks.jpg" alt="Crosswind ground tracks across a world map with clouds and city lights" width="100%"></a>
+      <br><strong>Ground tracks</strong><br>Switch to the map to see where the same spacecraft pass overhead.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/greenwich-sky.jpg"><img src="docs/screenshots/greenwich-sky.jpg" alt="Circular sky chart with golden satellite trails above Greenwich" width="100%"></a>
+      <br><strong>Sky over Greenwich</strong><br>Trace the paths of 992 satellites above the local horizon.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/iss-doppler.jpg"><img src="docs/screenshots/iss-doppler.jpg" alt="Red and blue Doppler footprint over Europe beside the frequency shift curve for an ISS pass" width="100%"></a>
+      <br><strong>Doppler at 2.2 GHz</strong><br>Watch the frequency shift change sign as the ISS passes Greenwich.
+    </td>
+  </tr>
+</table>
+
+### A day in orbit with Aurora
+
+Compare six ground contact windows with solar array output and battery charge on a shared 24-hour timeline.
+
+[![Aurora ocean survey mission in Studio with station elevation, access above five degrees, array generation and battery charge plotted together](docs/screenshots/aurora-power-and-contact.jpg)](docs/screenshots/aurora-power-and-contact.jpg)
+
+These in-app screenshots use bundled orbital elements and sample missions. Select any image to open it at full size.
 
 ## Quick start
 
-Install Node.js 22 or later. From the cloned directory run
+The Node.js service supplies the application, catalogs and imagery. Install Node.js 22 or later. From the cloned directory run
 
 ```sh
 npm ci
