@@ -1,41 +1,35 @@
 # Orbital Field
 
-Fly alongside the International Space Station, track satellites over your location, or design a constellation in Studio. Run mission analysis in your browser and replay it with scripts.
+Fly alongside a spacecraft, design a constellation and see how orbit choices affect coverage, radiation dose and power. Analyze missions in your browser with Studio and replay them with scripts.
 
-[Quick start](#quick-start) · [Studio guide](STUDIO.md) · [Scripting](SCRIPT-EDITOR.md) · [Automation](AUTOMATION.md)
+[Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Scripting](#scripts-and-trade-studies)
 
-[![Orbital Field ride-along view of the International Space Station above Earth's blue horizon](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
+[![The International Space Station above Earth's blue horizon in Orbital Field](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/crosswind-orbits.jpg"><img src="docs/screenshots/crosswind-orbits.jpg" alt="Three color-coded orbital planes crossing above the Americas at dusk" width="100%"></a>
-      <br><strong>Orbit geometry</strong><br>Compare three orbital planes in the Crosswind relay constellation.
+      <a href="docs/screenshots/crosswind-coverage.gif"><img src="docs/screenshots/crosswind-coverage.gif" alt="Camera orbiting a globe with an orange and violet coverage layer and three orbital planes" width="100%"></a>
+      <br><strong>3D coverage</strong><br>Rotate the globe to find where the 12-satellite constellation offers the most coverage.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/crosswind-ground-tracks.jpg"><img src="docs/screenshots/crosswind-ground-tracks.jpg" alt="Crosswind ground tracks across a world map with clouds and city lights" width="100%"></a>
-      <br><strong>Ground tracks</strong><br>Switch to the map to see where the same spacecraft pass overhead.
+      <a href="docs/screenshots/crosswind-coverage-map.jpg"><img src="docs/screenshots/crosswind-coverage-map.jpg" alt="The same two-hour coverage result on a world map with three ground tracks" width="100%"></a>
+      <br><strong>2D coverage</strong><br>Trace the same orbits on a flat map. Brighter areas have longer access.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/greenwich-sky.jpg"><img src="docs/screenshots/greenwich-sky.jpg" alt="Circular sky chart with golden satellite trails above Greenwich" width="100%"></a>
-      <br><strong>Sky over Greenwich</strong><br>Trace the paths of 992 satellites above the local horizon.
+      <a href="docs/screenshots/dose-comparison.jpg"><img src="docs/screenshots/dose-comparison.jpg" alt="Seven curves comparing total ionizing dose at increasing aluminum thicknesses" width="100%"></a>
+      <br><strong>Radiation and shielding</strong><br>Compare total ionizing dose (TID) across seven orbits as you add aluminum shielding.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/iss-doppler.jpg"><img src="docs/screenshots/iss-doppler.jpg" alt="Red and blue Doppler footprint over Europe beside the frequency shift curve for an ISS pass" width="100%"></a>
-      <br><strong>Doppler at 2.2 GHz</strong><br>Watch the frequency shift change sign as the ISS passes Greenwich.
+      <a href="docs/screenshots/meridian-hinge.gif"><img src="docs/screenshots/meridian-hinge.gif" alt="A solar panel rotates around its hinge as center of mass and GNSS clearance update" width="100%"></a>
+      <br><strong>3D spacecraft geometry</strong><br>Sweep the solar array through its travel and watch the center of mass and antenna clearance change.
     </td>
   </tr>
 </table>
 
-### A day in orbit with Aurora
-
-Compare six ground contact windows with solar array output and battery charge on a shared 24-hour timeline.
-
-[![Aurora ocean survey mission in Studio with station elevation, access above five degrees, array generation and battery charge plotted together](docs/screenshots/aurora-power-and-contact.jpg)](docs/screenshots/aurora-power-and-contact.jpg)
-
-These in-app screenshots use bundled orbital elements and sample missions. Select any image to open it at full size.
+Select any image for the full-size view. These captures use sample missions, bundled orbital elements and selected catalog subsets. The coverage animation moves the camera around a fixed two-hour result.
 
 ## Quick start
 
@@ -63,19 +57,87 @@ Start with the [live globe](http://127.0.0.1:4173/) or an [empty analysis worksp
 - [Flight and solver accuracy](MODEL-ACCURACY.md) · [GMAT replay](GMAT-CHECKS.md) · [MMS-1](output/HEO-check/README.md) · [BeiDou GEO](output/GEO-check/README.md) · [Station tracking](TRACKING-LAGEOS.md) · [Annual orbit comparison](output/Annual-resolution/Orbit-forecasts.html) · [Prior tracking calibration](output/Flight-followup/README.md) · [Tracking gaps](output/GEO-followup/C62.html)
 - [Missions built through the GUI](MISSION-MATRIX.md) · [Desktop benchmark](output/Device-checks/README.md) · [Run a device check](http://127.0.0.1:4173/?studio=device-test) · [Client and server responsibilities](output/Release/Client-side.md) · [Release checks](RELEASE-CHECKS.md)
 
-### Example projects and reference material
+## Example projects and reference material
+
+[Start here · What Orbital Field does, how it works and where its predictions fall short](PROJECT-GUIDE.md) · [Engineering checklist](STUDIO-ENGINEERING-CHECKLIST.md)
+
+[Studio guide](http://127.0.0.1:4173/?studio=aurora&tool=guide) · [Quantity explorer](http://127.0.0.1:4173/?studio=aurora&tool=explore) · [Spacecraft systems](http://127.0.0.1:4173/?studio=systems) · [Benchmarks](http://127.0.0.1:4173/?studio=aurora&tool=compute) · [Validation](http://127.0.0.1:4173/?studio=aurora&tool=validation)
+
+[Spacecraft](#spacecraft-systems) · [Navigation](#navigation-and-timing) · [Radiation](#radiation-and-shielding) · [RF](#radio-frequency-analysis) · [Earth observation](#earth-observation) · [Live sky](#live-sky)
+
+### Spacecraft systems
+
+Meridian misses a delivery requirement even though its battery stays above 69%. Use the activity timeline to investigate the shortfall, then inspect individual components in the spacecraft model.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/meridian-requirements.jpg"><img src="docs/screenshots/meridian-requirements.jpg" alt="Mission engineering overview with 40 of 52 products delivered and the activity timeline below" width="100%"></a>
+      <br><strong>Mission review</strong><br>Read the failed requirement alongside power, sunlight and contact history.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/meridian-battery.jpg"><img src="docs/screenshots/meridian-battery.jpg" alt="Selected battery inside a transparent spacecraft bus with component positions and a scale bar" width="100%"></a>
+      <br><strong>Inside the bus</strong><br>Select the battery to see its mass and position relative to the bus axes.
+    </td>
+  </tr>
+</table>
 
 [Meridian flight](http://127.0.0.1:4173/?studio=meridian-flight) · [Shared stations](http://127.0.0.1:4173/?studio=meridian-network) · [Reference](http://127.0.0.1:4173/?studio=integrated) · [Mission engineering guide](MISSION-ENGINEERING.md) · [Twelve-phase checklist](MERIDIAN-SYSTEMS.md)
+
+### Navigation and timing
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/gnss-fix.jpg"><img src="docs/screenshots/gnss-fix.jpg" alt="Sky plot and measurements from nine simulated GNSS signals at the Atlantic buoy" width="100%"></a>
+      <br><strong>A single position fix</strong><br>Inspect the satellites used for one fix, down to the pseudorange and Doppler of each signal.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/clock-comparison.jpg"><img src="docs/screenshots/clock-comparison.jpg" alt="Free-running time error and two timing residuals during a simulated GNSS interruption" width="100%"></a>
+      <br><strong>Clock holdover</strong><br>Follow the clock through a planned outage and compare GNSS and time-transfer residuals.
+    </td>
+  </tr>
+</table>
 
 [Meridian GNSS antenna trade](http://127.0.0.1:4173/?studio=meridian) · [11 installations and independent validation](MERIDIAN.md) · [Mount and receiver settings](PNT-HARDWARE.md) · [Attitude and antenna motion](PNT-POSE.md)
 
 [Navigation and timing · open the Meridian studies](http://127.0.0.1:4173/?studio=pnt) · [PNT design guide and worked examples](PNT.md) · [Clock stability](PNT-CLOCK.md) · [GNSS](PNT-GNSS.md) · [Time transfer](PNT-TRANSFER.md)
 
+### Radiation and shielding
+
+For the 550 km broadband case, the example estimates **3.237 krad(Si)** behind **2.54 mm of aluminum** over three years. This screening calculation projects one day of trapped-belt exposure across the mission using AE8 MAX and AP8 MIN. It excludes solar particle events and long-term orbit evolution.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/tid-shielding.jpg"><img src="docs/screenshots/tid-shielding.jpg" alt="Logarithmic dose versus aluminum thickness chart separating electrons, bremsstrahlung and trapped protons" width="100%"></a>
+      <br><strong>Dose at depth</strong><br>Compare the contribution of each source with the total dose and the design budget.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/tid-ground-track.jpg"><img src="docs/screenshots/tid-ground-track.jpg" alt="Trapped dose rate along one day of ground tracks with bright bands at high latitudes" width="100%"></a>
+      <br><strong>Dose rate along the orbit</strong><br>Locate the short stretches of a pass that drive exposure. The map shows the simulated day.
+    </td>
+  </tr>
+</table>
+
+[Device effects and assumptions](RADIATION-EFFECTS.md) · [AE9/AP9 reference workflow](RADIATION-IRENE.md)
+
 [Radiation environment · open the seven-orbit study](http://127.0.0.1:4173/?studio=radiation) · [150-day reference study](http://127.0.0.1:4173/?studio=polar-reference) · [Shielding, lifetime and numerical benchmarks](output/Radiation/README.md) · [AE9/AP9 exchange](RADIATION-EPHEMERIS.md)
 
-[Start here · What Orbital Field does, how it works and where its predictions fall short](PROJECT-GUIDE.md) · [Engineering checklist](STUDIO-ENGINEERING-CHECKLIST.md)
+### Radio frequency analysis
 
-[Studio guide](http://127.0.0.1:4173/?studio=aurora&tool=guide) · [Quantity explorer](http://127.0.0.1:4173/?studio=aurora&tool=explore) · [Spacecraft systems](http://127.0.0.1:4173/?studio=systems) · [Benchmarks](http://127.0.0.1:4173/?studio=aurora&tool=compute) · [Validation](http://127.0.0.1:4173/?studio=aurora&tool=validation)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/aster-spectrum.jpg"><img src="docs/screenshots/aster-spectrum.jpg" alt="Spectrum centered on 2200 MHz with a calibration signal, reference carrier and waterfall" width="100%"></a>
+      <br><strong>Spectrum analyzer</strong><br>Watch the carriers drift through the receiver band during a simulated pass.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/aster-sinr.jpg"><img src="docs/screenshots/aster-sinr.jpg" alt="Map of the in-band carrier to noise plus interference ratio around an equatorial test beacon" width="100%"></a>
+      <br><strong>RF coverage</strong><br>See how the signal compares with noise and interference across a grid of locations.
+    </td>
+  </tr>
+</table>
 
 [Explore Kestrel and adjust the lock requirement](http://127.0.0.1:4173/kestrel/index.html) · [Run the paired study](http://127.0.0.1:4173/?studio=kestrel&result=channels) · [Kestrel scenario and results](output/Kestrel/README.md) · [Export settings](STUDIO-EXPORT.md) · [RF export guide](RF-EXPORT.md)
 
@@ -87,15 +149,38 @@ Start with the [live globe](http://127.0.0.1:4173/) or an [empty analysis worksp
 
 [Open the Aster RF laboratory](http://127.0.0.1:4173/?studio=aster-rf) · [Build a link and compare antenna designs](RF-LAB.md) · [Independent RF comparison](validation/RF.md)
 
+### Earth observation
+
+Tidewatch’s daylight imaging study reaches **105 of 120 grid cells** in the Chesapeake region. The covered cells represent **87.335% of the sampled area** after area weighting.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/tidewatch-map.jpg"><img src="docs/screenshots/tidewatch-map.jpg" alt="Green and orange grid of daylight imaging opportunities around Wallops in the Chesapeake region" width="100%"></a>
+      <br><strong>Where did the sensor miss?</strong><br>The orange cells had no qualifying opportunity during the study.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/tidewatch-histogram.jpg"><img src="docs/screenshots/tidewatch-histogram.jpg" alt="Distribution of cells by zero, one or two imaging opportunities" width="100%"></a>
+      <br><strong>How often did it pass?</strong><br>Switch to the histogram to see how much of the region received repeat access.
+    </td>
+  </tr>
+</table>
+
 [Open the Tidewatch fleet study](http://127.0.0.1:4173/?studio=tidewatch-fleet-study) · [Compare six designs](UNIFIED-STUDY.md) · [Roadmap acceptance results and remaining gaps](STK-PARITY-STATUS.md)
 
 [Tidewatch Advanced](http://127.0.0.1:4173/?studio=tidewatch-advanced) · [Interactive Orekit comparison](http://127.0.0.1:4173/tidewatch-validation.html) · [Methods, assumptions and replay](validation/TIDEWATCH.md)
 
 [Open Tidewatch on the home network](http://127.0.0.1:4173/?studio=tidewatch-selected) or [follow the mission walkthrough](TIDEWATCH.md). Inspect the two burns, camera, daylight coverage and station access, then rerun the 15-case design study in your browser.
 
+### Live sky
+
 [Live explorer](http://127.0.0.1:4173/) opens the 3D globe with the updating catalog and weather. Use **2D Map**, **Sky**, **Find**, **Sites** or **Access** for quick exploration. **Analysis** opens the [scenario workspace](http://127.0.0.1:4173/?mode=analysis). Each project has an independent epoch, clock, set of objects, viewer windows and results. See the [mission analysis roadmap](MISSION-ROADMAP.md) for assumptions and validation goals.
 
 The [local sky atlas](http://127.0.0.1:4173/?view=sky) projects the objects above your geometric horizon onto a compass. The rim is 0° of elevation and the center is the zenith. Gold marks objects receiving some sunlight. Blue marks objects in full Earth shadow. The tracked objects include payloads, rocket bodies and debris. Sunlight and geometric elevation alone do not predict naked-eye visibility.
+
+**Above Greenwich** · The sky chart shows 992 satellites above the geometric horizon at this instant. The trails show apparent motion. Use the sunlight filter to narrow the selection.
+
+[![Circular sky chart with gold satellite trails, the Sun and Moon over Greenwich](docs/screenshots/greenwich-sky.jpg)](docs/screenshots/greenwich-sky.jpg)
 
 The gold Sun and silver-blue Moon markers use topocentric positions for the selected observer and the display clock. When a body is below the geometric horizon, its dimmed symbol sits at its compass bearing on the rim. [Astronomy Engine](https://github.com/cosinekitty/astronomy)
 
@@ -115,7 +200,45 @@ Create a scenario with **Analysis**, set the UTC epoch and interval, then use **
 
 Choose **Analysis → Build analysis** or select an object and choose **Use in calculation**. Search for an operation, connect its inputs and use the result in another calculation. **Formula** combines named scalar values with arithmetic, functions and comparisons. Preview the channels, then choose a plot, table, event list or spatial map. **Save as tool** lets you reuse the analysis with different objects and parameters. The [builder guide](STUDIO.md#calculation-builder) walks through a complete example.
 
+In this Aurora example, the formula subtracts satellite altitude from slant range while the spacecraft is above the station’s horizon. The resulting peaks line up with passes.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/path-formula.jpg"><img src="docs/screenshots/path-formula.jpg" alt="Calculation builder combining elevation, slant range and geodetic altitude in a conditional expression" width="100%"></a>
+      <br><strong>Define a quantity</strong><br>Choose inputs, write a formula and set the output unit.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/path-report.jpg"><img src="docs/screenshots/path-report.jpg" alt="Three time series showing altitude, slant range and the calculated excess path" width="100%"></a>
+      <br><strong>Plot it with its inputs</strong><br>Compare all three channels at the same scenario time.
+    </td>
+  </tr>
+</table>
+
+### A day in orbit with Aurora
+
+Compare six ground contact windows with solar array output and battery charge on a shared 24-hour timeline.
+
+[![Aurora ocean survey with station elevation, access above five degrees, solar generation and battery charge plotted together](docs/screenshots/aurora-power-and-contact.jpg)](docs/screenshots/aurora-power-and-contact.jpg)
+
 [Open the builder with Aurora](http://127.0.0.1:4173/?studio=aurora&builder=1) to try the tools with synthetic objects. Open the [optional Aurora demo](http://127.0.0.1:4173/?studio=aurora) to explore an existing analysis. Click an event to move the scene to that time. Select **Dependencies** to see where the displayed results come from. Open **Parameter study → Battery sizing → Run study** to compare twelve simulated designs. The [Studio guide](STUDIO.md) covers object editing, charts, spatial analysis, automation, and the model limits.
+
+### Scripts and trade studies
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/battery-study.jpg"><img src="docs/screenshots/battery-study.jpg" alt="A twelve-case parameter study plotting minimum battery charge against solar array area" width="100%"></a>
+      <br><strong>Battery sizing</strong><br>Five of twelve designs meet the example requirements. Open a candidate as a scenario to inspect the trade.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/script-console.jpg"><img src="docs/screenshots/script-console.jpg" alt="Expanded script console with a named function and the result of a two-step preview" width="100%"></a>
+      <br><strong>Script preview</strong><br>Step through a station definition and inspect the returned object before applying edits.
+    </td>
+  </tr>
+</table>
+
+[Studio script editor](SCRIPT-EDITOR.md) · [Automation guide](AUTOMATION.md) · [Parameter studies](LAB-TRADES.md)
 
 Run `node examples/studio.mjs` for the same contact, power, grid and design calculations offline. Use `python examples/aurora.py` for the [Python API](PYTHON.md). For numerical orbit configuration and uncertainty, see the [advanced force model](FORCES.md).
 
@@ -135,9 +258,45 @@ From the globe, click **Scenarios** under the Orbital Field title. On a phone, t
 
 Choose **New scenario**. Enter UTC start and stop times at least one minute apart. For longer runs, choose **90 d**, **365 d** or enter a custom stop date. In Studio, click the clock to jump to a precise UTC instant. **Spacecraft** pins the exact selected or searched elements. **Update elements** checks catalog objects for newer epochs. **Targets** accepts named coordinates and ellipsoid height or a point picked on Earth. Select the spacecraft and target that should open with the scenario. Use **Start scenario** or **Save a copy**. Click a saved name to reopen it. Use **Leave scenario** to return to the live catalog and your personal observing point.
 
+[![Petrel spacecraft builder with a 550 km orbit previewed in 3D and as a 2D ground track](docs/screenshots/orbit-design.jpg)](docs/screenshots/orbit-design.jpg)
+
 **Design spacecraft** accepts circular and elliptical altitude inputs, classical Keplerian elements with mean or true anomaly, Cartesian position and velocity in TEME or ECEF, a TLE pair, a single SGP4 OMM JSON object or a sampled trajectory. Designed orbits support two-body, numerical J2 and numerical J2 + J3 models. Sample CSV columns are `time,x,y,z,vx,vy,vz` in UTC, TEME km and km/s. Times can be ISO UTC or Unix milliseconds. JSON accepts the same seven columns in each sample array. A supplied time series uses cubic Hermite interpolation and ends at its last sample. Use **Sites → New mission** to include an illustrative departure or provide recorded ascent states. All pre-insertion motion is excluded from access and lighting studies.
 
+**Preview a maneuver sequence** · Petrel raises its apogee, coasts and circularizes near 900 km. The animation scrubs through the planned sequence. The orange diamonds mark burns in both projections.
+
+[![Orbit builder stepping through the burns and coast of a two-impulse orbit raise](docs/screenshots/orbit-raise.gif)](docs/screenshots/orbit-raise.gif)
+
+### Constellation coverage
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/crosswind-orbits.jpg"><img src="docs/screenshots/crosswind-orbits.jpg" alt="Three color-coded orbital planes above the Americas at dusk" width="100%"></a>
+      <br><strong>Crosswind in 3D</strong><br>Compare the three orbital planes of the relay constellation.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/crosswind-ground-tracks.jpg"><img src="docs/screenshots/crosswind-ground-tracks.jpg" alt="Three matching ground tracks over clouds and city lights on the world map" width="100%"></a>
+      <br><strong>Ground tracks</strong><br>Follow one member of each plane over the rotating Earth.
+    </td>
+  </tr>
+</table>
+
 **Coverage** stores separate named definitions. Choose the spacecraft and targets, time span, sensor, required count and figures for each definition. For a polygon, enter one longitude, latitude pair per line. Grid inclusion tests cell centers. Use a finer grid for small regions. Named points use refined events. The global percentage is the time average of the fraction of sampled surface area meeting the selected simultaneous access count. When using targets alone each target has equal weight. Coverage is geometric and excludes weather, terrain and link budgets. A sensor pointed at a target assumes independent, unconstrained steering for that observation.
+
+To display a result on Earth, open a coverage map, enable **2D / 3D layer**, then choose **Style**. The Crosswind run uses 12 spacecraft, a 12° elevation mask, a 2.5° grid and 60-second samples over two hours. Each cell shows the percentage of samples with at least one spacecraft in view.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/coverage-style.jpg"><img src="docs/screenshots/coverage-style.jpg" alt="Earth layers panel showing opacity, fill, color palette and export settings over a coverage grid" width="100%"></a>
+      <br><strong>Style the layer</strong><br>Adjust opacity, interpolation and scale, or export the map as a PNG.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/coverage-viridis.jpg"><img src="docs/screenshots/coverage-viridis.jpg" alt="Global coverage map recolored with a blue, green and yellow Viridis scale" width="100%"></a>
+      <br><strong>Compare palettes</strong><br>The same result with Viridis keeps the coastlines and ground tracks visible.
+    </td>
+  </tr>
+</table>
 
 Scenarios and reports stay in IndexedDB on this browser and origin. A LAN address and localhost use separate libraries. Private export is off by default. A public scenario file omits ground points, camera, study settings and trajectories with ascent or sampled states. Review any names and orbital elements before sharing. A full report includes exact inputs, timestamps, models, assumptions and results. Pinned results remain unchanged when you edit a scenario or refresh a catalog.
 
@@ -160,6 +319,19 @@ Select a satellite on the globe or 2D map and choose **Footprint**. Try the [ISS
 
 **CSV** exports all three signals, range, range rate, angles and coverage flags for the displayed time window. For a fixed epoch, multiple receiver locations or reusable analysis components, see [Footprints and receiver plots in Studio](STUDIO.md#footprints-and-receiver-plots).
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/iss-doppler.jpg"><img src="docs/screenshots/iss-doppler.jpg" alt="Red and blue Doppler footprint over Europe beside the frequency shift curve for an ISS pass" width="100%"></a>
+      <br><strong>Doppler at 2.2 GHz</strong><br>See the frequency shift change sign as the ISS passes Greenwich.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/iss-doppler-map.jpg"><img src="docs/screenshots/iss-doppler-map.jpg" alt="Map with ISS ground track, Doppler footprint and the receiver plot at the same epoch" width="100%"></a>
+      <br><strong>Receiver view</strong><br>Switch projections to put the same pass and receiver reading in geographic context.
+    </td>
+  </tr>
+</table>
+
 ## Orbit Earth
 
 Use **Layers** in Live or **View settings** in Studio to adjust motion trails, selected paths, map layers and on-screen values. See [Viewer graphics](VIEWER-GRAPHICS.md) for Workbench readouts, visibility conditions, scripting and the next visualization priorities.
@@ -180,6 +352,19 @@ At 24× and 360× the globe calculates upcoming positions in advance. If the dev
 
 ### Launch sites
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/launch-site-directory.jpg"><img src="docs/screenshots/launch-site-directory.jpg" alt="Launch site markers and clusters along the Gulf and Atlantic coasts" width="100%"></a>
+      <br><strong>Explore the launch catalog</strong><br>Zoom into a cluster to separate nearby sites.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/kennedy-model.jpg"><img src="docs/screenshots/kennedy-model.jpg" alt="Illustrative model of Kennedy Space Center with a launch tower and assembly building" width="100%"></a>
+      <br><strong>Visit a site</strong><br>Orbit a scale illustration at ground level or start a mission from the selected location.
+    </td>
+  </tr>
+</table>
+
 Open [the launch site layer](http://127.0.0.1:4173/?view=earth&sites=1) or choose **Sites** in either world view. **Sky here** uses the chosen site as your observer. A diamond marks one site, a circle with a number opens a group of nearby sites. The **Launch sites** directory searches locations worldwide, including the far side of Earth. Filter by type and the year of the last recorded attempt. Close the directory to keep the filters, or use **Show all** to reset them.
 
 Choose a marker or directory entry to descend from orbit in ECEF. At the closest globe zoom, continuing to zoom toward a centered marker also starts the descent. Drag to orbit the location, drag up to lower the camera, and pinch or scroll to change distance. **Reset view** restores the arrival angle. **Back to orbit**, Escape or zooming all the way out returns to the globe. **Sites** hides the layer. For a direct link use the GeoJSON ID, as in [Kennedy Space Center](http://127.0.0.1:4173/?view=earth&site=kennedy).
@@ -195,6 +380,19 @@ Run `node build-spaceports.mjs --refresh` to fetch the two public GCAT tables an
 Select an object on the chart or in **Above horizon**, then choose **Fly alongside**. The camera zooms into the selected mark, picks up the spacecraft in Three.js, and tilts down toward Earth. **Above horizon** also offers direct flights to the [ISS](http://127.0.0.1:4173/?fly=25544), [Hubble](http://127.0.0.1:4173/?fly=20580), [GRAB-1](http://127.0.0.1:4173/?fly=46) and [Tiangong](http://127.0.0.1:4173/?fly=48274) anywhere in their orbits. A shortcut leaves your sky filters and selection intact. The ride-along requires WebGL 2.
 
 Drag or use the arrow keys to orbit the spacecraft. Scroll or pinch to zoom. Manual control pauses the chase camera. Both the globe and spacecraft allow complete turns over either pole. Dragging always follows the screen axes, so you can continue sideways even from directly overhead. Press **R** or tap the circular arrow to clear your adjustments and resume any enabled motion. The upper-left arrow returns to the view where the ride began. **Sky** opens the chart for a location of your choice. The other objects in the catalog remain visible wherever they appear in the frame, with fading 90-second trails when **Trails** is enabled. Use **24× time-lapse** to speed up the pass.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/iss-flight.jpg"><img src="docs/screenshots/iss-flight.jpg" alt="ISS solar wings above sunlit Earth with altitude, speed and ground location" width="100%"></a>
+      <br><strong>International Space Station</strong><br>Track the station’s altitude, speed and position over Earth.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/hubble-frame.jpg"><img src="docs/screenshots/hubble-frame.jpg" alt="Hubble Space Telescope with model axes above the Earth limb" width="100%"></a>
+      <br><strong>Hubble Space Telescope</strong><br>Add model axes to see how the telescope and its arrays are oriented.
+    </td>
+  </tr>
+</table>
 
 Select **Map** or press **M** during a flight to open the [live ground track](http://127.0.0.1:4173/?fly=25544&map=1). The white dot marks the point on Earth directly below the satellite. The green diamond marks your observing location. A solid blue line traces the recent path and a dashed gold line shows the forecast. Both use SGP4 and the current orbital elements for about half an orbit in each direction, up to 12 hours each way. The map follows the flight clock, including at 24×.
 
@@ -288,6 +486,10 @@ The reference axis is projected perpendicular to +Z. Near a singular constraint,
 - In **Insert child → Mount and tracking**, choose **Mission pointing** (`command: '@mission'`) to follow the spacecraft. Give a gimbal a nonzero travel angle to steer toward the access reference. A rigid mount has zero travel. Set `rateDegS`, `acceleration`, `stepSeconds` and `limitFrame` (`body` or `inertial`). The realized axes drive beam rendering, gain, access and coverage. The mount rate and error are reportable. A recorded or shared body history can also drive a limited mount.
 - In **RF antenna → Mount and pointing**, choose Local or Realized spacecraft bus (`mountFrame` of `local` or `bus`). Select **Track link partner** or import a mount history. Set the same two motion limits and step, and optionally `slewEpoch` in UTC milliseconds. The linked pattern and RF budget use the resulting orientation. Each link simulates a separate drive history. A shared rigid LVLH installation must stay fixed. Electronic beam steering remains separate from physical motion.
 - Zero disables either limit. The fixed-step quaternion controller limits total angular speed and angular acceleration. Use a step shorter than the fastest change in command, then halve it to check convergence. Random access reuses checkpoints. A first seek far from initialization may require many integration steps. This is a kinematic model. It does not simulate individual joint torques, backlash, wheel saturation or contention between links. Use spacecraft systems analysis for separate torque and momentum studies. Gimbal travel clips the command and a braking drive can overshoot.
+
+**Inspect a model from every side** · With the flight clock paused, open **Vectors & geometry**, add axes in the model frame and drag around Hubble. The animation changes the camera angle while the telescope holds its pose.
+
+[![Camera circling a paused Hubble model with its three colored axes above Earth](docs/screenshots/hubble-axes.gif)](docs/screenshots/hubble-axes.gif)
 
 **Auto · Mission attitude** uses the selected model’s nominal pointing behavior. The attitude menu describes it for each spacecraft. Try **24× time-lapse** on the ISS to see the wings turn relative to the station. The browser remembers manual choices. Select **Auto** to return to mission defaults.
 
