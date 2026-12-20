@@ -1,0 +1,4861 @@
+{
+  "version": 1,
+  "basis": "Source-derived coverage assessment of the isolated browser session. Planned comparisons need paired execution.",
+  "legend": {
+    "direct": "A dedicated public route exists for the stated operation. Functional equivalence still requires the specified comparison.",
+    "partial": "Some inputs, results or substeps are accessible. A full workflow cannot be issued through the stated route.",
+    "gap": "No dedicated browser-session route was identified. A headless function alone does not provide it.",
+    "ui": "Operator-facing authorization, navigation or local interface behavior. These rows remain visible for review."
+  },
+  "totals": {
+    "menu": {
+      "direct": 85,
+      "partial": 0,
+      "gap": 0,
+      "ui": 12
+    },
+    "object": {
+      "direct": 19,
+      "partial": 0,
+      "gap": 0,
+      "ui": 0
+    },
+    "workflow": {
+      "direct": 51,
+      "partial": 0,
+      "gap": 0,
+      "ui": 1
+    }
+  },
+  "rows": [
+    {
+      "group": "menu",
+      "key": "insertMenu",
+      "label": "Insert panel",
+      "paths": [
+        "Toolbar / insert",
+        "Toolbar / new"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "insert"
+      ],
+      "scripts": [
+        "applyActions"
+      ],
+      "scope": "All registered object classes have creation commands. Use the insertion crosswalk below.",
+      "check": "Insert each class in a clean project and compare typed object identities."
+    },
+    {
+      "group": "menu",
+      "key": "analysisMenu",
+      "label": "Calculation library",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Toolbar / analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "kind:component",
+        "kind:provider",
+        "kind:reduction"
+      ],
+      "scripts": [
+        "operations",
+        "makeNode"
+      ],
+      "scope": "Public Workbench operations and live reductions. Internal operation types require their own editors.",
+      "check": "Evaluate a vector, its norm, a threshold and event duration. Verify unit and time consistency."
+    },
+    {
+      "group": "menu",
+      "key": "results",
+      "label": "Results",
+      "paths": [
+        "Toolbar / results"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_reports",
+        "of_results",
+        "of_transform",
+        "of_export"
+      ],
+      "scripts": [
+        "createReport",
+        "exportReport",
+        "importReport"
+      ],
+      "scope": "Capture a verified report or a specific sample range. Reload the snapshot for comparison and export with the original provenance.",
+      "check": "Edit the mission after a run. Check baseline provenance, reload and compare the original samples."
+    },
+    {
+      "group": "menu",
+      "key": "customize",
+      "label": "Customize toolbar…",
+      "paths": [
+        "View / Workspace",
+        "Toolbar / custom"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "recovery",
+      "label": "Recover drafts…",
+      "paths": [
+        "File / Scenario"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_draft",
+        "of_import"
+      ],
+      "scripts": [],
+      "scope": "Export one private working copy from Recover drafts. Import it in isolation and inspect pending editor fields. Local recovery records and discard stay under operator control.",
+      "check": "Reload an edited orbit before applying it. Recover one draft and discard the other."
+    },
+    {
+      "group": "menu",
+      "key": "formula",
+      "label": "Custom formula…",
+      "paths": [
+        "Insert / Analysis",
+        "Analysis / Create & inspect"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:provider",
+        "op:calculate"
+      ],
+      "scripts": [
+        "providerChannel"
+      ],
+      "scope": "Checked expressions over declared references.",
+      "check": "Combine watts and kilowatts, check scaling, and reject adding distance to power."
+    },
+    {
+      "group": "menu",
+      "key": "new",
+      "label": "New / Open…",
+      "paths": [
+        "File / Scenario"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_new",
+        "of_import"
+      ],
+      "scripts": [
+        "createScenario",
+        "importScenario"
+      ],
+      "scope": "Create a blank workspace or import a v1 project copy.",
+      "check": "Compare UTC bounds, epoch, mask and record IDs on an empty mission and an imported one."
+    },
+    {
+      "group": "menu",
+      "key": "save",
+      "label": "Save",
+      "paths": [
+        "File / Scenario",
+        "Toolbar / save"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_export",
+        "of_import",
+        "of_transfer",
+        "of_status",
+        "of_portable",
+        "of_templates"
+      ],
+      "scripts": [
+        "exportScenario",
+        "importScenario"
+      ],
+      "scope": "Save, copy and reopen named versions in session storage. Transfer redacted or private projects and retain Studio settings.",
+      "check": "Round-trip a redacted and a private project. Verify private station coordinates appear only in the authorized file."
+    },
+    {
+      "group": "menu",
+      "key": "copy",
+      "label": "Save a copy",
+      "paths": [
+        "File / Scenario"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_export",
+        "of_import",
+        "of_transfer",
+        "of_status",
+        "of_portable",
+        "of_templates"
+      ],
+      "scripts": [
+        "exportScenario",
+        "importScenario"
+      ],
+      "scope": "Save, copy and reopen named versions in session storage. Transfer redacted or private projects and retain Studio settings.",
+      "check": "Round-trip a redacted and a private project. Verify private station coordinates appear only in the authorized file."
+    },
+    {
+      "group": "menu",
+      "key": "file",
+      "label": "Scenario settings & export…",
+      "paths": [
+        "File / Scenario",
+        "Toolbar / files"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_export",
+        "of_import",
+        "of_transfer",
+        "of_status",
+        "of_portable",
+        "of_templates"
+      ],
+      "scripts": [
+        "exportScenario",
+        "importScenario"
+      ],
+      "scope": "Save, copy and reopen named versions in session storage. Transfer redacted or private projects and retain Studio settings.",
+      "check": "Round-trip a redacted and a private project. Verify private station coordinates appear only in the authorized file."
+    },
+    {
+      "group": "menu",
+      "key": "live",
+      "label": "Return to Live",
+      "paths": [
+        "File / Library & sharing",
+        "Toolbar / close"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [
+        "liveContext"
+      ],
+      "scope": "Switching from an isolated session to Live remains local to the operator.",
+      "check": "Return to Live and reopen the project. Verify the simulation clock and saved workspace."
+    },
+    {
+      "group": "menu",
+      "key": "data",
+      "label": "Export data…",
+      "paths": [
+        "File / Library & sharing",
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_export",
+        "of_results",
+        "of_transform",
+        "of_rf",
+        "describe",
+        "inspect"
+      ],
+      "scripts": [
+        "reportCSV",
+        "csvTable"
+      ],
+      "scope": "Choose row bounds, order, display settings, rounding, timestamps, labels, unit conversion and file format for job tables, properties, effective profiles, directories and dependencies. Visible screen capture stays local.",
+      "check": "Compare UTC, native and display units, missing rows, precision and headers across two pages."
+    },
+    {
+      "group": "menu",
+      "key": "explore",
+      "label": "Quantity explorer…",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "providers",
+        "bindQuantity",
+        "inspect",
+        "of_run",
+        "of_quantity",
+        "of_bind",
+        "of_publish",
+        "of_design"
+      ],
+      "scripts": [
+        "studyFields"
+      ],
+      "scope": "Discover and bind quantities, publish full-precision job columns and compare in saved report designs.",
+      "check": "Select two quantities and compare linked time, statistics and saved view dependencies."
+    },
+    {
+      "group": "menu",
+      "key": "useQuantity",
+      "label": "Use quantity…",
+      "paths": [
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "providers",
+        "bindQuantity",
+        "of_quantity",
+        "of_bind",
+        "of_design",
+        "of_run",
+        "replayEdit"
+      ],
+      "scripts": [],
+      "scope": "Bind a component, event flag or scalar for derived calculations, reports, maps and study inputs.",
+      "check": "Compare references and units on both axes after replay and reject incompatible frames."
+    },
+    {
+      "group": "menu",
+      "key": "readout",
+      "label": "Add viewer readout…",
+      "paths": [
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "bindQuantity",
+        "replayEdit",
+        "configureWorkspace",
+        "workspace"
+      ],
+      "scripts": [],
+      "scope": "Attach a quantity, display units, optional interval, precision and position to one viewer.",
+      "check": "Seek across a boundary and compare a replayed window with the authored readout."
+    },
+    {
+      "group": "menu",
+      "key": "propertyData",
+      "label": "Export properties…",
+      "paths": [
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_export",
+        "of_transfer",
+        "describe",
+        "inspect"
+      ],
+      "scripts": [],
+      "scope": "Export applied property rows or side-by-side values, with units, linked IDs, private selection, paging and Studio file presets.",
+      "check": "Compare filtered Studio JSON with the client. Reject stale pages, unknown IDs and missing private-data consent."
+    },
+    {
+      "group": "menu",
+      "key": "undo",
+      "label": "Undo",
+      "paths": [
+        "Edit / History"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_history",
+        "of_status"
+      ],
+      "scripts": [],
+      "scope": "History covers committed automation batches in the paired workspace.",
+      "check": "Apply two edits. Compare the project after undo and redo, then reject a stale revision."
+    },
+    {
+      "group": "menu",
+      "key": "redo",
+      "label": "Redo",
+      "paths": [
+        "Edit / History"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_history",
+        "of_status"
+      ],
+      "scripts": [],
+      "scope": "History covers committed automation batches in the paired workspace.",
+      "check": "Apply two edits. Compare the project after undo and redo, then reject a stale revision."
+    },
+    {
+      "group": "menu",
+      "key": "object",
+      "label": "Insert object…",
+      "paths": [
+        "Insert / Objects",
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "insert"
+      ],
+      "scripts": [
+        "applyActions"
+      ],
+      "scope": "All registered object classes have creation commands. Use the insertion crosswalk below.",
+      "check": "Insert each class in a clean project and compare typed object identities."
+    },
+    {
+      "group": "menu",
+      "key": "satellite",
+      "label": "Design spacecraft…",
+      "paths": [
+        "Insert / Objects"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:vehicle",
+        "kind:ephemeris"
+      ],
+      "scripts": [
+        "createVehicle",
+        "readOrbitFile"
+      ],
+      "scope": "Orbit elements, Cartesian state, explicit TLE or OMM and uploaded orbit arc. Catalog lookup is a separate workflow.",
+      "check": "Compare element epochs, propagator, frame and state vectors at three times."
+    },
+    {
+      "group": "menu",
+      "key": "catalog",
+      "label": "Catalog snapshot…",
+      "paths": [
+        "Insert / Objects"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_satellites",
+        "of_history"
+      ],
+      "scripts": [
+        "catalogProposal",
+        "pinProposal"
+      ],
+      "scope": "Search an isolated feed snapshot. Review epoch and state deltas before pinning or replacing a record.",
+      "check": "Pin a record, change the live snapshot, and confirm the project retains its original element epoch."
+    },
+    {
+      "group": "menu",
+      "key": "constellation",
+      "label": "Constellation…",
+      "paths": [
+        "Insert / Objects"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:constellation"
+      ],
+      "scripts": [
+        "shellRecords"
+      ],
+      "scope": "Generate a Walker-style shell and group. Edit generated members individually.",
+      "check": "Build two planes of three vehicles. Verify phasing and six unique member IDs."
+    },
+    {
+      "group": "menu",
+      "key": "child",
+      "label": "Insert child…",
+      "paths": [
+        "Insert / Objects",
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:device",
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Attach a sensor, transmitter, receiver or antenna.",
+      "check": "Verify parent identity, inherited availability and boresight for each child."
+    },
+    {
+      "group": "menu",
+      "key": "point",
+      "label": "Ground location…",
+      "paths": [
+        "Insert / Objects"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "menu",
+      "key": "group",
+      "label": "Group…",
+      "paths": [
+        "Insert / Objects"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:group"
+      ],
+      "scripts": [],
+      "scope": "Create a named membership list.",
+      "check": "Build a mixed selection, change membership and confirm downstream group statistics."
+    },
+    {
+      "group": "menu",
+      "key": "definition",
+      "label": "Coverage Definition…",
+      "paths": [
+        "Insert / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:coverage"
+      ],
+      "scripts": [
+        "coverageDefinition",
+        "coverageInputs"
+      ],
+      "scope": "Save coverage definitions, assets, settings and figures. Execution is a separate capability.",
+      "check": "Build a definition with two assets, one target and simultaneous access of two. Inspect its inputs."
+    },
+    {
+      "group": "menu",
+      "key": "browser",
+      "label": "Object Browser",
+      "paths": [
+        "View / Workspace"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "list",
+        "inspect"
+      ],
+      "scripts": [
+        "buildGraph"
+      ],
+      "scope": "Search registered objects and retrieve IDs.",
+      "check": "Find two objects with the same label and confirm independent stable IDs."
+    },
+    {
+      "group": "menu",
+      "key": "inspector",
+      "label": "Inspector",
+      "paths": [
+        "View / Workspace"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "describe",
+        "inspect",
+        "editProperties",
+        "set",
+        "replace",
+        "constraints"
+      ],
+      "scripts": [
+        "applyActions"
+      ],
+      "scope": "Inspect ownership and editable fields. Patch native settings, references, graphics, devices, studies and local or inherited limits.",
+      "check": "Inspect units and edit a native orbit input. Reject a read-only field and preserve all dependent links."
+    },
+    {
+      "group": "menu",
+      "key": "timeline",
+      "label": "Timeline",
+      "paths": [
+        "View / Workspace"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.",
+      "check": "Hide a point in one view only. Pin access and seek its first known entry."
+    },
+    {
+      "group": "menu",
+      "key": "messages",
+      "label": "Messages",
+      "paths": [
+        "View / Workspace"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "props",
+      "label": "Properties…",
+      "paths": [
+        "Selection / Object",
+        "Toolbar / inspect-toggle"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "describe",
+        "inspect",
+        "editProperties",
+        "set",
+        "replace",
+        "constraints"
+      ],
+      "scripts": [
+        "applyActions"
+      ],
+      "scope": "Inspect ownership and editable fields. Patch native settings, references, graphics, devices, studies and local or inherited limits.",
+      "check": "Inspect units and edit a native orbit input. Reject a read-only field and preserve all dependent links."
+    },
+    {
+      "group": "menu",
+      "key": "scenario",
+      "label": "Scenario properties…",
+      "paths": [
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_new",
+        "of_status",
+        "scenario",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "createScenario"
+      ],
+      "scope": "Editable epoch, period, clock, mask, name and calculation preferences.",
+      "check": "Adjust the mask and epoch. Confirm only inherited dependents change."
+    },
+    {
+      "group": "menu",
+      "key": "rename",
+      "label": "Rename…",
+      "paths": [
+        "Edit / Selection",
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "rename",
+        "duplicate",
+        "impact",
+        "of_history"
+      ],
+      "scripts": [
+        "analysisRecipe"
+      ],
+      "scope": "Use the same reviewed rename and owned-object copy operations as Studio. Preview the old and new IDs before committing.",
+      "check": "Copy a spacecraft with linked equipment. Verify independent identity, object name and owned children."
+    },
+    {
+      "group": "menu",
+      "key": "duplicate",
+      "label": "Duplicate…",
+      "paths": [
+        "Edit / Selection",
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "rename",
+        "duplicate",
+        "impact",
+        "of_history"
+      ],
+      "scripts": [
+        "analysisRecipe"
+      ],
+      "scope": "Use the same reviewed rename and owned-object copy operations as Studio. Preview the old and new IDs before committing.",
+      "check": "Copy a spacecraft with linked equipment. Verify independent identity, object name and owned children."
+    },
+    {
+      "group": "menu",
+      "key": "remove",
+      "label": "Delete…",
+      "paths": [
+        "Edit / Selection",
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "impact",
+        "remove"
+      ],
+      "scripts": [],
+      "scope": "Remove independent graph objects after resolving users.",
+      "check": "Try deleting a referenced point, then detach the consumer and retry."
+    },
+    {
+      "group": "menu",
+      "key": "users",
+      "label": "Show users…",
+      "paths": [
+        "Selection / Manage"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "inspect",
+        "impact"
+      ],
+      "scripts": [
+        "buildGraph"
+      ],
+      "scope": "Inspect input links, dependents and preserved evidence. Diagram layout is visual.",
+      "check": "Change an input of a derived quantity and compare live consumers with preserved report versions."
+    },
+    {
+      "group": "menu",
+      "key": "focus",
+      "label": "Focus in window",
+      "paths": [
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.",
+      "check": "Hide a point in one view only. Pin access and seek its first known entry."
+    },
+    {
+      "group": "menu",
+      "key": "show",
+      "label": "Show in this window",
+      "paths": [
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.",
+      "check": "Hide a point in one view only. Pin access and seek its first known entry."
+    },
+    {
+      "group": "menu",
+      "key": "hide",
+      "label": "Hide in this window",
+      "paths": [
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.",
+      "check": "Hide a point in one view only. Pin access and seek its first known entry."
+    },
+    {
+      "group": "menu",
+      "key": "access",
+      "label": "Access…",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:access",
+        "constraints",
+        "of_run"
+      ],
+      "scripts": [
+        "conditionIntervals"
+      ],
+      "scope": "Define access and evaluate intervals with lighting or additional conditions.",
+      "check": "Check station mask, minimum duration, clipped entry, known gaps and contact boundaries."
+    },
+    {
+      "group": "menu",
+      "key": "fields",
+      "label": "Browse data…",
+      "paths": [
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "providers",
+        "bindQuantity",
+        "describe"
+      ],
+      "scripts": [
+        "buildGraph"
+      ],
+      "scope": "Browse quantities on graph objects and bind available fields by key.",
+      "check": "Search elevation from a point to a satellite, then compare the bound value with a direct elevation node."
+    },
+    {
+      "group": "menu",
+      "key": "workbench",
+      "label": "Analysis Workbench…",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "kind:component",
+        "kind:provider",
+        "kind:reduction"
+      ],
+      "scripts": [
+        "operations",
+        "makeNode"
+      ],
+      "scope": "Public Workbench operations and live reductions. Internal operation types require their own editors.",
+      "check": "Evaluate a vector, its norm, a threshold and event duration. Verify unit and time consistency."
+    },
+    {
+      "group": "menu",
+      "key": "report",
+      "label": "Reports & Graphs…",
+      "paths": [
+        "Analysis / Reports & graphs",
+        "Selection / Analysis",
+        "Toolbar / manager"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:report",
+        "kind:output",
+        "of_run",
+        "of_results",
+        "of_design",
+        "of_transform",
+        "of_reports"
+      ],
+      "scripts": [
+        "reportBlocks",
+        "reportCSV"
+      ],
+      "scope": "Run named reports, reuse styles, compare sources and inspect filtered values. Render in the browser with linked selections.",
+      "check": "Compare all samples including missing values across page boundaries and synchronized UTC selections."
+    },
+    {
+      "group": "menu",
+      "key": "designer",
+      "label": "Report Designer…",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_design",
+        "of_transform",
+        "of_results",
+        "of_export",
+        "of_stream"
+      ],
+      "scripts": [],
+      "scope": "Run a saved report definition, combine sources, derive columns, filter rows and export a table.",
+      "check": "Replay the exported design and compare row order, units, missing data, chart settings and statistics."
+    },
+    {
+      "group": "menu",
+      "key": "specialist",
+      "label": "Study outputs…",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_refresh",
+        "of_catalog"
+      ],
+      "scripts": [],
+      "scope": "Run supported specialist sources, inspect histories, bind a field live or frozen and refresh stale dependencies.",
+      "check": "Change the input of a live and a frozen channel, verify staleness, refresh one and compare both revisions."
+    },
+    {
+      "group": "menu",
+      "key": "styles",
+      "label": "Report styles…",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_reports",
+        "of_design",
+        "kind:report"
+      ],
+      "scripts": [],
+      "scope": "Capture a named report style in the project. Use typed roles to bind it to other objects.",
+      "check": "Rebind a dual-axis style to two compatible reports. Reject a unit mismatch."
+    },
+    {
+      "group": "menu",
+      "key": "coverage",
+      "label": "Coverage",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Toolbar / module"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:coverage",
+        "kind:output",
+        "kind:grid",
+        "kind:reduction",
+        "of_coverage",
+        "of_trades"
+      ],
+      "scripts": [
+        "runStudy",
+        "runSweep"
+      ],
+      "scope": "Native runs, frozen metrics, sweeps, station reservations and delivery policies.",
+      "check": "Compare cell counts, area-weighted coverage, revisit intervals, longest gaps and simultaneous access."
+    },
+    {
+      "group": "menu",
+      "key": "plot",
+      "label": "Run & plot",
+      "paths": [
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:report",
+        "kind:output",
+        "of_run",
+        "of_results",
+        "of_design",
+        "of_transform",
+        "of_reports"
+      ],
+      "scripts": [
+        "reportBlocks",
+        "reportCSV"
+      ],
+      "scope": "Run named reports, reuse styles, compare sources and inspect filtered values. Render in the browser with linked selections.",
+      "check": "Compare all samples including missing values across page boundaries and synchronized UTC selections."
+    },
+    {
+      "group": "menu",
+      "key": "pin",
+      "label": "Pin on timeline",
+      "paths": [
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.",
+      "check": "Hide a point in one view only. Pin access and seek its first known entry."
+    },
+    {
+      "group": "menu",
+      "key": "create",
+      "label": "New calculation…",
+      "paths": [
+        "Insert / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "kind:component",
+        "kind:provider",
+        "kind:reduction"
+      ],
+      "scripts": [
+        "operations",
+        "makeNode"
+      ],
+      "scope": "Public Workbench operations and live reductions. Internal operation types require their own editors.",
+      "check": "Evaluate a vector, its norm, a threshold and event duration. Verify unit and time consistency."
+    },
+    {
+      "group": "menu",
+      "key": "import",
+      "label": "Import time series…",
+      "paths": [
+        "Utilities / Data & automation"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:provider"
+      ],
+      "scripts": [
+        "providerChannel"
+      ],
+      "scope": "Pass a measured series as UTC and value pairs. Parse any local file before submitting it.",
+      "check": "Interpolate valid samples, retain null gaps and reject repeated sample timestamps."
+    },
+    {
+      "group": "menu",
+      "key": "study",
+      "label": "Parameter study…",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_study",
+        "of_job",
+        "of_results",
+        "of_promote",
+        "of_export"
+      ],
+      "scripts": [
+        "labTradePlan",
+        "solveLabTrade",
+        "labTradeProject"
+      ],
+      "scope": "Estimate, run, pause, resume and promote Workbench trials. Specialist campaigns remain separate.",
+      "check": "Compare seeded case indices and metrics before and after a checkpoint. Reject promotion after editing an input."
+    },
+    {
+      "group": "menu",
+      "key": "dependencies",
+      "label": "Dependencies",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Toolbar / graph"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "inspect",
+        "impact"
+      ],
+      "scripts": [
+        "buildGraph"
+      ],
+      "scope": "Inspect input links, dependents and preserved evidence. Diagram layout is visual.",
+      "check": "Change an input of a derived quantity and compare live consumers with preserved report versions."
+    },
+    {
+      "group": "menu",
+      "key": "estimation",
+      "label": "Orbit comparison & estimation…",
+      "paths": [
+        "Analysis / Mission analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "tracking",
+        "fitPriorForces",
+        "frames",
+        "kind:ephemeris",
+        "of_estimate",
+        "of_campaign",
+        "of_arc"
+      ],
+      "scripts": [
+        "estimateTracking",
+        "replayForecasts",
+        "fitPriorForces",
+        "orbitOem",
+        "orbitCzml"
+      ],
+      "scope": "Tracking, position-fit covariance and residuals, held-out prediction, estimated-orbit proposal and insertion, withheld forecast replay, OEM and CZML.",
+      "check": "Use a withheld arc. Compare accepted and rejected observations, fitted state, holdout errors and export metadata."
+    },
+    {
+      "group": "menu",
+      "key": "lunar",
+      "label": "Lunar mission…",
+      "paths": [
+        "Analysis / Mission analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_lunar",
+        "op:lunarOrbit",
+        "op:lunarStation",
+        "op:lunarRelayValue",
+        "of_run"
+      ],
+      "scripts": [
+        "lunarRecipe",
+        "analyzeLunar"
+      ],
+      "scope": "Native lunar contacts, geometry and linked Workbench command generation.",
+      "check": "Compare orbital altitude, station visibility, Earth relay clearance and eclipse boundaries."
+    },
+    {
+      "group": "menu",
+      "key": "schedule",
+      "label": "Resource schedule…",
+      "paths": [
+        "Analysis / Mission analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_schedule",
+        "of_results",
+        "of_transform"
+      ],
+      "scripts": [
+        "planSchedule",
+        "scheduleCSV",
+        "dispatchPolicies"
+      ],
+      "scope": "Run a resource schedule and inspect conflicts or publish fixed intervals.",
+      "check": "Compete two tasks for one antenna. Verify reservations, preemption and missed requests."
+    },
+    {
+      "group": "menu",
+      "key": "precision",
+      "label": "Accuracy & convergence…",
+      "paths": [
+        "Analysis / Verification"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_precision",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Sample and event convergence, trajectory accuracy, coverage and paired trade refinements.",
+      "check": "Halve the time step and grid spacing. Compare changed cells and report extrema."
+    },
+    {
+      "group": "menu",
+      "key": "vehicleSystems",
+      "label": "Spacecraft systems…",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_compare",
+        "op:vehicleValue"
+      ],
+      "scripts": [],
+      "scope": "Configure and compare multiple systems models, inspect step refinement and publish output.",
+      "check": "Compare battery minima, thermal peaks, step convergence and published fields."
+    },
+    {
+      "group": "menu",
+      "key": "engineering",
+      "label": "Mission engineering…",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_engineering"
+      ],
+      "scripts": [
+        "engineeringExperiment",
+        "engineeringDesign",
+        "engineeringChanges",
+        "promoteEngineeringDesign"
+      ],
+      "scope": "Configure, compare and resume trial campaigns. Promote a reviewed design with a current preview token.",
+      "check": "Compare seeded system margins, constraint failures and trial indices after resume."
+    },
+    {
+      "group": "menu",
+      "key": "pnt",
+      "label": "Positioning, navigation & timing…",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_compare",
+        "op:pntClock"
+      ],
+      "scripts": [
+        "pntAvailabilityCeiling"
+      ],
+      "scope": "Configure receiver mounts and clocks. Compare multiple profiles, links and tracking quality.",
+      "check": "Change antenna boresight and compare satellite counts, outage duration and timing uncertainty."
+    },
+    {
+      "group": "menu",
+      "key": "radiation",
+      "label": "Radiation environment…",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_compare",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Generate decks, verify uploaded pairs, compare inputs and dose spectra. The official environment generator is external.",
+      "check": "Compare dose by shielding depth, source versions and unavailable model handling for two orbits."
+    },
+    {
+      "group": "menu",
+      "key": "validation",
+      "label": "Validation dashboard…",
+      "paths": [
+        "Analysis / Verification"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_controls",
+        "of_results"
+      ],
+      "scripts": [
+        "annualReplay",
+        "compareControl",
+        "compareGmat"
+      ],
+      "scope": "Run reference suites, configure finite visible-tab repeats, rescore retained records and inspect individual samples.",
+      "check": "Compare named reference epochs with a documented tolerance and an intentionally failing limit."
+    },
+    {
+      "group": "menu",
+      "key": "compute",
+      "label": "Computation & benchmarks…",
+      "paths": [
+        "Utilities / Preferences"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_compute",
+        "of_job"
+      ],
+      "scripts": [],
+      "scope": "Set a temporary worker policy, estimate and run the mixed workload, cancel and inspect grid, export and playback results.",
+      "check": "Compare results at one and two workers. Verify cancellation and scoped checkpoint deletion."
+    },
+    {
+      "group": "menu",
+      "key": "inspectValue",
+      "label": "Inspect value…",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Selection / Analysis"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_run"
+      ],
+      "scripts": [
+        "newEngine"
+      ],
+      "scope": "Request an explanation with the calculation tree at an epoch.",
+      "check": "Compare every input value, unit and source at the exact selected UTC."
+    },
+    {
+      "group": "menu",
+      "key": "projects",
+      "label": "Project library…",
+      "paths": [
+        "File / Library & sharing"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_portable",
+        "of_templates"
+      ],
+      "scripts": [
+        "packProject",
+        "inspectProject",
+        "unpackProject"
+      ],
+      "scope": "Inspect, import, export and remove session versions. The operator chooses local files and folders.",
+      "check": "Import a package twice and compare version history, contents and privacy settings."
+    },
+    {
+      "group": "menu",
+      "key": "chain",
+      "label": "Relay chain…",
+      "paths": [
+        "Insert / Relationships & equipment"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:chain",
+        "of_run"
+      ],
+      "scripts": [
+        "rfPaths"
+      ],
+      "scope": "Geometry, radio or adaptive chains with alternative paths. Request routes to compare intervals.",
+      "check": "Construct two relay paths. Compare selected path and weakest hop during handover."
+    },
+    {
+      "group": "menu",
+      "key": "rfAntenna",
+      "label": "RF antenna…",
+      "paths": [
+        "Insert / Relationships & equipment",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Install an RF antenna under a parent.",
+      "check": "Compare antenna model, frequency and pointing on the shared parent."
+    },
+    {
+      "group": "menu",
+      "key": "rfEquipment",
+      "label": "RF equipment…",
+      "paths": [
+        "Insert / Relationships & equipment",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:rfEquipment",
+        "kind:rfLink",
+        "kind:chain"
+      ],
+      "scripts": [],
+      "scope": "Reusable transmitter, signal, front end, receiver, channel and environment IDs.",
+      "check": "Attach a front end and receiver to two paths. Change a shared loss once and compare both paths."
+    },
+    {
+      "group": "menu",
+      "key": "rfOperations",
+      "label": "Receiver operations & uncertainty…",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "replayEdit",
+        "of_results"
+      ],
+      "scripts": [
+        "rfOperationsCost"
+      ],
+      "scope": "Receiver operations, reference validation, linked gates and paired uncertainty.",
+      "check": "Check reproducible draws, valid observation times and schedule constraints."
+    },
+    {
+      "group": "menu",
+      "key": "rfLink",
+      "label": "RF link…",
+      "paths": [
+        "Insert / Relationships & equipment",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "kind:rfLink",
+        "of_run"
+      ],
+      "scripts": [
+        "rfPaths"
+      ],
+      "scope": "A direct point-to-point link with a profile. Multihop routes are separate.",
+      "check": "Compare the link margin and usable rate of a direct path at three elevations."
+    },
+    {
+      "group": "menu",
+      "key": "rfSpectrum",
+      "label": "Spectrum analyzer…",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "replayEdit",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Seek a frequency frame, inspect pass intervals and export signal bins.",
+      "check": "Compare occupied bands, visible pass selection and sampled frequencies."
+    },
+    {
+      "group": "menu",
+      "key": "rfStudy",
+      "label": "RF coverage & trades…",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "replayEdit",
+        "kind:rfLink",
+        "of_run"
+      ],
+      "scripts": [
+        "rfStudyCost"
+      ],
+      "scope": "Run native RF studies and build Workbench map definitions.",
+      "check": "Compare station service area and trial outputs after changing antenna diameter."
+    },
+    {
+      "group": "menu",
+      "key": "units",
+      "label": "Display units…",
+      "paths": [
+        "Utilities / Preferences"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "op:convertUnit",
+        "requireInput",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "List and convert units and apply display preferences.",
+      "check": "Convert a known distance, change display units and confirm native raw values remain unchanged."
+    },
+    {
+      "group": "menu",
+      "key": "library",
+      "label": "My tools…",
+      "paths": [
+        "Utilities / Data & automation"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_library",
+        "recipe",
+        "assemble"
+      ],
+      "scripts": [
+        "componentTemplates",
+        "instantiateTemplate"
+      ],
+      "scope": "Extract a Studio tool or use a supplied tool file. Validate and bind its inputs. Personal storage stays on the device.",
+      "check": "Save, rebind and replay a calculation with changed object IDs."
+    },
+    {
+      "group": "menu",
+      "key": "objectTemplates",
+      "label": "Object templates…",
+      "paths": [
+        "Edit / Selection"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "templates",
+        "template",
+        "impact"
+      ],
+      "scripts": [],
+      "scope": "Shared numeric defaults with explicit membership, override, reset and detach.",
+      "check": "Apply a height template to two points. Override one, edit the default, reset it, then compare both heights."
+    },
+    {
+      "group": "menu",
+      "key": "graphics",
+      "label": "Graphics manager…",
+      "paths": [
+        "View / Graphics",
+        "Selection / Object"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [],
+      "scope": "Set linked marker presets, class and group rules, per-window layers and object overrides.",
+      "check": "Edit two overlapping groups and confirm the same marker has different effective sizes in two windows."
+    },
+    {
+      "group": "menu",
+      "key": "console",
+      "label": "Script console",
+      "paths": [
+        "Utilities / Data & automation",
+        "Toolbar / script"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_commands",
+        "of_catalog"
+      ],
+      "scripts": [
+        "applyActions",
+        "compileRecipe"
+      ],
+      "scope": "Run versioned JSON and expanded scripts. Legacy text syntax is a separate console language.",
+      "check": "Preview a recorded script, verify no writes, commit once and compare the result after undo."
+    },
+    {
+      "group": "menu",
+      "key": "settings",
+      "label": "View settings…",
+      "paths": [
+        "View / Graphics",
+        "Window / Viewers",
+        "Toolbar / views"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt",
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.",
+      "check": "Set two views to the same time with different cameras. Restore them and compare target and transform."
+    },
+    {
+      "group": "menu",
+      "key": "globe",
+      "label": "New 3D Earth…",
+      "paths": [
+        "Window / Viewers"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt",
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.",
+      "check": "Set two views to the same time with different cameras. Restore them and compare target and transform."
+    },
+    {
+      "group": "menu",
+      "key": "map",
+      "label": "New 2D map…",
+      "paths": [
+        "Window / Viewers"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt",
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.",
+      "check": "Set two views to the same time with different cameras. Restore them and compare target and transform."
+    },
+    {
+      "group": "menu",
+      "key": "next",
+      "label": "Next document",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "tile",
+      "label": "Tile documents",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "freeze",
+      "label": "Freeze report",
+      "paths": [
+        "Window / Results"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_reports",
+        "of_results",
+        "of_transform",
+        "of_export"
+      ],
+      "scripts": [
+        "createReport",
+        "exportReport",
+        "importReport"
+      ],
+      "scope": "Capture a verified report or a specific sample range. Reload the snapshot for comparison and export with the original provenance.",
+      "check": "Edit the mission after a run. Check baseline provenance, reload and compare the original samples."
+    },
+    {
+      "group": "menu",
+      "key": "snapshots",
+      "label": "Frozen results…",
+      "paths": [
+        "Window / Results"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_reports",
+        "of_results",
+        "of_transform",
+        "of_export"
+      ],
+      "scripts": [
+        "createReport",
+        "exportReport",
+        "importReport"
+      ],
+      "scope": "Capture a verified report or a specific sample range. Reload the snapshot for comparison and export with the original provenance.",
+      "check": "Edit the mission after a run. Check baseline provenance, reload and compare the original samples."
+    },
+    {
+      "group": "menu",
+      "key": "overlay",
+      "label": "Overlay reports…",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_results",
+        "of_transform",
+        "of_design",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "compareReports"
+      ],
+      "scope": "Open and close synchronized overlays. Review aligned sources and restore a saved comparison view.",
+      "check": "Align runs with different sample grids, retain gaps and compare unit-converted residuals."
+    },
+    {
+      "group": "menu",
+      "key": "float",
+      "label": "Float / dock results",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "camera",
+      "label": "Camera & stored views…",
+      "paths": [
+        "Window / Viewers"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt",
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.",
+      "check": "Set two views to the same time with different cameras. Restore them and compare target and transform."
+    },
+    {
+      "group": "menu",
+      "key": "compare",
+      "label": "Compare views…",
+      "paths": [
+        "Window / Viewers"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt",
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.",
+      "check": "Set two views to the same time with different cameras. Restore them and compare target and transform."
+    },
+    {
+      "group": "menu",
+      "key": "monitors",
+      "label": "Separate windows…",
+      "paths": [
+        "Window / Viewers"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "tileTools",
+      "label": "Tile tools",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "workspaces",
+      "label": "Workspace layouts…",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Capture a named task with timeline, windows and active view. Restore it against the current mission.",
+      "check": "Round-trip a layout with two documents and a collapsed panel."
+    },
+    {
+      "group": "menu",
+      "key": "templates",
+      "label": "Scenario templates…",
+      "paths": [
+        "File / Library & sharing"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_templates"
+      ],
+      "scripts": [
+        "captureWorkspace",
+        "restoreWorkspace"
+      ],
+      "scope": "Save, instantiate and export a named template in the paired session.",
+      "check": "Instantiate two projects from one template. Confirm independent IDs and retained defaults."
+    },
+    {
+      "group": "menu",
+      "key": "palette",
+      "label": "Find a command or object…",
+      "paths": [
+        "Edit / Find",
+        "Help / Studio"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [
+        "of_catalog"
+      ],
+      "scripts": [],
+      "scope": "Local help, keyboard shortcuts and search UI. Catalog search provides programmatic discovery.",
+      "check": "Find a known command, verify disabled-state guidance and return focus to its origin."
+    },
+    {
+      "group": "menu",
+      "key": "guide",
+      "label": "Studio guide…",
+      "paths": [
+        "Help / Studio"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [
+        "of_catalog"
+      ],
+      "scripts": [],
+      "scope": "Local help, keyboard shortcuts and search UI. Catalog search provides programmatic discovery.",
+      "check": "Find a known command, verify disabled-state guidance and return focus to its origin."
+    },
+    {
+      "group": "menu",
+      "key": "reset",
+      "label": "Reset layout",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [],
+      "scripts": [],
+      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "shortcuts",
+      "label": "Help & shortcuts",
+      "paths": [
+        "Help / Studio"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [
+        "of_catalog"
+      ],
+      "scripts": [],
+      "scope": "Local help, keyboard shortcuts and search UI. Catalog search provides programmatic discovery.",
+      "check": "Find a known command, verify disabled-state guidance and return focus to its origin."
+    },
+    {
+      "group": "menu",
+      "key": "find",
+      "label": "Find object",
+      "paths": [
+        "Edit / Find"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "list",
+        "inspect"
+      ],
+      "scripts": [
+        "buildGraph"
+      ],
+      "scope": "Search registered objects and retrieve IDs.",
+      "check": "Find two objects with the same label and confirm independent stable IDs."
+    },
+    {
+      "group": "object",
+      "key": "satellite",
+      "label": "Satellite",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "satellite",
+      "status": "direct",
+      "browser": [
+        "kind:vehicle",
+        "kind:ephemeris"
+      ],
+      "scripts": [
+        "createVehicle",
+        "readOrbitFile"
+      ],
+      "scope": "Orbit elements, Cartesian state, explicit TLE or OMM and uploaded orbit arc. Catalog lookup is a separate workflow.",
+      "check": "Compare element epochs, propagator, frame and state vectors at three times."
+    },
+    {
+      "group": "object",
+      "key": "constellation",
+      "label": "Constellation",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "constellation",
+      "status": "direct",
+      "browser": [
+        "kind:constellation"
+      ],
+      "scripts": [
+        "shellRecords"
+      ],
+      "scope": "Generate a Walker-style shell and group. Edit generated members individually.",
+      "check": "Build two planes of three vehicles. Verify phasing and six unique member IDs."
+    },
+    {
+      "group": "object",
+      "key": "point",
+      "label": "Ground location",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "point",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "object",
+      "key": "group",
+      "label": "Group",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "group",
+      "status": "direct",
+      "browser": [
+        "kind:group"
+      ],
+      "scripts": [],
+      "scope": "Create a named membership list.",
+      "check": "Build a mixed selection, change membership and confirm downstream group statistics."
+    },
+    {
+      "group": "object",
+      "key": "route",
+      "label": "Moving route",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "point",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "object",
+      "key": "area",
+      "label": "Area target",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "point",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "object",
+      "key": "line",
+      "label": "Line target",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "point",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "object",
+      "key": "volume",
+      "label": "Time-varying volume",
+      "paths": [
+        "Insert object / Space and ground"
+      ],
+      "module": "studio-actions",
+      "parent": "point",
+      "status": "direct",
+      "browser": [
+        "kind:point"
+      ],
+      "scripts": [
+        "stationFile",
+        "importStation"
+      ],
+      "scope": "Fixed points, ITRF stations and geometry definitions.",
+      "check": "Compare geodetic coordinates, time-tagged waypoints and validity gaps."
+    },
+    {
+      "group": "object",
+      "key": "sensor",
+      "label": "Sensor",
+      "paths": [
+        "Insert object / Attached to an object"
+      ],
+      "module": "studio-actions",
+      "parent": "child",
+      "status": "direct",
+      "browser": [
+        "kind:device",
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Attach a sensor, transmitter, receiver or antenna.",
+      "check": "Verify parent identity, inherited availability and boresight for each child."
+    },
+    {
+      "group": "object",
+      "key": "antenna",
+      "label": "Antenna · pointing constraint",
+      "paths": [
+        "Insert object / Attached to an object"
+      ],
+      "module": "studio-actions",
+      "parent": "child",
+      "status": "direct",
+      "browser": [
+        "kind:device",
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Attach a sensor, transmitter, receiver or antenna.",
+      "check": "Verify parent identity, inherited availability and boresight for each child."
+    },
+    {
+      "group": "object",
+      "key": "transmitter",
+      "label": "Transmitter",
+      "paths": [
+        "Insert object / Attached to an object"
+      ],
+      "module": "studio-actions",
+      "parent": "child",
+      "status": "direct",
+      "browser": [
+        "kind:device",
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Attach a sensor, transmitter, receiver or antenna.",
+      "check": "Verify parent identity, inherited availability and boresight for each child."
+    },
+    {
+      "group": "object",
+      "key": "receiver",
+      "label": "Receiver",
+      "paths": [
+        "Insert object / Attached to an object"
+      ],
+      "module": "studio-actions",
+      "parent": "child",
+      "status": "direct",
+      "browser": [
+        "kind:device",
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Attach a sensor, transmitter, receiver or antenna.",
+      "check": "Verify parent identity, inherited availability and boresight for each child."
+    },
+    {
+      "group": "object",
+      "key": "rfAntenna",
+      "label": "RF antenna",
+      "paths": [
+        "Insert object / Attached to an object"
+      ],
+      "module": "studio-actions",
+      "parent": "rfAntenna",
+      "status": "direct",
+      "browser": [
+        "kind:rfAntenna"
+      ],
+      "scripts": [],
+      "scope": "Install an RF antenna under a parent.",
+      "check": "Compare antenna model, frequency and pointing on the shared parent."
+    },
+    {
+      "group": "object",
+      "key": "rfEquipment",
+      "label": "RF equipment",
+      "paths": [
+        "Insert object / Connections and equipment"
+      ],
+      "module": "studio-actions",
+      "parent": "rfEquipment",
+      "status": "direct",
+      "browser": [
+        "kind:rfEquipment",
+        "kind:rfLink",
+        "kind:chain"
+      ],
+      "scripts": [],
+      "scope": "Reusable transmitter, signal, front end, receiver, channel and environment IDs.",
+      "check": "Attach a front end and receiver to two paths. Change a shared loss once and compare both paths."
+    },
+    {
+      "group": "object",
+      "key": "rfLink",
+      "label": "RF link",
+      "paths": [
+        "Insert object / Connections and equipment"
+      ],
+      "module": "studio-actions",
+      "parent": "rfLink",
+      "status": "direct",
+      "browser": [
+        "kind:rfLink",
+        "of_run"
+      ],
+      "scripts": [
+        "rfPaths"
+      ],
+      "scope": "A direct point-to-point link with a profile. Multihop routes are separate.",
+      "check": "Compare the link margin and usable rate of a direct path at three elevations."
+    },
+    {
+      "group": "object",
+      "key": "chain",
+      "label": "Relay chain",
+      "paths": [
+        "Insert object / Connections and equipment"
+      ],
+      "module": "studio-actions",
+      "parent": "chain",
+      "status": "direct",
+      "browser": [
+        "kind:chain",
+        "of_run"
+      ],
+      "scripts": [
+        "rfPaths"
+      ],
+      "scope": "Geometry, radio or adaptive chains with alternative paths. Request routes to compare intervals.",
+      "check": "Construct two relay paths. Compare selected path and weakest hop during handover."
+    },
+    {
+      "group": "object",
+      "key": "component",
+      "label": "Analysis component",
+      "paths": [
+        "Insert object / Analysis"
+      ],
+      "module": "studio-actions",
+      "parent": "workbench",
+      "status": "direct",
+      "browser": [
+        "of_catalog",
+        "kind:component",
+        "kind:provider",
+        "kind:reduction"
+      ],
+      "scripts": [
+        "operations",
+        "makeNode"
+      ],
+      "scope": "Public Workbench operations and live reductions. Internal operation types require their own editors.",
+      "check": "Evaluate a vector, its norm, a threshold and event duration. Verify unit and time consistency."
+    },
+    {
+      "group": "object",
+      "key": "coverage",
+      "label": "Coverage Definition",
+      "paths": [
+        "Insert object / Analysis"
+      ],
+      "module": "studio-actions",
+      "parent": "definition",
+      "status": "direct",
+      "browser": [
+        "kind:coverage"
+      ],
+      "scripts": [
+        "coverageDefinition",
+        "coverageInputs"
+      ],
+      "scope": "Save coverage definitions, assets, settings and figures. Execution is a separate capability.",
+      "check": "Build a definition with two assets, one target and simultaneous access of two. Inspect its inputs."
+    },
+    {
+      "group": "object",
+      "key": "output",
+      "label": "Report or graph",
+      "paths": [
+        "Insert object / Analysis"
+      ],
+      "module": "studio-actions",
+      "parent": "report",
+      "status": "direct",
+      "browser": [
+        "kind:output",
+        "of_coverage"
+      ],
+      "scripts": [],
+      "scope": "Define coverage curve, figure map and table windows. Query frozen values using their coverage definition.",
+      "check": "Open all three kinds and check the selected figure, raw cell and curve values and settings on restore."
+    },
+    {
+      "group": "workflow",
+      "key": "inheritance",
+      "label": "Object templates",
+      "parent": "objectTemplates",
+      "module": "object-template-panel",
+      "fixture": "tests/object-browser.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "templates",
+        "template"
+      ],
+      "scripts": [],
+      "scope": "Bulk numeric updates, assignment, overrides, reset and detach for compatible objects.",
+      "check": "Assign vehicles with matching units, override one and confirm an invalid bulk assignment rolls back all changes.",
+      "paths": [
+        "Edit / Selection"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "versions",
+      "label": "Preview new version",
+      "parent": "projects",
+      "module": "studio-library",
+      "fixture": "tests/automation-projects.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_portable",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Create a version in the paired workspace. Export it to Studio and open a version saved by the user.",
+      "check": "Compare stored settings and reject requests for an unshared operator save.",
+      "paths": [
+        "File / Library & sharing"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "overlayControl",
+      "label": "Overlay reports",
+      "parent": "overlay",
+      "module": "studio-documents",
+      "fixture": "tests/workspace-controls.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "configureWorkspace",
+        "of_design"
+      ],
+      "scripts": [],
+      "scope": "Configure an overlay and its time selection. Undo or close it without changing source data.",
+      "check": "Compare the Studio overlay CSV with aligned report rows and reject incompatible units.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "studyRf",
+      "label": "Study outputs",
+      "parent": "specialist",
+      "module": "specialist-panel",
+      "fixture": "tests/specialist-rf.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_analysis",
+        "of_bind",
+        "of_refresh",
+        "of_quantity"
+      ],
+      "scripts": [],
+      "scope": "Bind RF receiver operations, spectrum, trade and campaign outputs.",
+      "check": "Change a transmitter and compare refreshed results with a frozen channel and the previously published report.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "svgFigure",
+      "label": "Plot SVG",
+      "parent": "designer",
+      "module": "report-designer",
+      "fixture": "tests/report-designer.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_design",
+        "of_stream",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Export a complete source as SVG in a browser worker. Choose axes, line styles and numeric channels.",
+      "check": "Compare a styled graph with a paired replay, including all rows outside the current page.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "studyDesign",
+      "label": "Report Designer…",
+      "parent": "specialist",
+      "module": "specialist-panel",
+      "fixture": "tests/specialist-panel.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_quantity",
+        "of_design"
+      ],
+      "scripts": [],
+      "scope": "Attach a selected history directly to the shared designer.",
+      "check": "Choose a PNT clock series and compare aligned times and values in a second table.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "exportDesign",
+      "label": "Report Designer…",
+      "parent": "designer",
+      "module": "studio-export",
+      "fixture": "tests/report-input.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_design",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Attach Studio export data or a completed workflow result to a design.",
+      "check": "Join a frozen fit against the same exported table, then replay the portable script in a clean session.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "pairedDesign",
+      "label": "Open in Report Designer",
+      "parent": "designer",
+      "module": "automation-panel",
+      "fixture": "tests/automation-stream.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_design",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Review a completed agent job as a frozen table in a copy of the original mission.",
+      "check": "Compare the agent rows and quality flags with the operator download.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "exportResume",
+      "label": "Pause export",
+      "parent": "designer",
+      "module": "report-designer",
+      "fixture": "tests/automation-stream.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_stream",
+        "of_job",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Pause a file and release its worker. Resume on an immutable source, with a digest of the finished file.",
+      "check": "Edit the mission between pause and resume. Compare the SHA-256 with an independently paged CSV.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "reportDesign",
+      "label": "Run design",
+      "parent": "designer",
+      "module": "report-designer",
+      "fixture": "tests/report-designer.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_design",
+        "of_transform",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Save and replay report designs over live sources or frozen result tables.",
+      "check": "Compare raw and transformed values and unit conversions for the exported GUI design.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "bind",
+      "label": "Bind output",
+      "parent": "specialist",
+      "module": "specialist-panel",
+      "fixture": "tests/specialist-registry.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_refresh"
+      ],
+      "scripts": [],
+      "scope": "Publish live and frozen fields and recompute stale dependencies.",
+      "check": "Verify two sources, stale refusal, preserved frozen samples and one refresh.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "pair",
+      "label": "Pairing code",
+      "parent": "console",
+      "module": "automation-panel",
+      "fixture": "tests/script-editor.browser.mjs",
+      "status": "ui",
+      "browser": [
+        "of_status"
+      ],
+      "scripts": [],
+      "scope": "The person at the browser chooses the workspace and grants. Operators must retain this control.",
+      "check": "Reject an expired code, test denial without write access and revoke a live grant mid-job.",
+      "paths": [
+        "Utilities / Data & automation",
+        "Toolbar / script"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "script",
+      "label": "Expand calls",
+      "parent": "console",
+      "module": "script-editor",
+      "fixture": "tests/script-editor.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_commands",
+        "replayEdit"
+      ],
+      "scripts": [
+        "applyActions"
+      ],
+      "scope": "Parameterized commands and recorded edits can be submitted as JSON.",
+      "check": "Run a recorded script in a clean project, compare all selected IDs and check a failed hash precondition.",
+      "paths": [
+        "Utilities / Data & automation",
+        "Toolbar / script"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "workflow",
+      "label": "Run a workflow",
+      "parent": "console",
+      "module": "automation-workflow-panel",
+      "fixture": "tests/automation-workflow.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_status",
+        "of_commands",
+        "of_job",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Run versioned tool calls against an isolated session. Step through jobs, inspect full outputs, open a reviewed project copy.",
+      "check": "Read a workflow on a fresh launch, verify its exported result, then run a changed parameter without mutating the active mission.",
+      "paths": [
+        "Utilities / Data & automation",
+        "Toolbar / script"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "extensions",
+      "label": "Check package",
+      "parent": "console",
+      "module": "extension-panel",
+      "fixture": "tests/extension-composition.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_extension",
+        "of_commands",
+        "of_study",
+        "kind:provider"
+      ],
+      "scripts": [
+        "readExtension",
+        "compileExtension",
+        "commandFor"
+      ],
+      "scope": "Compile a local composition package, review the commands and commit under a separate write grant.",
+      "check": "Install a checked formula package. Verify missing dependencies and incompatible versions stop execution.",
+      "paths": [
+        "Utilities / Data & automation",
+        "Toolbar / script"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "portable",
+      "label": "Prepare",
+      "parent": "file",
+      "module": "portable-dialog",
+      "fixture": "tests/portable-project.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_portable",
+        "of_transfer"
+      ],
+      "scripts": [
+        "packProject",
+        "inspectProject",
+        "unpackProject"
+      ],
+      "scope": "Inspect and open a verified archive or export with a checkpoint.",
+      "check": "Round-trip required resources and reject a missing or hash-mismatched attachment.",
+      "paths": [
+        "File / Scenario",
+        "Toolbar / files"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "sequence",
+      "label": "+ Repeat block",
+      "parent": "satellite",
+      "module": "mission-sequence-editor",
+      "fixture": "tests/mission-sequence.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:vehicle",
+        "op:missionMass",
+        "op:missionWindow"
+      ],
+      "scripts": [
+        "normalizeSequence",
+        "sequenceSteps"
+      ],
+      "scope": "Use the vehicle sequence definition and Workbench outputs.",
+      "check": "Compare event times, impulse count, mass discontinuities and fuel after repeated burns.",
+      "paths": [
+        "Insert / Objects"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "targeting",
+      "label": "Solve goals",
+      "parent": "satellite",
+      "module": "mission-target-editor",
+      "fixture": "tests/mission-targeting.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_campaign",
+        "of_commands"
+      ],
+      "scripts": [],
+      "scope": "Solve a sequence and preview corrected inputs. Only a successful current solution can be promoted.",
+      "check": "Solve a rendezvous against a target orbit. Compare final position error, fuel and iteration history.",
+      "paths": [
+        "Insert / Objects"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "calibration",
+      "label": "Effective density scale",
+      "parent": "satellite",
+      "module": "force-calibration-panel",
+      "fixture": "tests/force-calibration.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "fitPriorForces",
+        "kind:vehicle"
+      ],
+      "scripts": [
+        "parseCalibrationWeather",
+        "fitPriorForces"
+      ],
+      "scope": "Estimate corrections on prior data. Apply reviewed changes explicitly in the vehicle specification.",
+      "check": "Verify the observation cutoff, re-estimated drag scale and residuals on a separate holdout arc.",
+      "paths": [
+        "Insert / Objects"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "tracking",
+      "label": "Estimate from stations",
+      "parent": "estimation",
+      "module": "tracking-panel",
+      "fixture": "tests/tracking-estimation.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "tracking"
+      ],
+      "scripts": [
+        "readTracking",
+        "estimateTracking",
+        "trackingCsv"
+      ],
+      "scope": "Submit arcs and examine the returned prediction and residuals.",
+      "check": "Compare accepted observations, withheld station count and prediction errors with matching settings.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "forecast",
+      "label": "Forecast replay",
+      "parent": "estimation",
+      "module": "estimation-panel",
+      "fixture": "tests/estimation.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_campaign",
+        "of_transfer"
+      ],
+      "scripts": [
+        "replayForecasts",
+        "forecastCsv"
+      ],
+      "scope": "Compare withheld reference arcs at independent forecast horizons.",
+      "check": "Compare independent 1, 3 and 7 day errors and retain unavailable dates.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "arcExport",
+      "label": "Export orbit OEM",
+      "parent": "estimation",
+      "module": "estimation-panel",
+      "fixture": "tests/frame-metadata.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_arc",
+        "of_transfer"
+      ],
+      "scripts": [
+        "orbitOem",
+        "orbitCzml",
+        "writeOrbitFile"
+      ],
+      "scope": "Generate OEM or CZML in a browser worker with frame metadata.",
+      "check": "Round-trip an OEM trajectory. Compare epoch, frame and vectors to a declared tolerance.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "propertyEdits",
+      "label": "Properties",
+      "parent": "props",
+      "module": "studio-properties",
+      "fixture": "tests/property-edits.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "inspect",
+        "editProperties",
+        "of_commands"
+      ],
+      "scripts": [],
+      "scope": "Read source and effective limits. Reset a single marker without clearing independent overrides.",
+      "check": "In a paired session change an inherited mask and marker, restore the marker in Studio and verify the range limit remains intact.",
+      "paths": [
+        "Selection / Object",
+        "Toolbar / inspect-toggle"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "terrain",
+      "label": "Build from local terrain",
+      "parent": "props",
+      "module": "studio-properties",
+      "fixture": "tests/station-coverage.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_terrain",
+        "constraints",
+        "of_commands"
+      ],
+      "scripts": [],
+      "scope": "Prepare local terrain horizon in a worker. Review constraints and commit against the same station revision.",
+      "check": "Calculate a mask on irregular terrain and compare pass boundaries at a blocked azimuth.",
+      "paths": [
+        "Selection / Object",
+        "Toolbar / inspect-toggle"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "grid",
+      "label": "Map",
+      "parent": "explore",
+      "module": "studio-study",
+      "fixture": "tests/studio-spatial.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:grid",
+        "of_run",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Evaluate a named spatial grid and retrieve its rows.",
+      "check": "Compare the four grid corners and ensure one altitude layer cannot overwrite another.",
+      "paths": [
+        "Analysis / Create & inspect",
+        "Selection / Analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "evidence",
+      "label": "Freeze copy",
+      "parent": "coverage",
+      "module": "studio-study",
+      "fixture": "tests/specialist-registry.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_publish",
+        "kind:reduction",
+        "kind:provider"
+      ],
+      "scripts": [
+        "studyFields",
+        "publishResultColumn"
+      ],
+      "scope": "Select typed time samples by column ID or one constant. Frozen evidence keeps its origin and never follows later edits.",
+      "check": "Edit a source orbit and compare the new live statistic with the preserved frozen sample and provenance.",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Toolbar / module"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "coverageSweep",
+      "label": "Try a shell study",
+      "parent": "coverage",
+      "module": "coverage-editor",
+      "fixture": "tests/coverage-constellation.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_trades",
+        "of_job",
+        "of_transfer"
+      ],
+      "scripts": [
+        "coverageExperiment",
+        "runSweep"
+      ],
+      "scope": "Sweep real coverage cases. Pause at case boundaries and resume a verified checkpoint.",
+      "check": "Compare a six-member shell against twelve members for both one- and two-satellite access.",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Toolbar / module"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "reservations",
+      "label": "Station reservation",
+      "parent": "coverage",
+      "module": "delivery-editor",
+      "fixture": "tests/coverage-stages.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_trades"
+      ],
+      "scripts": [
+        "deliveryProblem"
+      ],
+      "scope": "Use dispatch inputs and inspect resource capacity, conflicts, contact windows and ledger tables.",
+      "check": "Reserve a station across a contact and verify delivered data and residual backlog.",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Toolbar / module"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "dispatch",
+      "label": "Run exact reference",
+      "parent": "coverage",
+      "module": "delivery-planning-view",
+      "fixture": "tests/dispatch-journey.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_trades"
+      ],
+      "scripts": [
+        "compareDeliveryPolicies"
+      ],
+      "scope": "Compare delivery policies and a small exact reference plan.",
+      "check": "Compare the greedy result with the exact small-case optimum and inspect lost deliveries.",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Toolbar / module"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "resourceSchedule",
+      "label": "Update schedule",
+      "parent": "schedule",
+      "module": "studio-schedule",
+      "fixture": "tests/named-schedules.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_schedule",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "of_refresh"
+      ],
+      "scripts": [],
+      "scope": "Save, review, update and remove named recipes with stable task IDs. Bind durations, reservations and pooled resource histories.",
+      "check": "Compare a changed duration and opportunity, refresh linked metrics and retain the earlier result.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "studyChart",
+      "label": "Open selection",
+      "parent": "designer",
+      "module": "study-outputs",
+      "fixture": "tests/study-charts.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_quantity",
+        "of_design",
+        "of_stream"
+      ],
+      "scripts": [],
+      "scope": "Send multiple columns on a common clock from a specialist window into the designer.",
+      "check": "Compare task occupancy and post-task guard at a shared UTC boundary. Verify held interpolation in exported SVG.",
+      "paths": [
+        "Analysis / Reports & graphs"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "planner",
+      "label": "Build schedule",
+      "parent": "schedule",
+      "module": "studio-schedule",
+      "fixture": "tests/schedule.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_schedule"
+      ],
+      "scripts": [
+        "planSchedule",
+        "scheduledFields",
+        "scheduleCSV"
+      ],
+      "scope": "Solve resource conflicts and publish accepted windows back to the Workbench.",
+      "check": "Compare task priority, resource overlap and generated intervals against the same saved recipe.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "lunarRecipe",
+      "label": "Commands JSON",
+      "parent": "lunar",
+      "module": "lunar-panel",
+      "fixture": "tests/lunar.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:component",
+        "op:lunarOrbit",
+        "op:lunarStation",
+        "kind:report"
+      ],
+      "scripts": [
+        "lunarRecipe"
+      ],
+      "scope": "Lunar geometry generated as a v1 document is reusable in the paired workspace.",
+      "check": "Use the GUI command file and compare every contact column at the station and relay.",
+      "paths": [
+        "Analysis / Mission analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "engineeringCampaign",
+      "label": "Compare designs",
+      "parent": "engineering",
+      "module": "engineering",
+      "fixture": "tests/engineering.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_engineering"
+      ],
+      "scripts": [
+        "engineeringExperiment",
+        "engineeringDesign"
+      ],
+      "scope": "Seeded campaign, trial tables, checkpoint replay, revision checks and explicit design promotion.",
+      "check": "Compare a two-design mission at a fixed seed. Interrupt after a completed batch and verify no duplicate trials.",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "pntComparison",
+      "label": "Compare studies",
+      "parent": "pnt",
+      "module": "pnt",
+      "fixture": "tests/pnt-mount.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_compare",
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "op:pntClock"
+      ],
+      "scripts": [
+        "pntAvailabilityCeiling"
+      ],
+      "scope": "Receiver configurations, uncertainty and link diagnostics share the native worker.",
+      "check": "Compare nadir and zenith antenna placements at the same orbit, noise seed and clock stability.",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "radiationPair",
+      "label": "Load AE9 + AP9 pair",
+      "parent": "radiation",
+      "module": "radiation",
+      "fixture": "tests/radiation.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_compare",
+        "of_transfer",
+        "configureStudy"
+      ],
+      "scripts": [],
+      "scope": "Validate paired environment files against the mission positions and inspect spectral residuals before saving.",
+      "check": "Compare requested quantiles, shield curves and material units. Check missing model errors.",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "vehicleResolve",
+      "label": "Publish fields",
+      "parent": "vehicleSystems",
+      "module": "vehicle-systems",
+      "fixture": "tests/vehicle-systems.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "configureStudy",
+        "of_analysis",
+        "of_quantity",
+        "of_bind",
+        "op:vehicleValue"
+      ],
+      "scripts": [],
+      "scope": "Run an installed spacecraft model and publish selected output channels.",
+      "check": "Run thermal and power at two step sizes. Inspect downstream units and the linked report.",
+      "paths": [
+        "Analysis / Mission analysis",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "rfRoute",
+      "label": "Add alternative route",
+      "parent": "chain",
+      "module": "studio-chains",
+      "fixture": "tests/instrument-chain.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:chain",
+        "kind:rfEquipment",
+        "of_run"
+      ],
+      "scripts": [
+        "rfPaths"
+      ],
+      "scope": "Create multiple adaptive paths and request per-route service intervals.",
+      "check": "Fail one route and compare alternate path selection, lock time and the limiting hop.",
+      "paths": [
+        "Insert / Relationships & equipment"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "rfProfile",
+      "label": "Apply profile",
+      "parent": "rfLink",
+      "module": "studio-link-panel",
+      "fixture": "tests/rf-profile.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:rfLink",
+        "of_rf",
+        "of_export"
+      ],
+      "scripts": [],
+      "scope": "Run native pass budgets, review per-carrier rows and export signal checks.",
+      "check": "Edit transmitter power, frequency and bandwidth. Compare all signal rows during a common pass.",
+      "paths": [
+        "Insert / Relationships & equipment",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "rfCoverage",
+      "label": "Run RF study",
+      "parent": "rfStudy",
+      "module": "rf-studio",
+      "fixture": "tests/rf-study.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "of_run"
+      ],
+      "scripts": [
+        "rfStudyCost"
+      ],
+      "scope": "RF study execution and linked Workbench maps.",
+      "check": "Compare grid maxima and station margins for multiple links at a fixed epoch.",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "rfSpectrumFrame",
+      "label": "Fit receiver band",
+      "parent": "rfSpectrum",
+      "module": "rf-spectrum-panel",
+      "fixture": "tests/rf-spectrum.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "of_results",
+        "of_export"
+      ],
+      "scripts": [],
+      "scope": "Seek by UTC and export bins from a resolved RF chain.",
+      "check": "Inspect valid FFT bins, bandwidth and units at the same UTC before and after a filter change.",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "rfCampaign",
+      "label": "Run paired study",
+      "parent": "rfOperations",
+      "module": "rf-operations",
+      "fixture": "tests/rf-operations.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_rf",
+        "of_results"
+      ],
+      "scripts": [
+        "rfOperationsCost"
+      ],
+      "scope": "Run a seeded paired receiver study, review full draws and compare operations.",
+      "check": "Compare trial order, random draws and reported differences with a fixed seed.",
+      "paths": [
+        "Analysis / Radio frequency",
+        "Selection / Specialized tools"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "styles",
+      "label": "Set X",
+      "parent": "report",
+      "module": "studio-manager",
+      "fixture": "tests/report-composer.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_reports",
+        "kind:report",
+        "of_design"
+      ],
+      "scripts": [],
+      "scope": "Capture the chart definition and role bindings. Reuse it in another report or start a transformed comparison.",
+      "check": "Compare X/Y selection, axis ranges, unit scaling and omitted points on a filtered plot.",
+      "paths": [
+        "Analysis / Reports & graphs",
+        "Selection / Analysis",
+        "Toolbar / manager"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "streamReport",
+      "label": "Stream…",
+      "parent": "report",
+      "module": "studio-documents",
+      "fixture": "tests/report-stream.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "kind:report",
+        "of_run",
+        "of_results",
+        "of_export"
+      ],
+      "scripts": [
+        "reportBlocks",
+        "reportCSV"
+      ],
+      "scope": "Paged report rows and first-page CSV headings.",
+      "check": "Compare first, last and boundary rows at page size seven and verify CSV header placement.",
+      "paths": [
+        "Analysis / Reports & graphs",
+        "Selection / Analysis",
+        "Toolbar / manager"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "exportPreset",
+      "label": "Save preset",
+      "parent": "data",
+      "module": "studio-export",
+      "fixture": "tests/studio-export.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_export"
+      ],
+      "scripts": [
+        "csvTable"
+      ],
+      "scope": "Save settings as JSON from Studio and replay as a table export preset on the same columns.",
+      "check": "Export a range using a custom delimiter, rounded units and missing value token. Reapply after reload.",
+      "paths": [
+        "File / Library & sharing",
+        "Selection / Manage"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "studyResume",
+      "label": "Run study",
+      "parent": "study",
+      "module": "lab-trade-panel",
+      "fixture": "tests/lab-trade.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_study",
+        "of_job",
+        "of_results",
+        "of_export",
+        "of_promote"
+      ],
+      "scripts": [
+        "labTradePlan",
+        "labTradeProject"
+      ],
+      "scope": "Workbench jobs support checkpointing, case pages and promotion by index.",
+      "check": "Interrupt after one batch, resume and compare all case IDs and values with a continuous run.",
+      "paths": [
+        "Analysis / Access & coverage",
+        "Selection / Analysis"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "convergence",
+      "label": "Save refined coverage",
+      "parent": "precision",
+      "module": "studio-precision",
+      "fixture": "tests/coverage-refinement.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_precision",
+        "of_results",
+        "of_commands"
+      ],
+      "scripts": [],
+      "scope": "Compare grid decisions and numerical resolution. Review refined report or coverage definitions as ordinary insert commands.",
+      "check": "Compare grid refinement maps and the source IDs attached to a saved result.",
+      "paths": [
+        "Analysis / Verification"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "validation",
+      "label": "Schedule checks",
+      "parent": "validation",
+      "module": "validation-panel",
+      "fixture": "tests/automation-validation.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_controls"
+      ],
+      "scripts": [],
+      "scope": "Schedule a finite session plan, page the retained history and compare selected reference samples.",
+      "check": "Change one threshold, run the control twice and confirm consistent classification on replay.",
+      "paths": [
+        "Analysis / Verification"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "annual",
+      "label": "Run control",
+      "parent": "validation",
+      "module": "annual-panel",
+      "fixture": "tests/validation-dashboard.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_controls",
+        "of_results"
+      ],
+      "scripts": [
+        "annualReplay",
+        "compareControl"
+      ],
+      "scope": "Run annual controls and inspect typed day-by-day residuals.",
+      "check": "Compare the selected annual controls and report their maximum residual.",
+      "paths": [
+        "Analysis / Verification"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "gmat",
+      "label": "Show diagnostics",
+      "parent": "validation",
+      "module": "gmat-panel",
+      "fixture": "tests/gmat-checks.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_controls",
+        "of_results"
+      ],
+      "scripts": [
+        "compareGmat"
+      ],
+      "scope": "Compare against the supplied GMAT reference with configurable thresholds.",
+      "check": "Check frame conventions, input hashes and along-track differences at each common time.",
+      "paths": [
+        "Analysis / Verification"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "compute",
+      "label": "Run mixed load",
+      "parent": "compute",
+      "module": "compute-panel",
+      "fixture": "tests/automation-benchmark.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_compute",
+        "of_job",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Compare cold and warm grid and ephemeris workloads. Optionally measure an existing comparison pane.",
+      "check": "Start a report during a grid run. Cancel one job and verify resource recovery and unchanged results.",
+      "paths": [
+        "Utilities / Preferences"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "camera",
+      "label": "Capture at clock",
+      "parent": "camera",
+      "module": "studio-camera",
+      "fixture": "tests/studio-scenes.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "workspace",
+        "configureWorkspace"
+      ],
+      "scripts": [
+        "cameraAt"
+      ],
+      "scope": "Store keyframes and tracking, query the interpolated camera at a scenario time.",
+      "check": "Store two camera states, seek between them and compare the interpolated position and orientation.",
+      "paths": [
+        "Window / Viewers"
+      ]
+    }
+  ],
+  "surface": {
+    "publicComponents": [
+      "waterAltimeter",
+      "altimeterValue",
+      "vehicleValue",
+      "vehicleAxis",
+      "lunarOrbit",
+      "lunarStation",
+      "lunarValue",
+      "lunarStationValue",
+      "lunarRelayValue",
+      "centralPosition",
+      "centralOrbit",
+      "namedFrame",
+      "frameDirection",
+      "frameProjection",
+      "rfPathValue",
+      "rfCarrierValue",
+      "locationLatitude",
+      "locationLongitude",
+      "locationHeight",
+      "cloudPct",
+      "terrainKm",
+      "regionMargin",
+      "inRegion",
+      "position",
+      "velocity",
+      "groundVelocity",
+      "vector",
+      "relativeVelocity",
+      "axis",
+      "fixedVector",
+      "unitVector",
+      "cross",
+      "sum",
+      "difference",
+      "scale",
+      "rotate",
+      "projection",
+      "range",
+      "rangeRate",
+      "altitude",
+      "missionMass",
+      "missionFuel",
+      "missionDeltaV",
+      "missionSegment",
+      "missionThrustDirection",
+      "missionEngineDirection",
+      "missionThrustError",
+      "missionThrust",
+      "missionWindow",
+      "missionPointing",
+      "missionReference",
+      "latitude",
+      "longitude",
+      "elevation",
+      "azimuth",
+      "eopPosition",
+      "eopVelocity",
+      "eopElevation",
+      "eopAzimuth",
+      "eopRange",
+      "eopRangeRate",
+      "eopAccess",
+      "clearance",
+      "angle",
+      "signedAngle",
+      "dot",
+      "magnitude",
+      "component",
+      "constant",
+      "convertUnit",
+      "property",
+      "measurements",
+      "calculate",
+      "formula",
+      "expression",
+      "arithmetic",
+      "flag",
+      "derivative",
+      "integral",
+      "gate",
+      "restrict",
+      "elapsed",
+      "pntClock",
+      "threshold",
+      "available",
+      "between",
+      "compare",
+      "los",
+      "access",
+      "nadirAccess",
+      "inCone",
+      "commandedPointing",
+      "commandedReference",
+      "estimatedPointing",
+      "estimatedReference",
+      "estimateError",
+      "assignmentWindow",
+      "busClearance",
+      "slewRateCommand",
+      "slewAcceleration",
+      "slewJerk",
+      "protectionRule",
+      "pointingRule",
+      "pointingElapsed",
+      "pointingRemaining",
+      "solarSight",
+      "solarAberration",
+      "solarLightTime",
+      "solarPrecise",
+      "navigationYaw",
+      "navigationTurn",
+      "navigationApproximate",
+      "busAngularVelocity",
+      "busRate",
+      "ramArea",
+      "panelIncidence",
+      "panelCollection",
+      "radiatorSun",
+      "radiatorEarth",
+      "busError",
+      "mountMotion",
+      "mountTask",
+      "mountPhase",
+      "mountReady",
+      "mountShortfall",
+      "mountAcceleration",
+      "mountJerk",
+      "mountTravel",
+      "mountStopError",
+      "mountUnreachable",
+      "mountAzimuth",
+      "mountAzimuthSpeed",
+      "mountAzimuthAccel",
+      "mountAzimuthJerk",
+      "mountTilt",
+      "mountTiltSpeed",
+      "mountTiltAccel",
+      "mountTiltJerk",
+      "mountRoll",
+      "mountRollSpeed",
+      "mountRollAccel",
+      "mountRollJerk",
+      "mountService",
+      "mountClearance",
+      "mountClear",
+      "mountX",
+      "mountRate",
+      "mountError",
+      "mountAxis",
+      "instrumentField",
+      "directionalGain",
+      "horizonElevation",
+      "daylight",
+      "illumination",
+      "beta",
+      "sunlit",
+      "northern",
+      "eclipse",
+      "penumbra",
+      "and",
+      "or",
+      "minus",
+      "not",
+      "shift",
+      "minDuration",
+      "bridge",
+      "trim",
+      "window",
+      "pointing",
+      "bodyAxis",
+      "slewRate",
+      "attitudeRate",
+      "slewTime",
+      "rateLimited",
+      "solarPower",
+      "battery",
+      "freeSpaceLoss",
+      "delay",
+      "dopplerFactor",
+      "doppler",
+      "receivedPower",
+      "cn0",
+      "ebNo",
+      "linkMargin",
+      "link"
+    ],
+    "internalComponents": [
+      "vehicleBus",
+      "rfTransmitter",
+      "rfSignal",
+      "rfFrontEnd",
+      "rfReceiver",
+      "rfChannel",
+      "rfEnvironment",
+      "rfAntenna",
+      "downlinkRate",
+      "downlinkValue",
+      "liveScalar",
+      "liveIntervals",
+      "modelInput",
+      "attitudePath",
+      "attitudeX",
+      "trackingError",
+      "trackingRate",
+      "hingeAngle",
+      "pointingPhase"
+    ],
+    "actions": [
+      "list",
+      "inspect",
+      "impact",
+      "describe",
+      "providers",
+      "bindQuantity",
+      "requireInput",
+      "frames",
+      "templates",
+      "scenario",
+      "workspace",
+      "editProperties",
+      "configureWorkspace",
+      "configureStudy",
+      "template",
+      "insert",
+      "replace",
+      "set",
+      "rename",
+      "duplicate",
+      "constraints",
+      "remove",
+      "recipe",
+      "assemble",
+      "tracking",
+      "fitPriorForces",
+      "replayEdit"
+    ],
+    "insertions": [
+      "vehicle",
+      "ephemeris",
+      "constellation",
+      "point",
+      "access",
+      "device",
+      "rfAntenna",
+      "rfEquipment",
+      "chain",
+      "rfLink",
+      "vehicleBus",
+      "component",
+      "provider",
+      "reduction",
+      "group",
+      "report",
+      "grid",
+      "coverage",
+      "output"
+    ],
+    "tools": [
+      "of_portable",
+      "of_arc",
+      "of_templates",
+      "of_campaign",
+      "of_rf",
+      "of_trades",
+      "of_compare",
+      "of_satellites",
+      "of_engineering",
+      "of_estimate",
+      "of_lunar",
+      "of_status",
+      "of_catalog",
+      "of_new",
+      "of_commands",
+      "of_library",
+      "of_terrain",
+      "of_publish",
+      "of_reports",
+      "of_history",
+      "of_run",
+      "of_precision",
+      "of_controls",
+      "of_compute",
+      "of_schedule",
+      "of_coverage",
+      "of_analysis",
+      "of_quantity",
+      "of_bind",
+      "of_refresh",
+      "of_extension",
+      "of_design",
+      "of_transform",
+      "of_study",
+      "of_stream",
+      "of_job",
+      "of_results",
+      "of_promote",
+      "of_transfer",
+      "of_export",
+      "of_draft",
+      "of_import"
+    ],
+    "objectMethods": [
+      "circular",
+      "elliptical",
+      "keplerian",
+      "cartesian",
+      "catalog",
+      "tle",
+      "omm",
+      "ephemeris",
+      "location",
+      "component",
+      "browser",
+      "import",
+      "output",
+      "style",
+      "properties",
+      "existing"
+    ],
+    "consoleVerbs": [
+      "help",
+      "ops",
+      "list",
+      "graph",
+      "run",
+      "at",
+      "add",
+      "link",
+      "template",
+      "report",
+      "grid",
+      "set",
+      "remove"
+    ],
+    "headlessExports": [
+      "analysisRecipe",
+      "analyzeLunar",
+      "analyzeOrbit",
+      "annualReplay",
+      "applyActions",
+      "attitudeAem",
+      "basisText",
+      "bodies",
+      "buildGraph",
+      "cameraAt",
+      "captureWorkspace",
+      "catalogProposal",
+      "cellChain",
+      "checkedTransfers",
+      "commandCatalog",
+      "commandFor",
+      "compareControl",
+      "compareDeliveryPolicies",
+      "compareGmat",
+      "compareReports",
+      "comparisonColumns",
+      "compileExtension",
+      "compileRecipe",
+      "componentTemplates",
+      "conditionIntervals",
+      "coverageBasis",
+      "coverageDefinition",
+      "coverageExperiment",
+      "coverageInputs",
+      "createEvaluator",
+      "createReport",
+      "createScenario",
+      "createStateEvaluator",
+      "createVehicle",
+      "csvTable",
+      "deliveryProblem",
+      "describeCapture",
+      "describeProvider",
+      "dispatchPolicies",
+      "engineeringChanges",
+      "engineeringDesign",
+      "engineeringExperiment",
+      "estimatePathWork",
+      "estimateTracking",
+      "evaluateFigures",
+      "expandScript",
+      "experimentBatches",
+      "experimentDiff",
+      "exportReport",
+      "exportScenario",
+      "figureCsv",
+      "fitPriorForces",
+      "forecastCsv",
+      "frameProvenance",
+      "frameSummary",
+      "graphicsThemes",
+      "hasEarthOrientation",
+      "importReport",
+      "importScenario",
+      "importStation",
+      "inspectProject",
+      "instantiateTemplate",
+      "intersect",
+      "labTradeCSV",
+      "labTradePlan",
+      "labTradeProject",
+      "liveContext",
+      "loadAnnual",
+      "loadReport",
+      "loadScenario",
+      "locationMetrics",
+      "lunarEstimate",
+      "lunarEvents",
+      "lunarFields",
+      "lunarFrame",
+      "lunarGeometry",
+      "lunarRecipe",
+      "makeNode",
+      "markerConflictIds",
+      "markerConflicts",
+      "markerInheritance",
+      "measureSurface",
+      "minDuration",
+      "moonOrbiter",
+      "moonStation",
+      "networkInterval",
+      "newEngine",
+      "normalizeForces",
+      "normalizeSequence",
+      "operationCatalog",
+      "operations",
+      "orbitAt",
+      "orbitCzml",
+      "orbitOem",
+      "orbitUncertainty",
+      "packProject",
+      "parseCalibrationWeather",
+      "perturbControl",
+      "pinProposal",
+      "planSchedule",
+      "plotCSV",
+      "pntAvailabilityCeiling",
+      "promoteEngineeringDesign",
+      "propagateControl",
+      "providerChannel",
+      "publishResultColumn",
+      "rangeCSV",
+      "rankTrade",
+      "readAnnual",
+      "readExtension",
+      "readOrbitFile",
+      "readTracking",
+      "recordedDigest",
+      "recordedEdit",
+      "replayForecasts",
+      "replayStudy",
+      "reportBlocks",
+      "reportCSV",
+      "restoreWorkspace",
+      "revisionOf",
+      "rfOperationsCost",
+      "rfPaths",
+      "rfStudyCost",
+      "runStudy",
+      "runSweep",
+      "sampleScalar",
+      "scalarSamples",
+      "scheduleCSV",
+      "scheduledFields",
+      "sensitivityColumns",
+      "sequenceEstimate",
+      "sequenceSteps",
+      "shellRecords",
+      "solveLabTrade",
+      "solveTrade",
+      "sourceChecks",
+      "sourceDifference",
+      "stageSummary",
+      "stageValues",
+      "stateAt",
+      "stationFile",
+      "studioExample",
+      "studyFields",
+      "surfaceCoordinates",
+      "surfacePoint",
+      "surfaceVertex",
+      "surveyCSV",
+      "temeToEarthFixed",
+      "trackingCsv",
+      "trackingDefaults",
+      "tradeCSV",
+      "tradeDesign",
+      "tradeProject",
+      "tradeSensitivity",
+      "tradeStatistics",
+      "tradeSummary",
+      "trajectoryBounds",
+      "union",
+      "unitCatalog",
+      "unpackProject",
+      "validateCommands",
+      "validateScenario",
+      "writeOrbitFile"
+    ],
+    "workers": [
+      "analysis-worker.mjs",
+      "annual-worker.mjs",
+      "attitude-schedule-worker.mjs",
+      "automation-artifact-worker.mjs",
+      "automation-worker.mjs",
+      "compute-worker.mjs",
+      "coverage-worker.mjs",
+      "engineering-worker.mjs",
+      "estimation-worker.mjs",
+      "extension-worker.mjs",
+      "gmat-worker.mjs",
+      "inspection-worker.mjs",
+      "lab-worker.mjs",
+      "link-worker.mjs",
+      "lunar-worker.mjs",
+      "mixed-worker.mjs",
+      "planning-worker.mjs",
+      "pnt-worker.mjs",
+      "radiation-worker.mjs",
+      "rf-operations-worker.mjs",
+      "rf-spectrum-worker.mjs",
+      "rf-study-worker.mjs",
+      "validation-worker.mjs",
+      "vehicle-systems-worker.mjs"
+    ],
+    "literalButtonLabels": {
+      "annual-panel": [
+        "Export table…",
+        "Run control",
+        "Save JSON",
+        "Stop"
+      ],
+      "automation-panel": [],
+      "automation-workflow-panel": [],
+      "calculation-library": [
+        "Add to builder",
+        "Cancel",
+        "Confirm removal",
+        "Export JSON",
+        "Import JSON",
+        "Remove",
+        "Save tool",
+        "← Back"
+      ],
+      "compute-panel": [
+        "Add comparison map",
+        "Apply",
+        "Clear grid checkpoints",
+        "Clear history",
+        "Defaults",
+        "Export benchmark…",
+        "Export history…",
+        "Export settings…",
+        "Run benchmark",
+        "Run mixed load",
+        "Save OEM",
+        "Save measurements",
+        "Stop",
+        "Stop mixed load",
+        "Use "
+      ],
+      "coverage-editor": [],
+      "delivery-editor": [
+        "Add stage figures",
+        "Edit link",
+        "Remove",
+        "＋ Link budget",
+        "＋ Station reservation"
+      ],
+      "delivery-planning-view": [
+        "Close",
+        "Compare",
+        "Export…",
+        "Ledger CSV",
+        "Next",
+        "Previous",
+        "Run exact reference",
+        "Save comparison",
+        "Stop",
+        "td"
+      ],
+      "engineering": [
+        "Add",
+        "Apply shielded rate",
+        "Apply to scenario",
+        "Apply to selection",
+        "Assign ",
+        "Back to investigation",
+        "Browse metrics…",
+        "Calculate dose",
+        "Cancel",
+        "Checkpoint",
+        "Clear calibration",
+        "Clear overlay",
+        "Clear response",
+        "Clear selection",
+        "Close search",
+        "Compare designs",
+        "Configure ",
+        "Configure outages",
+        "Counts only",
+        "Daily delivery",
+        "Detach dose",
+        "Detach plot",
+        "Duplicate",
+        "Earlier items",
+        "Edit ",
+        "Example CSV",
+        "Example response",
+        "Executed segments",
+        "Export station archive",
+        "Export…",
+        "Failed requirements · ",
+        "Find setting…",
+        "Fleet members",
+        "Freeze baseline",
+        "Full review",
+        "Insert a spacecraft…",
+        "Insert achieved orbit",
+        "Insert at cursor",
+        "Inspect completed year",
+        "Inspect flight",
+        "Inspect maneuver sequence",
+        "Investigate service",
+        "Keep draft",
+        "Later items",
+        "Load products",
+        "Load transfers",
+        "Locate in tree",
+        "Match scenario span",
+        "Match sequence mass",
+        "More matches",
+        "Open as new scenario",
+        "Previous matches",
+        "Project lifetime",
+        "Publish to Workbench",
+        "Refresh installation",
+        "Release baseline",
+        "Remove",
+        "Replace draft",
+        "Restore baseline settings",
+        "Resume",
+        "Review filter",
+        "Review hardware",
+        "Run mission",
+        "Run resolution audit",
+        "Save definition",
+        "Save flight evidence",
+        "Save projection",
+        "Search properties",
+        "Select all",
+        "Select all stations",
+        "Show script",
+        "SigMF archive",
+        "Spacecraft",
+        "Test ",
+        "Trace +",
+        "Use Studio replay",
+        "Use matched campaign",
+        "Use selected spacecraft",
+        "Use station count"
+      ],
+      "estimation-panel": [
+        "Add boresight fields",
+        "Add residual fields",
+        "Compare orbits",
+        "Day ",
+        "Export CSV",
+        "Export CZML",
+        "Export attitude CSV",
+        "Export attitude JSON",
+        "Export frame report",
+        "Export orbit OEM",
+        "Export replay CSV",
+        "Export replay JSON",
+        "Export result JSON",
+        "Export station JSON",
+        "Forecast replay",
+        "Frames & time",
+        "Go to time",
+        "Insert ITRF station",
+        "Insert estimated orbit",
+        "Insert new forecast",
+        "Insert reference orbit",
+        "Seed Advanced orbit",
+        "Set scenario to interval",
+        "Single orbit",
+        "Station tracking",
+        "Stop",
+        "Use orbit settings"
+      ],
+      "extension-panel": [
+        "Cancel package check",
+        "Check package",
+        "Generate object command",
+        "Include inputs",
+        "Install and review study",
+        "Load power model example",
+        "Use editable commands"
+      ],
+      "force-calibration-panel": [],
+      "gmat-panel": [
+        "Export table…",
+        "Run checks",
+        "Save JSON",
+        "Show diagnostics",
+        "Stop"
+      ],
+      "lab-trade-panel": [
+        "+ Input",
+        "+ Limit",
+        "+ Measure",
+        "+ Shell",
+        "Add field & measure",
+        "Battery sizing",
+        "Cancel",
+        "Changed cells…",
+        "Check rankings…",
+        "Clear saved job",
+        "Close",
+        "Compare rankings",
+        "Comparison JSON",
+        "Download private workflow",
+        "Export CSV",
+        "Export selected data…",
+        "Export…",
+        "Find",
+        "Last study",
+        "Load recipe",
+        "Next",
+        "Open as scenario  ↗",
+        "Packaged study",
+        "Pause earlier study",
+        "Pin #",
+        "Previous",
+        "Remove",
+        "Reset",
+        "Run study",
+        "Save package · includes private data",
+        "Save recipe",
+        "Station service",
+        "Stop",
+        "Use checked timing",
+        "Use coverage sweep",
+        "td"
+      ],
+      "lunar-panel": [
+        "Commands JSON",
+        "Contacts CSV",
+        "Export samples…",
+        "Go to time",
+        "Insert into Workbench",
+        "Next",
+        "Preview",
+        "Previous",
+        "Results JSON",
+        "Samples CSV",
+        "Stop",
+        "td"
+      ],
+      "mission": [],
+      "mission-sequence-editor": [
+        "+ Repeat block",
+        "+ Stop",
+        "Copy",
+        "Next states",
+        "Previous states",
+        "Remove",
+        "Remove stop"
+      ],
+      "mission-target-editor": [
+        "+ Boundary",
+        "+ Constraint",
+        "+ Control",
+        "+ Goal",
+        "Apply solution",
+        "Export correction",
+        "Export profile",
+        "Hide",
+        "Import profile…",
+        "Remove boundary",
+        "Remove goals",
+        "Rendezvous profile",
+        "Solve goals",
+        "Stop"
+      ],
+      "object-template-panel": [
+        "All fields",
+        "Apply changes",
+        "Clear selection",
+        "Detach selected",
+        "Discard draft",
+        "Link selected",
+        "New template",
+        "Next",
+        "Preview changes",
+        "Previous",
+        "Refresh",
+        "Reset selected overrides",
+        "Select matching"
+      ],
+      "pnt": [
+        "Add shown",
+        "Antenna settings",
+        "Apply to scenario",
+        "Cancel run",
+        "Clear",
+        "Compare studies",
+        "Copy at 95% of max",
+        "Duplicate",
+        "Duplicate as new profile",
+        "Insert spacecraft…",
+        "Match GNSS outage",
+        "Pause",
+        "Remove study",
+        "Resume",
+        "Run study",
+        "Show script"
+      ],
+      "portable-dialog": [
+        "Cancel",
+        "Prepare"
+      ],
+      "radiation": [
+        "Add matches",
+        "Apply settings",
+        "Clear",
+        "Compare spectra",
+        "Detach pair",
+        "Export…",
+        "Go to peak",
+        "Import AE9 / AP9…",
+        "Insert spacecraft…",
+        "Load AE9 + AP9 pair…",
+        "Load file…",
+        "Load saved settings",
+        "Prepare IRENE files",
+        "Publish history",
+        "Run + half-step",
+        "Run study",
+        "Show script",
+        "Stop"
+      ],
+      "report-designer": [
+        "+ Add",
+        "Apply script",
+        "CSV",
+        "Cancel export",
+        "Clear map style",
+        "Edit design",
+        "Format page…",
+        "Inputs",
+        "JSONL",
+        "Load design",
+        "Next",
+        "Open Workbench",
+        "Pause export",
+        "Plot SVG",
+        "Previous",
+        "Remove",
+        "Resume export",
+        "Run design",
+        "Save template",
+        "Stop"
+      ],
+      "rf-equipment-editor": [
+        "Cancel",
+        "Create ",
+        "New RF link…",
+        "Show script",
+        "Use an existing link instead"
+      ],
+      "rf-operations": [
+        "All at receiver",
+        "Clear paths",
+        "Differences CSV",
+        "Draws CSV",
+        "Insert RF link…",
+        "Observations CSV",
+        "Pin locked intervals",
+        "Reload paths",
+        "Run operations",
+        "Run paired study",
+        "Save settings",
+        "Schedule CSV",
+        "Settings ↑",
+        "Stop",
+        "Study CSV",
+        "Study JSON",
+        "Tone I/Q CSV"
+      ],
+      "rf-spectrum-panel": [
+        "All paths at receiver",
+        "Create RF link…",
+        "Fit receiver band",
+        "Fit selected signals",
+        "Keep in scenario",
+        "Save CSV",
+        "Visible pass"
+      ],
+      "rf-studio": [
+        "All paths",
+        "Clear quantities",
+        "Create RF link…",
+        "Create budget report",
+        "Create coverage map",
+        "Export comparison CSV",
+        "Export study CSV",
+        "Multi-input study…",
+        "Pin links on timeline",
+        "Primary only",
+        "Run RF study",
+        "Run comparison",
+        "Save settings",
+        "Stop"
+      ],
+      "script-editor": [
+        "Add example",
+        "Append edits",
+        "Check",
+        "Close",
+        "Copy commands",
+        "Describe selected",
+        "Discard",
+        "Expand",
+        "Expand calls",
+        "Function example",
+        "Previous script",
+        "Record",
+        "Reset",
+        "Save script",
+        "Schema",
+        "Step",
+        "Use edits"
+      ],
+      "specialist-panel": [
+        "Bind output",
+        "Cancel run",
+        "Explore bound output",
+        "Navigation & timing…",
+        "RF coverage & trades…",
+        "Receiver operations…",
+        "Refresh stale",
+        "Refresh this",
+        "Report Designer…",
+        "Run study",
+        "Spacecraft systems…",
+        "Spectrum analyzer…"
+      ],
+      "studio": [
+        "AI session",
+        "Add to report",
+        "Cancel",
+        "Clear matches",
+        "Duplicate",
+        "Edit",
+        "Example",
+        "Export OEM",
+        "Find…",
+        "Load script",
+        "Map signal",
+        "Next",
+        "Object example",
+        "Open in builder",
+        "Parameter study  ↗",
+        "Previous",
+        "Remove",
+        "Run script",
+        "Save as tool",
+        "Save script",
+        "Select matches",
+        "Use in calculation",
+        "Use in calculation →",
+        "View Earth & plot",
+        "Workflow"
+      ],
+      "studio-actions": [
+        "Add location…",
+        "Cancel",
+        "Continue…",
+        "Delete",
+        "Design spacecraft…",
+        "Duplicate",
+        "Open diagram",
+        "Recording",
+        "Search　Ctrl K"
+      ],
+      "studio-browser": [
+        "Actions",
+        "All shown",
+        "A–Z",
+        "By type",
+        "Clear",
+        "Clear filter",
+        "Next",
+        "Previous",
+        "Search all categories",
+        "Select",
+        "↳ "
+      ],
+      "studio-camera": [
+        "Apply view",
+        "Capture at clock",
+        "Clear keys",
+        "Free orbit",
+        "Layers…",
+        "Release",
+        "Remove key",
+        "Store current view"
+      ],
+      "studio-catalog": [],
+      "studio-chains": [
+        "Add alternative route",
+        "Add relay",
+        "Copy profile",
+        "Delay",
+        "Edit ",
+        "Export service CSV",
+        "Inputs",
+        "Insert object…",
+        "Intervals",
+        "Link margin",
+        "Move up",
+        "Pin route",
+        "RF coverage & trades…",
+        "Received power",
+        "Receiver operations…",
+        "Recompute",
+        "Remove relay",
+        "Remove route",
+        "Results",
+        "SINR",
+        "Save & inspect",
+        "Show script",
+        "Spectrum analyzer…",
+        "Usable rate",
+        "Weakest margin",
+        "td"
+      ],
+      "studio-data-tools": [
+        "Close",
+        "Format & export…",
+        "Stop"
+      ],
+      "studio-devices": [
+        "Build from local terrain",
+        "Clear mask",
+        "Insert object…",
+        "Show script"
+      ],
+      "studio-documents": [
+        "+ Table",
+        "2D / 3D layer",
+        "Auto",
+        "CSV",
+        "Check resolution…",
+        "Check steps…",
+        "Done",
+        "Earlier",
+        "Expand",
+        "Export PNG",
+        "Export inputs and samples",
+        "Export…",
+        "Fit layer",
+        "Fold",
+        "Later",
+        "Layers  ·  ",
+        "Open",
+        "Overlay",
+        "Refresh",
+        "Remove…",
+        "Reset limits",
+        "Review source properties…",
+        "Separate",
+        "Show script",
+        "Sources…",
+        "Stream…",
+        "Style…",
+        "Tile"
+      ],
+      "studio-explore": [
+        "Apply",
+        "Calculation builder…",
+        "Cancel",
+        "Copy commands",
+        "Dependency diagram",
+        "Edit properties…",
+        "Export catalog…",
+        "Export connections…",
+        "Export schema…",
+        "Export…",
+        "Locate in tree",
+        "Next",
+        "Next 100 settings",
+        "Open report",
+        "Open source study",
+        "Previous",
+        "Refresh",
+        "Remove view",
+        "Remove…",
+        "Run",
+        "Save as new",
+        "Set X",
+        "Set Y",
+        "Show script",
+        "Stop",
+        "Use as Y"
+      ],
+      "studio-export": [
+        "All",
+        "Close",
+        "Copy",
+        "Delete",
+        "Download",
+        "Next",
+        "None",
+        "Previous",
+        "Publish column…",
+        "Report Designer…",
+        "Reset",
+        "Save JSON",
+        "Save preset",
+        "Save run JSON",
+        "Save…"
+      ],
+      "studio-guide": [
+        "Examples and saved projects",
+        "Find a command or object",
+        "Keyboard shortcuts",
+        "Next",
+        "Previous"
+      ],
+      "studio-inspect": [
+        "Access…",
+        "Add Workbench figure…",
+        "Analysis Workbench",
+        "Browse data",
+        "Create coverage…",
+        "Edit access…",
+        "Evaluate",
+        "Export properties…",
+        "Figure properties…",
+        "Go to instant",
+        "Map figure…",
+        "Mission engineering…",
+        "Mount history…",
+        "Navigation & timing…",
+        "New RF link…",
+        "Parameter study…",
+        "Pin on timeline",
+        "Properties…",
+        "Quantity explorer…",
+        "RF coverage & trades…",
+        "RF equipment…",
+        "Radiation…",
+        "Receiver operations…",
+        "Reduce over members…",
+        "Reports & Graphs…",
+        "Results by location…",
+        "Reuse a column…",
+        "Show dependencies",
+        "Show drive timeline",
+        "Show pointing timeline",
+        "Show script",
+        "Spacecraft systems…",
+        "Spectrum analyzer…",
+        "Use timeline time"
+      ],
+      "studio-library": [
+        "Choose folder…",
+        "Choose project files…",
+        "Disconnect",
+        "Download version",
+        "Open as new local project",
+        "Preview new version",
+        "Refresh",
+        "Save new version in "
+      ],
+      "studio-link-panel": [
+        "Add signal",
+        "Analyze passes",
+        "Apply profile",
+        "Cancel",
+        "Load ",
+        "More signals · ",
+        "Next",
+        "Next signals",
+        "Previous",
+        "Previous signals",
+        "Remove signal",
+        "Save segments CSV",
+        "Stop"
+      ],
+      "studio-manager": [
+        "+ Column",
+        "+ Input",
+        "Access…",
+        "Automatic limits",
+        "CSV",
+        "Check steps…",
+        "Choose a partner for relative fields…",
+        "Columns",
+        "Compare ",
+        "Compute & pin",
+        "Dependencies",
+        "Display",
+        "Duplicate…",
+        "Edit…",
+        "Export…",
+        "Fields",
+        "Filter time",
+        "Force inputs…",
+        "Generate copy",
+        "Generate graph",
+        "Generate table",
+        "Insert object…",
+        "Inspect",
+        "Manage tools…",
+        "Map…",
+        "Open in builder…",
+        "Pass summary",
+        "Pin interval",
+        "Quick plot",
+        "Quick plot / report…",
+        "Quick report",
+        "Reduce…",
+        "Remove style",
+        "Reports & Graphs…",
+        "Reset filters",
+        "Save calculation",
+        "Save in scenario",
+        "Save to My styles",
+        "Set X",
+        "Show on timeline",
+        "Study…",
+        "Styles…",
+        "Timing",
+        "Use as input",
+        "Use scenario timing",
+        "View in 3D",
+        "td",
+        "ƒx Formula",
+        "− Input",
+        "＋ New…"
+      ],
+      "studio-precision": [
+        "Changed cells…",
+        "Compare",
+        "Export comparison JSON",
+        "Refine again",
+        "Save refined coverage",
+        "Save refined report",
+        "Stop"
+      ],
+      "studio-properties": [
+        "Apply",
+        "Browse data…",
+        "Build from local terrain",
+        "Cancel",
+        "Clear profile",
+        "Configure output…",
+        "Configure report…",
+        "Edit ",
+        "Edit coverage…",
+        "Edit inputs in Workbench…",
+        "Export properties…",
+        "Force model settings…",
+        "Import as scalar",
+        "OK",
+        "Open ",
+        "Reset page",
+        "Reset to inherited",
+        "Show script",
+        "Use once",
+        "Validate"
+      ],
+      "studio-registry": [],
+      "studio-schedule": [
+        "Add scheduled intervals",
+        "Add task",
+        "Build schedule",
+        "Duplicate task",
+        "Export all CSV",
+        "Export selection…",
+        "Load recipe",
+        "Load saved",
+        "Next",
+        "Open Analysis Workbench",
+        "Previous",
+        "Remove saved",
+        "Remove task",
+        "Run JSON",
+        "Save as new",
+        "Save recipe",
+        "Stop scheduling",
+        "Update schedule",
+        "td"
+      ],
+      "studio-spatial": [],
+      "studio-study": [
+        "Browse fields…",
+        "Compute",
+        "Freeze copy",
+        "Link live",
+        "Map",
+        "Properties…",
+        "Table…",
+        "Use snapshot as field"
+      ],
+      "studio-timeline": [
+        "Cancel",
+        "Export events…",
+        "Fit",
+        "Fit events",
+        "Next event",
+        "Orbit",
+        "Previous event",
+        "Show script",
+        "Timeline"
+      ],
+      "studio-workspace": [
+        "Apply",
+        "Calculation tools…",
+        "Cancel",
+        "Delete ",
+        "Delete…",
+        "Discard editor",
+        "Discard this draft",
+        "Discard…",
+        "Open task",
+        "Project library…",
+        "Recover drafts…",
+        "Remove task",
+        "Rename…",
+        "Reset workspace",
+        "Save draft now",
+        "Save private workflow",
+        "Save task",
+        "Separate windows…",
+        "Show layout script",
+        "Show script",
+        "Tile open tools",
+        "Update task",
+        "Use template…"
+      ],
+      "study-outputs": [
+        "Browse outputs",
+        "Open selection",
+        "Report Designer…",
+        "Stop"
+      ],
+      "tracking-panel": [
+        "Add normalized residuals",
+        "Download CSV template",
+        "Estimate from stations",
+        "Export filtered CSV",
+        "Export tracking JSON",
+        "Go to observation",
+        "Insert predicted arc"
+      ],
+      "validation-panel": [
+        "Annual controls…",
+        "Apply limit",
+        "Default",
+        "Export history…",
+        "Export metrics…",
+        "Export samples…",
+        "Export settings",
+        "Export sources…",
+        "GMAT checks…",
+        "Import settings…",
+        "Latest results",
+        "Open",
+        "Remove override",
+        "Reset all limits",
+        "Restore defaults",
+        "Run checks",
+        "Run record",
+        "Run this group",
+        "Save settings",
+        "Schedule checks",
+        "Stop",
+        "Use settings",
+        "Worst"
+      ],
+      "vehicle-systems": [
+        "Apply preset",
+        "Check group",
+        "Check step",
+        "Clear",
+        "Create report",
+        "Export settings…",
+        "Export…",
+        "Go to UTC",
+        "Plot pair",
+        "Publish fields",
+        "Reload",
+        "Run",
+        "Save model",
+        "Show script",
+        "Stop"
+      ]
+    }
+  }
+}

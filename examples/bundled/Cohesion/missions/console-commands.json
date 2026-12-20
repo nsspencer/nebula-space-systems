@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "targets",
+          "id": "mountain",
+          "before": null,
+          "after": {
+            "heightKm": 0,
+            "id": "mountain",
+            "label": "Mountain station",
+            "latitude": 38,
+            "longitude": -106
+          },
+          "index": 0
+        }
+      ]
+    }
+  ]
+}

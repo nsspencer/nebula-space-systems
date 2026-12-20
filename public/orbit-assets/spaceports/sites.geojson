@@ -1,0 +1,1757 @@
+{
+  "type": "FeatureCollection",
+  "updated": "2026 Dec 14",
+  "sources": {
+    "sites": "https://planet4589.org/space/gcat/tsv/tables/sites.tsv",
+    "history": "https://planet4589.org/space/gcat/tsv/launch/launch.tsv"
+  },
+  "attribution": "Adapted from GCAT by Jonathan C. McDowell (https://planet4589.org/space/gcat/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Historical aliases combined. Locations approximate. Includes selected additional projects. Models illustrative.",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          40.5,
+          62.9
+        ]
+      },
+      "properties": {
+        "id": "plesetsk",
+        "name": "Plesetsk Cosmodrome",
+        "region": "Russia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "GIK-1",
+          "NIIP-53",
+          "GNIIPV",
+          "GNIIP"
+        ],
+        "attempts": 1689,
+        "airDepartures": 0,
+        "first": 1966,
+        "last": 2026,
+        "design": "clamshell",
+        "terrain": "forest",
+        "model": "plesetsk.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          63,
+          46
+        ]
+      },
+      "properties": {
+        "id": "baikonur",
+        "name": "Baikonur Cosmodrome",
+        "region": "Kazakhstan",
+        "alias": "Baykonur",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "GIK-5",
+          "NIIP-5"
+        ],
+        "attempts": 1559,
+        "airDepartures": 0,
+        "first": 1957,
+        "last": 2026,
+        "design": "clamshell",
+        "terrain": "steppe",
+        "model": "baikonur.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.54,
+          28.46
+        ]
+      },
+      "properties": {
+        "id": "canaveral",
+        "name": "Cape Canaveral",
+        "region": "Florida, USA",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land",
+          "Air"
+        ],
+        "codes": [
+          "CC",
+          "SPFL",
+          "SPFLA"
+        ],
+        "attempts": 1114,
+        "airDepartures": 6,
+        "first": 1957,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "coast",
+        "model": "canaveral.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -120.62,
+          34.75
+        ]
+      },
+      "properties": {
+        "id": "vandenberg",
+        "name": "Vandenberg",
+        "region": "California, USA",
+        "alias": "Point Arguello",
+        "type": "Land",
+        "modes": [
+          "Land",
+          "Air"
+        ],
+        "codes": [
+          "V",
+          "VS",
+          "VSFB",
+          "VSFBS",
+          "PA"
+        ],
+        "attempts": 948,
+        "airDepartures": 22,
+        "first": 1959,
+        "last": 2026,
+        "design": "tower",
+        "terrain": "coast",
+        "model": "vandenberg.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -52.75,
+          5.23
+        ]
+      },
+      "properties": {
+        "id": "kourou",
+        "name": "Guiana Space Centre",
+        "region": "French Guiana, France",
+        "alias": "Kourou",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "CSG"
+        ],
+        "attempts": 337,
+        "airDepartures": 0,
+        "first": 1970,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "tropical",
+        "model": "kourou.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          100.31,
+          41.31
+        ]
+      },
+      "properties": {
+        "id": "jiuquan",
+        "name": "Jiuquan",
+        "region": "China",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "JQ"
+        ],
+        "attempts": 306,
+        "airDepartures": 0,
+        "first": 1970,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "desert",
+        "model": "jiuquan.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.6,
+          28.61
+        ]
+      },
+      "properties": {
+        "id": "kennedy",
+        "name": "Kennedy Space Center",
+        "region": "Florida, USA",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land",
+          "Air"
+        ],
+        "codes": [
+          "KSC"
+        ],
+        "attempts": 282,
+        "airDepartures": 1,
+        "first": 1967,
+        "last": 2026,
+        "design": "assembly",
+        "terrain": "coast",
+        "model": "kennedy.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          102.03,
+          28.25
+        ]
+      },
+      "properties": {
+        "id": "xichang",
+        "name": "Xichang",
+        "region": "China",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "XSC"
+        ],
+        "attempts": 244,
+        "airDepartures": 0,
+        "first": 1984,
+        "last": 2026,
+        "design": "tower",
+        "terrain": "forest",
+        "model": "xichang.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          111.6,
+          38.85
+        ]
+      },
+      "properties": {
+        "id": "taiyuan",
+        "name": "Taiyuan",
+        "region": "China",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "TYSC",
+          "TYSC?"
+        ],
+        "attempts": 167,
+        "airDepartures": 0,
+        "first": 1988,
+        "last": 2026,
+        "design": "lattice",
+        "terrain": "steppe",
+        "model": "taiyuan.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.3,
+          13.62
+        ]
+      },
+      "properties": {
+        "id": "sriharikota",
+        "name": "Satish Dhawan Space Centre",
+        "region": "India",
+        "alias": "Sriharikota",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "SHAR",
+          "SDSC"
+        ],
+        "attempts": 104,
+        "airDepartures": 0,
+        "first": 1979,
+        "last": 2026,
+        "design": "assembly",
+        "terrain": "tropical",
+        "model": "sriharikota.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          45.8,
+          48.5
+        ]
+      },
+      "properties": {
+        "id": "kapustin-yar",
+        "name": "Kapustin Yar",
+        "region": "Russia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "GTsP-4",
+          "GTsMP-4"
+        ],
+        "attempts": 101,
+        "airDepartures": 0,
+        "first": 1961,
+        "last": 2008,
+        "design": "lattice",
+        "terrain": "steppe",
+        "model": "kapustin-yar.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          130.97,
+          30.4
+        ]
+      },
+      "properties": {
+        "id": "tanegashima",
+        "name": "Tanegashima Space Center",
+        "region": "Japan",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "TNSC"
+        ],
+        "attempts": 100,
+        "airDepartures": 0,
+        "first": 1975,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "island",
+        "model": "tanegashima.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          177.87,
+          -39.26
+        ]
+      },
+      "properties": {
+        "id": "mahia",
+        "name": "Māhia Peninsula",
+        "region": "New Zealand",
+        "alias": "Rocket Lab LC-1",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "MAHIA"
+        ],
+        "attempts": 88,
+        "airDepartures": 0,
+        "first": 2017,
+        "last": 2026,
+        "design": "lattice",
+        "terrain": "island",
+        "model": "mahia.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -75.48,
+          37.83
+        ]
+      },
+      "properties": {
+        "id": "wallops",
+        "name": "Wallops Island",
+        "region": "Virginia, USA",
+        "alias": "Mid-Atlantic Regional Spaceport",
+        "type": "Land",
+        "modes": [
+          "Land",
+          "Air"
+        ],
+        "codes": [
+          "WI",
+          "WIMB",
+          "MARS"
+        ],
+        "attempts": 59,
+        "airDepartures": 6,
+        "first": 1960,
+        "last": 2026,
+        "design": "lattice",
+        "terrain": "coast",
+        "model": "wallops.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          110.95,
+          19.61
+        ]
+      },
+      "properties": {
+        "id": "wenchang",
+        "name": "Wenchang",
+        "region": "Hainan, China",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "WEN"
+        ],
+        "attempts": 51,
+        "airDepartures": 0,
+        "first": 2016,
+        "last": 2026,
+        "design": "assembly",
+        "terrain": "tropical",
+        "model": "wenchang.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          131.08,
+          31.25
+        ]
+      },
+      "properties": {
+        "id": "uchinoura",
+        "name": "Uchinoura Space Center",
+        "region": "Japan",
+        "alias": "Kagoshima",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "USC",
+          "KASC"
+        ],
+        "attempts": 43,
+        "airDepartures": 0,
+        "first": 1966,
+        "last": 2022,
+        "design": "lattice",
+        "terrain": "forest",
+        "model": "uchinoura.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -154,
+          0
+        ]
+      },
+      "properties": {
+        "id": "sea-launch",
+        "name": "Sea Launch",
+        "region": "Equatorial Pacific",
+        "alias": "Kiritimati Odyssey",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "KLA"
+        ],
+        "attempts": 36,
+        "airDepartures": 0,
+        "first": 1999,
+        "last": 2014,
+        "design": "sea",
+        "terrain": "tropical",
+        "model": "sea-launch.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          110.93,
+          19.6
+        ]
+      },
+      "properties": {
+        "id": "hainan",
+        "name": "Hainan Commercial Spaceport",
+        "region": "China",
+        "alias": "Wenchang",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "HCSLS"
+        ],
+        "attempts": 27,
+        "airDepartures": 0,
+        "first": 2024,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "tropical",
+        "model": "hainan.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          128,
+          51.7
+        ]
+      },
+      "properties": {
+        "id": "vostochny",
+        "name": "Vostochny Cosmodrome",
+        "region": "Russia",
+        "alias": "Vostochniy",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "VOST"
+        ],
+        "attempts": 22,
+        "airDepartures": 0,
+        "first": 2016,
+        "last": 2026,
+        "design": "assembly",
+        "terrain": "forest",
+        "model": "vostochny.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          121.19,
+          34.9
+        ]
+      },
+      "properties": {
+        "id": "yellow-sea",
+        "name": "Yellow Sea",
+        "region": "Off China",
+        "alias": "Huang Hai",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "HHAI"
+        ],
+        "attempts": 21,
+        "airDepartures": 0,
+        "first": 2019,
+        "last": 2026,
+        "design": "sea",
+        "terrain": "coast",
+        "model": "yellow-sea.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          53.92,
+          35.23
+        ]
+      },
+      "properties": {
+        "id": "semnan",
+        "name": "Semnan",
+        "region": "Iran",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "SEM"
+        ],
+        "attempts": 15,
+        "airDepartures": 0,
+        "first": 2008,
+        "last": 2025,
+        "design": "lattice",
+        "terrain": "desert",
+        "model": "semnan.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          34.7,
+          31.9
+        ]
+      },
+      "properties": {
+        "id": "palmachim",
+        "name": "Palmachim",
+        "region": "Israel",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "PALB"
+        ],
+        "attempts": 13,
+        "airDepartures": 0,
+        "first": 1988,
+        "last": 2025,
+        "design": "tower",
+        "terrain": "coast",
+        "model": "palmachim.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -97.15,
+          26
+        ]
+      },
+      "properties": {
+        "id": "starbase",
+        "name": "Starbase",
+        "region": "Texas, USA",
+        "alias": "Boca Chica",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "STB"
+        ],
+        "attempts": 12,
+        "airDepartures": 0,
+        "first": 2024,
+        "last": 2026,
+        "design": "highbay",
+        "terrain": "coast",
+        "model": "starbase.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          167.72,
+          8.99
+        ]
+      },
+      "properties": {
+        "id": "kwajalein",
+        "name": "Kwajalein Atoll",
+        "region": "Marshall Islands",
+        "alias": "Omelek",
+        "type": "Land",
+        "modes": [
+          "Land",
+          "Air"
+        ],
+        "codes": [
+          "KMR"
+        ],
+        "attempts": 10,
+        "airDepartures": 5,
+        "first": 2000,
+        "last": 2026,
+        "design": "lattice",
+        "terrain": "island",
+        "model": "kwajalein.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          59.5,
+          50.75
+        ]
+      },
+      "properties": {
+        "id": "yasny",
+        "name": "Yasny",
+        "region": "Russia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "YAS"
+        ],
+        "attempts": 10,
+        "airDepartures": 0,
+        "first": 2006,
+        "last": 2015,
+        "design": "tower",
+        "terrain": "steppe",
+        "model": "yasny.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -152.34,
+          57.44
+        ]
+      },
+      "properties": {
+        "id": "kodiak",
+        "name": "Pacific Spaceport Complex",
+        "region": "Alaska, USA",
+        "alias": "Kodiak",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "PSCA",
+          "KLC"
+        ],
+        "attempts": 9,
+        "airDepartures": 0,
+        "first": 2001,
+        "last": 2023,
+        "design": "tower",
+        "terrain": "alpine",
+        "model": "kodiak.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          40.21,
+          -2.94
+        ]
+      },
+      "properties": {
+        "id": "san-marco",
+        "name": "San Marco Platform",
+        "region": "Off Kenya",
+        "alias": "Malindi Broglio",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "SMLC"
+        ],
+        "attempts": 9,
+        "airDepartures": 0,
+        "first": 1967,
+        "last": 1988,
+        "design": "sea",
+        "terrain": "island",
+        "model": "san-marco.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          127.54,
+          34.43
+        ]
+      },
+      "properties": {
+        "id": "naro",
+        "name": "Naro Space Center",
+        "region": "South Korea",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "NARO"
+        ],
+        "attempts": 8,
+        "airDepartures": 0,
+        "first": 2009,
+        "last": 2026,
+        "design": "twin",
+        "terrain": "island",
+        "model": "naro.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.71,
+          39.66
+        ]
+      },
+      "properties": {
+        "id": "sohae",
+        "name": "Sohae",
+        "region": "North Korea",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "SOHAE"
+        ],
+        "attempts": 7,
+        "airDepartures": 0,
+        "first": 2012,
+        "last": 2024,
+        "design": "tower",
+        "terrain": "coast",
+        "model": "sohae.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          112,
+          21.28
+        ]
+      },
+      "properties": {
+        "id": "yangjiang",
+        "name": "Yangjiang",
+        "region": "South China Sea",
+        "alias": "",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "YJ"
+        ],
+        "attempts": 7,
+        "airDepartures": 0,
+        "first": 2023,
+        "last": 2026,
+        "design": "sea",
+        "terrain": "tropical",
+        "model": "yangjiang.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.17,
+          35.58
+        ]
+      },
+      "properties": {
+        "id": "china-lake",
+        "name": "China Lake",
+        "region": "California, USA",
+        "alias": "",
+        "type": "Air",
+        "modes": [
+          "Air"
+        ],
+        "codes": [
+          "NOTS"
+        ],
+        "attempts": 6,
+        "airDepartures": 6,
+        "first": 1958,
+        "last": 1958,
+        "design": "air",
+        "terrain": "desert",
+        "model": "china-lake.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          55.33,
+          36.23
+        ]
+      },
+      "properties": {
+        "id": "shahroud",
+        "name": "Shahroud",
+        "region": "Iran",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "SHAHR"
+        ],
+        "attempts": 6,
+        "airDepartures": 0,
+        "first": 2020,
+        "last": 2024,
+        "design": "tower",
+        "terrain": "desert",
+        "model": "shahroud.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          136.5,
+          -30.93
+        ]
+      },
+      "properties": {
+        "id": "woomera",
+        "name": "Woomera",
+        "region": "Australia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "WOO"
+        ],
+        "attempts": 6,
+        "airDepartures": 0,
+        "first": 1967,
+        "last": 1971,
+        "design": "lattice",
+        "terrain": "desert",
+        "model": "woomera.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.8,
+          34.9
+        ]
+      },
+      "properties": {
+        "id": "edwards",
+        "name": "Edwards",
+        "region": "California, USA",
+        "alias": "",
+        "type": "Air",
+        "modes": [
+          "Air"
+        ],
+        "codes": [
+          "EAFB"
+        ],
+        "attempts": 5,
+        "airDepartures": 5,
+        "first": 1990,
+        "last": 1994,
+        "design": "air",
+        "terrain": "desert",
+        "model": "edwards.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -118.14,
+          35.05
+        ]
+      },
+      "properties": {
+        "id": "mojave",
+        "name": "Mojave Air & Space Port",
+        "region": "California, USA",
+        "alias": "",
+        "type": "Air",
+        "modes": [
+          "Air"
+        ],
+        "codes": [
+          "MHV"
+        ],
+        "attempts": 5,
+        "airDepartures": 5,
+        "first": 2020,
+        "last": 2022,
+        "design": "air",
+        "terrain": "desert",
+        "model": "mojave.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          128.19,
+          51.79
+        ]
+      },
+      "properties": {
+        "id": "svobodny",
+        "name": "Svobodny",
+        "region": "Russia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "GIK-2"
+        ],
+        "attempts": 5,
+        "airDepartures": 0,
+        "first": 1997,
+        "last": 2006,
+        "design": "tower",
+        "terrain": "forest",
+        "model": "svobodny.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -3.08,
+          30.89
+        ]
+      },
+      "properties": {
+        "id": "hammaguir",
+        "name": "Hammaguir",
+        "region": "Algeria",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "HMG"
+        ],
+        "attempts": 4,
+        "airDepartures": 0,
+        "first": 1965,
+        "last": 1967,
+        "design": "lattice",
+        "terrain": "desert",
+        "model": "hammaguir.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -44.37,
+          -2.32
+        ]
+      },
+      "properties": {
+        "id": "alcantara",
+        "name": "Alcântara Space Center",
+        "region": "Brazil",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "ALCA"
+        ],
+        "attempts": 3,
+        "airDepartures": 0,
+        "first": 1997,
+        "last": 2025,
+        "design": "tower",
+        "terrain": "tropical",
+        "model": "alcantara.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          34,
+          70
+        ]
+      },
+      "properties": {
+        "id": "barents",
+        "name": "Barents Sea",
+        "region": "Arctic Ocean",
+        "alias": "",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "BLA"
+        ],
+        "attempts": 3,
+        "airDepartures": 0,
+        "first": 1998,
+        "last": 2006,
+        "design": "sea",
+        "terrain": "alpine",
+        "model": "barents.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          135.89,
+          33.54
+        ]
+      },
+      "properties": {
+        "id": "kii",
+        "name": "Spaceport Kii",
+        "region": "Japan",
+        "alias": "Kushimoto",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "KII"
+        ],
+        "attempts": 3,
+        "airDepartures": 0,
+        "first": 2024,
+        "last": 2026,
+        "design": "tower",
+        "terrain": "forest",
+        "model": "kii.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          16.02,
+          69.29
+        ]
+      },
+      "properties": {
+        "id": "andoya",
+        "name": "Andøya Spaceport",
+        "region": "Norway",
+        "alias": "Andoya",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "AND"
+        ],
+        "attempts": 2,
+        "airDepartures": 0,
+        "first": 2025,
+        "last": 2026,
+        "design": "lattice",
+        "terrain": "alpine",
+        "model": "andoya.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          123.7,
+          31.2
+        ]
+      },
+      "properties": {
+        "id": "east-china-sea",
+        "name": "East China Sea",
+        "region": "Western Pacific",
+        "alias": "",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "ECS"
+        ],
+        "attempts": 2,
+        "airDepartures": 0,
+        "first": 2026,
+        "last": 2026,
+        "design": "sea",
+        "terrain": "island",
+        "model": "east-china-sea.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          129.67,
+          40.85
+        ]
+      },
+      "properties": {
+        "id": "tonghae",
+        "name": "Tonghae",
+        "region": "North Korea",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "TONGH"
+        ],
+        "attempts": 2,
+        "airDepartures": 0,
+        "first": 1998,
+        "last": 2009,
+        "design": "lattice",
+        "terrain": "forest",
+        "model": "tonghae.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          148.11,
+          -19.96
+        ]
+      },
+      "properties": {
+        "id": "bowen",
+        "name": "Bowen Orbital Spaceport",
+        "region": "Australia",
+        "alias": "",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "BOWEN"
+        ],
+        "attempts": 1,
+        "airDepartures": 0,
+        "first": 2025,
+        "last": 2025,
+        "design": "tower",
+        "terrain": "tropical",
+        "model": "bowen.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -15.32,
+          27.92
+        ]
+      },
+      "properties": {
+        "id": "gando",
+        "name": "Gando",
+        "region": "Canary Islands, Spain",
+        "alias": "Gran Canaria",
+        "type": "Air",
+        "modes": [
+          "Air"
+        ],
+        "codes": [
+          "GANC"
+        ],
+        "attempts": 1,
+        "airDepartures": 1,
+        "first": 1997,
+        "last": 1997,
+        "design": "air",
+        "terrain": "island",
+        "model": "gando.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          126.4,
+          33.2
+        ]
+      },
+      "properties": {
+        "id": "jeju",
+        "name": "Jeju",
+        "region": "Off South Korea",
+        "alias": "",
+        "type": "Sea",
+        "modes": [
+          "Sea"
+        ],
+        "codes": [
+          "JEJU"
+        ],
+        "attempts": 1,
+        "airDepartures": 0,
+        "first": 2023,
+        "last": 2023,
+        "design": "sea",
+        "terrain": "island",
+        "model": "jeju.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -159.78,
+          22.06
+        ]
+      },
+      "properties": {
+        "id": "kauai",
+        "name": "Kauaʻi",
+        "region": "Hawaiʻi, USA",
+        "alias": "Kauai",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "KAU"
+        ],
+        "attempts": 1,
+        "airDepartures": 0,
+        "first": 2015,
+        "last": 2015,
+        "design": "lattice",
+        "terrain": "island",
+        "model": "kauai.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Earlier"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -5.01,
+          50.44
+        ]
+      },
+      "properties": {
+        "id": "cornwall",
+        "name": "Spaceport Cornwall",
+        "region": "United Kingdom",
+        "alias": "Newquay",
+        "type": "Air",
+        "modes": [
+          "Air"
+        ],
+        "codes": [
+          "NEWQ"
+        ],
+        "attempts": 1,
+        "airDepartures": 1,
+        "first": 2023,
+        "last": 2023,
+        "design": "air",
+        "terrain": "coast",
+        "model": "cornwall.glb",
+        "source": "https://planet4589.org/space/gcat/web/launch/ldes.html",
+        "era": "Recent"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          21.11,
+          67.89
+        ]
+      },
+      "properties": {
+        "id": "esrange",
+        "name": "Esrange Space Center",
+        "region": "Sweden",
+        "alias": "Kiruna",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "ESR"
+        ],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "tower",
+        "terrain": "alpine",
+        "model": "esrange.glb",
+        "source": "https://sscspace.com/services/satellite-launch-and-rocket-test-services/satellite-launches/",
+        "era": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          57.68,
+          19.64
+        ]
+      },
+      "properties": {
+        "id": "etlaq",
+        "name": "Etlaq Spaceport",
+        "region": "Oman",
+        "alias": "Duqm",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "ETLAQ"
+        ],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "tower",
+        "terrain": "desert",
+        "model": "etlaq.glb",
+        "source": "https://www.etlaq.om/",
+        "era": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          143.46,
+          42.51
+        ]
+      },
+      "properties": {
+        "id": "hokkaido",
+        "name": "Hokkaido Spaceport",
+        "region": "Japan",
+        "alias": "Taiki",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "TAIKI"
+        ],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "lattice",
+        "terrain": "forest",
+        "model": "hokkaido.glb",
+        "source": "https://hokkaidospaceport.com/en/news/2314",
+        "era": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.05,
+          8.44
+        ]
+      },
+      "properties": {
+        "id": "kulasekarapattinam",
+        "name": "Kulasekarapattinam",
+        "region": "India",
+        "alias": "Tamil Nadu",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "tower",
+        "terrain": "coast",
+        "model": "kulasekarapattinam.glb",
+        "source": "https://www.isro.gov.in/ISRO_EN/SSLVLaunchComplexKulasekarapattinam.html",
+        "era": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.79,
+          60.82
+        ]
+      },
+      "properties": {
+        "id": "saxavord",
+        "name": "SaxaVord Spaceport",
+        "region": "Shetland, United Kingdom",
+        "alias": "Unst",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "lattice",
+        "terrain": "alpine",
+        "model": "saxavord.glb",
+        "source": "https://www.caa.co.uk/newsroom/news/uks-first-vertical-launch-approved-by-civil-aviation-authority/",
+        "era": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -60.98,
+          45.3
+        ]
+      },
+      "properties": {
+        "id": "nova-scotia",
+        "name": "Spaceport Nova Scotia",
+        "region": "Canada",
+        "alias": "Canso",
+        "type": "Land",
+        "modes": [
+          "Land"
+        ],
+        "codes": [
+          "CANSO"
+        ],
+        "attempts": 0,
+        "airDepartures": 0,
+        "first": null,
+        "last": null,
+        "design": "lattice",
+        "terrain": "forest",
+        "model": "nova-scotia.glb",
+        "source": "https://cdn.maritimelaunch.com/news/isar-aerospace-starts-build-out-of-launch-site-at-spaceport-nova-scotia",
+        "era": "New"
+      }
+    }
+  ]
+}

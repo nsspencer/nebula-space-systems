@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000772",
+      "spec": {
+        "kind": "ideal",
+        "name": "Surveyor",
+        "epoch": 1797292800000,
+        "perigeeKm": 550,
+        "inclination": 51.6,
+        "attitude": "minDrag",
+        "raan": 45,
+        "anomaly": 150
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "vehicleBus",
+      "id": "hardware",
+      "spec": {
+        "name": "Surveyor hardware",
+        "refs": {
+          "satellite": "sat:3000000772"
+        },
+        "params": {
+          "law": "mission",
+          "sizeX": 2,
+          "sizeY": 1,
+          "sizeZ": 0.5,
+          "panelArea": 3,
+          "drive": "fixed",
+          "hinge0": 10,
+          "spanS": 1200,
+          "sampleS": 5
+        }
+      }
+    },
+    {
+      "action": "replace",
+      "kind": "vehicle",
+      "id": "sat:3000000772",
+      "spec": {
+        "kind": "ideal",
+        "name": "Surveyor",
+        "epoch": 1797292800000,
+        "perigeeKm": 550,
+        "inclination": 51.6,
+        "attitude": "minDrag",
+        "attitudeProgram": {
+          "version": 1,
+          "engineering": {
+            "minPanelPct": 45,
+            "radiatorKeepOut": 120,
+            "dragClock": "power",
+            "modelId": "hardware"
+          },
+          "rules": [
+            {
+              "kind": "maxPower",
+              "start": 400,
+              "stop": 800
+            },
+            {
+              "kind": "thermalSafe",
+              "start": 800,
+              "stop": 1200
+            }
+          ]
+        },
+        "raan": 45,
+        "anomaly": 150
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "ramArea",
+      "spec": {
+        "name": "ramArea",
+        "op": "ramArea",
+        "refs": {
+          "satellite": "sat:3000000772"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "panelIncidence",
+      "spec": {
+        "name": "panelIncidence",
+        "op": "panelIncidence",
+        "refs": {
+          "satellite": "sat:3000000772"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "radiatorSun",
+      "spec": {
+        "name": "radiatorSun",
+        "op": "radiatorSun",
+        "refs": {
+          "satellite": "sat:3000000772"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "radiatorEarth",
+      "spec": {
+        "name": "radiatorEarth",
+        "op": "radiatorEarth",
+        "refs": {
+          "satellite": "sat:3000000772"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "busError",
+      "spec": {
+        "name": "busError",
+        "op": "busError",
+        "refs": {
+          "satellite": "sat:3000000772"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "engineering",
+      "spec": {
+        "name": "Attitude performance",
+        "channels": [
+          "ramArea",
+          "panelIncidence",
+          "radiatorSun",
+          "radiatorEarth",
+          "busError"
+        ],
+        "stepSeconds": 5
+      }
+    }
+  ]
+}

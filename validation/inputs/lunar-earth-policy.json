@@ -1,0 +1,7 @@
+{
+  "version":"OF-MOON-EARTH-1",
+  "basis":"Use lunar-policy.json elements, limb radii, cadence and timing / angular tolerances for separate Earth-occultation test",
+  "epoch":"2025-03-14T00:00:00Z",
+  "hours":12,
+  "minimumContactsPerCondition":2
+}

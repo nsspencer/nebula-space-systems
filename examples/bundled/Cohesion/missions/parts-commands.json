@@ -1,0 +1,667 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "chain-21fa84e340e1-path1-hop1-rate",
+          "before": "791ebc53f9ec4ee13cb9b13461c7b7ce3c9cbdd130bf87053a8ceef284413a71",
+          "after": {
+            "downlink": {
+              "atmosphere": [],
+              "bandwidthMHz": 15,
+              "clock": "transmit",
+              "dopplerModel": "projected",
+              "end": null,
+              "environment": [],
+              "feederK": 290,
+              "frequencyMHz": 12000,
+              "gainDb": 0,
+              "implementationDb": 1,
+              "interferenceDbw": -300,
+              "lossesDb": 1,
+              "minElevation": 5,
+              "minSnrDb": 6,
+              "noiseFigureDb": 2,
+              "noiseK": 290,
+              "noiseModel": "system",
+              "overloadDbw": 100,
+              "rainHeightKm": 4.5,
+              "rainRate": 0,
+              "rfChannelId": "equipment-1eae653389e25b",
+              "rfEnvironmentId": "equipment-34a9600d59467a",
+              "rfSignalId": "equipment-e6813f848bb79c",
+              "rolloff": 0.25,
+              "rxGainDbi": 35,
+              "rxLaw": "track",
+              "rxLossDb": 0,
+              "rxMHz": 12000,
+              "rxOffset": 0,
+              "rxPattern": [],
+              "rxPol": "linear",
+              "rxRoll": 0,
+              "rxTilt": 0,
+              "sensitivityDbw": -300,
+              "service": "data",
+              "signalWidthMHz": 1,
+              "signals": [],
+              "start": null,
+              "stepSeconds": 2,
+              "symbolsMbaud": 10,
+              "transmitter": "output",
+              "txGainDb": 20,
+              "txGainDbi": 12,
+              "txLaw": "track",
+              "txLossDb": 0,
+              "txOffset": 0,
+              "txPattern": [],
+              "txPol": "linear",
+              "txPowerW": 2.5,
+              "txRoll": 0,
+              "txSatDbw": 10,
+              "txTilt": 0,
+              "waveform": "adaptive",
+              "xpdDb": 300,
+              "zenithDb": 0.3
+            },
+            "id": "chain-21fa84e340e1-path1-hop1-rate",
+            "name": "Skylark · Fairbanks Ku · Route 1 · Hop 1 · Usable rate",
+            "op": "downlinkRate",
+            "owner": "chain-21fa84e340e1",
+            "params": {
+              "bandwidthMHz": 15,
+              "feederK": 290,
+              "frequencyMHz": 12000,
+              "gainDb": 0,
+              "implementationDb": 1,
+              "interferenceDbw": -300,
+              "lossesDb": 1,
+              "minElevation": 5,
+              "minSnrDb": 6,
+              "noiseFigureDb": 2,
+              "noiseK": 290,
+              "overloadDbw": 100,
+              "rainHeightKm": 4.5,
+              "rainRate": 0,
+              "rolloff": 0.25,
+              "rxGainDbi": 35,
+              "rxLossDb": 0,
+              "rxMHz": 12000,
+              "rxOffset": 0,
+              "rxRoll": 0,
+              "rxTilt": 0,
+              "sensitivityDbw": -300,
+              "signalWidthMHz": 1,
+              "symbolsMbaud": 10,
+              "txGainDb": 20,
+              "txGainDbi": 12,
+              "txLossDb": 0,
+              "txOffset": 0,
+              "txPowerW": 2.5,
+              "txRoll": 0,
+              "txSatDbw": 10,
+              "txTilt": 0,
+              "xpdDb": 300,
+              "zenithDb": 0.3
+            },
+            "refs": {
+              "rfChannel": "equipment-1eae653389e25b",
+              "rfEnvironment": "equipment-34a9600d59467a",
+              "rfSignal": "equipment-e6813f848bb79c",
+              "satellite": "sat:3712813115",
+              "station": "point:fd5491f6c792b898c52fccac554a7e06"
+            },
+            "type": "scalar"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "chain-21fa84e340e1",
+          "before": "4a36b073148a62db63756705b907137dc02509f8ec070690589dc7e567f8b5f8",
+          "after": {
+            "chain": {
+              "bitRateMbps": 1,
+              "lossDb": 2,
+              "mask": 0,
+              "maxRangeKm": 0,
+              "mode": "adaptive",
+              "paths": [
+                {
+                  "legs": [
+                    {
+                      "gate": "",
+                      "profile": {
+                        "atmosphere": [],
+                        "bandwidthMHz": 15,
+                        "clock": "transmit",
+                        "dopplerModel": "projected",
+                        "end": null,
+                        "environment": [],
+                        "feederK": 290,
+                        "frequencyMHz": 12000,
+                        "gainDb": 0,
+                        "implementationDb": 1,
+                        "interferenceDbw": -300,
+                        "lossesDb": 1,
+                        "minElevation": 5,
+                        "minSnrDb": 6,
+                        "noiseFigureDb": 2,
+                        "noiseK": 290,
+                        "noiseModel": "system",
+                        "overloadDbw": 100,
+                        "rainHeightKm": 4.5,
+                        "rainRate": 0,
+                        "rfChannelId": "equipment-1eae653389e25b",
+                        "rfEnvironmentId": "equipment-34a9600d59467a",
+                        "rfSignalId": "equipment-e6813f848bb79c",
+                        "rolloff": 0.25,
+                        "rxGainDbi": 35,
+                        "rxLaw": "track",
+                        "rxLossDb": 0,
+                        "rxMHz": 12000,
+                        "rxOffset": 0,
+                        "rxPattern": [],
+                        "rxPol": "linear",
+                        "rxRoll": 0,
+                        "rxTilt": 0,
+                        "sensitivityDbw": -300,
+                        "service": "data",
+                        "signalWidthMHz": 1,
+                        "signals": [],
+                        "start": null,
+                        "stepSeconds": 2,
+                        "symbolsMbaud": 10,
+                        "transmitter": "output",
+                        "txGainDb": 20,
+                        "txGainDbi": 12,
+                        "txLaw": "track",
+                        "txLossDb": 0,
+                        "txOffset": 0,
+                        "txPattern": [],
+                        "txPol": "linear",
+                        "txPowerW": 2.5,
+                        "txRoll": 0,
+                        "txSatDbw": 10,
+                        "txTilt": 0,
+                        "waveform": "adaptive",
+                        "xpdDb": 300,
+                        "zenithDb": 0.3
+                      }
+                    }
+                  ],
+                  "nodes": [
+                    "sat:3712813115",
+                    "point:fd5491f6c792b898c52fccac554a7e06"
+                  ]
+                }
+              ],
+              "requiredDb": 6,
+              "seconds": 0,
+              "zenithLossDb": 0
+            },
+            "id": "chain-21fa84e340e1",
+            "name": "Skylark · Fairbanks Ku",
+            "op": "minDuration",
+            "params": {
+              "seconds": 0
+            },
+            "refs": {
+              "source": "chain-21fa84e340e1-path1"
+            },
+            "type": "interval"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-4966698b74275d",
+          "before": null,
+          "after": {
+            "hardware": {
+              "noiseModel": "system",
+              "rxLaw": "track",
+              "rxPattern": [],
+              "rxPol": "linear"
+            },
+            "id": "equipment-4966698b74275d",
+            "name": "Skylark · Front end",
+            "op": "rfFrontEnd",
+            "params": {
+              "feederK": 290,
+              "gainDb": 0,
+              "noiseFigureDb": 2,
+              "noiseK": 290,
+              "rxGainDbi": 35,
+              "rxLossDb": 0,
+              "rxOffset": 0,
+              "rxRoll": 0,
+              "rxTilt": 0
+            },
+            "refs": {
+              "parent": "point:fd5491f6c792b898c52fccac554a7e06"
+            },
+            "type": "scalar"
+          },
+          "index": 61
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-365bab453d9e0a",
+          "before": null,
+          "after": {
+            "hardware": {},
+            "id": "equipment-365bab453d9e0a",
+            "name": "Skylark · Receiver",
+            "op": "rfReceiver",
+            "params": {
+              "overloadDbw": 100,
+              "sensitivityDbw": -300
+            },
+            "refs": {
+              "device": "equipment-4966698b74275d",
+              "parent": "point:fd5491f6c792b898c52fccac554a7e06"
+            },
+            "type": "scalar"
+          },
+          "index": 62
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-8972fbc536f0c0",
+          "before": null,
+          "after": {
+            "hardware": {
+              "transmitter": "output",
+              "txLaw": "track",
+              "txPattern": [],
+              "txPol": "linear"
+            },
+            "id": "equipment-8972fbc536f0c0",
+            "name": "Skylark · Skylark · Fairbanks Ku 1 TX",
+            "op": "rfTransmitter",
+            "params": {
+              "txGainDb": 20,
+              "txGainDbi": 12,
+              "txLossDb": 0,
+              "txOffset": 0,
+              "txPowerW": 2.5,
+              "txRoll": 0,
+              "txSatDbw": 10,
+              "txTilt": 0
+            },
+            "refs": {
+              "parent": "sat:3712813115"
+            },
+            "type": "scalar"
+          },
+          "index": 63
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-e6813f848bb79c",
+          "before": null,
+          "after": {
+            "hardware": {
+              "end": null,
+              "service": "data",
+              "start": null,
+              "waveform": "adaptive"
+            },
+            "id": "equipment-e6813f848bb79c",
+            "name": "Skylark · Skylark · Fairbanks Ku 1 signal",
+            "op": "rfSignal",
+            "params": {
+              "frequencyMHz": 12000,
+              "rolloff": 0.25,
+              "signalWidthMHz": 1,
+              "symbolsMbaud": 10
+            },
+            "refs": {
+              "device": "equipment-8972fbc536f0c0",
+              "parent": "sat:3712813115"
+            },
+            "type": "scalar"
+          },
+          "index": 64
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-1eae653389e25b",
+          "before": null,
+          "after": {
+            "hardware": {},
+            "id": "equipment-1eae653389e25b",
+            "name": "Skylark · Skylark · Fairbanks Ku 1 channel",
+            "op": "rfChannel",
+            "params": {
+              "bandwidthMHz": 15,
+              "implementationDb": 1,
+              "minSnrDb": 6,
+              "rxMHz": 12000
+            },
+            "refs": {
+              "device": "equipment-365bab453d9e0a",
+              "parent": "point:fd5491f6c792b898c52fccac554a7e06"
+            },
+            "type": "scalar"
+          },
+          "index": 65
+        },
+        {
+          "scope": "nodes",
+          "id": "equipment-34a9600d59467a",
+          "before": null,
+          "after": {
+            "hardware": {
+              "atmosphere": [],
+              "environment": []
+            },
+            "id": "equipment-34a9600d59467a",
+            "name": "Skylark · Environment",
+            "op": "rfEnvironment",
+            "params": {
+              "interferenceDbw": -300,
+              "rainHeightKm": 4.5,
+              "rainRate": 0,
+              "zenithDb": 0.3
+            },
+            "refs": {
+              "source0": "equipment-e6813f848bb79c"
+            },
+            "type": "scalar"
+          },
+          "index": 66
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "equipment-c5784364d5fb81",
+          "before": null,
+          "after": {
+            "hardware": {},
+            "id": "equipment-c5784364d5fb81",
+            "name": "Ku telemetry",
+            "op": "rfChannel",
+            "params": {
+              "bandwidthMHz": 15,
+              "implementationDb": 1,
+              "minSnrDb": 6,
+              "rxMHz": 12000
+            },
+            "refs": {
+              "device": "equipment-365bab453d9e0a",
+              "parent": "point:fd5491f6c792b898c52fccac554a7e06"
+            },
+            "type": "scalar"
+          },
+          "index": 67
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "antenna-fdf51e3826f9",
+          "before": null,
+          "after": {
+            "antenna": {
+              "columns": 8,
+              "contoursDb": [
+                3,
+                10,
+                20
+              ],
+              "efficiency": 0.65,
+              "elementDbi": 5,
+              "exponent": 1,
+              "frequencyMHz": 2200,
+              "law": "local",
+              "model": "array",
+              "mountAzDeg": 0,
+              "mountOffDeg": 0,
+              "polarization": "linear",
+              "rearDb": 45,
+              "rollDeg": 0,
+              "rows": 8,
+              "scaleKm": 450,
+              "showContours": true,
+              "showPattern": true,
+              "spacingX": 0.5,
+              "spacingY": 0.5,
+              "spanDb": 28,
+              "steerAzDeg": 35,
+              "steerOffDeg": 15,
+              "tiltDeg": 0
+            },
+            "id": "antenna-fdf51e3826f9",
+            "name": "Ku array",
+            "op": "rfAntenna",
+            "params": {
+              "columns": 8,
+              "efficiency": 0.65,
+              "elementDbi": 5,
+              "exponent": 1,
+              "frequencyMHz": 2200,
+              "mountAzDeg": 0,
+              "mountOffDeg": 0,
+              "rearDb": 45,
+              "rollDeg": 0,
+              "rows": 8,
+              "spacingX": 0.5,
+              "spacingY": 0.5,
+              "steerAzDeg": 35,
+              "steerOffDeg": 15,
+              "tiltDeg": 0
+            },
+            "refs": {
+              "parent": "sat:3712813115"
+            },
+            "type": "scalar"
+          },
+          "index": 68
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "bus-d721781c4d",
+          "before": null,
+          "after": {
+            "id": "bus-d721781c4d",
+            "name": "Skylark power",
+            "op": "vehicleBus",
+            "params": {
+              "ageQ10": 2,
+              "albedo": 0.3,
+              "baseW": 45,
+              "batteryC": 13000,
+              "batteryG": 3,
+              "batteryT": 291,
+              "biasX": 0,
+              "biasY": 0,
+              "biasZ": 0,
+              "burnHeat": 30,
+              "burnS": 20,
+              "burnW": 35,
+              "busA": 0.5,
+              "busC": 36000,
+              "busE": 0.55,
+              "busHeat": 95,
+              "busT": 295,
+              "calendarFade": 2,
+              "capacityWh": 300,
+              "cellEff": 28,
+              "chargeEff": 94,
+              "chargeW": 140,
+              "cpX": 0.001,
+              "cpY": 0,
+              "cpZ": 0.003,
+              "cycleFade": 10,
+              "damping": 0.9,
+              "density": 5e-13,
+              "dischargeEff": 95,
+              "dischargeW": 200,
+              "dragCd": 2.2,
+              "drive": "hinge",
+              "dryKg": 90,
+              "duty": 25,
+              "earthIR": 237,
+              "errorX": 2,
+              "errorY": -5,
+              "errorZ": 1,
+              "fuelKg": 10,
+              "gain": 0.1,
+              "gradient": "on",
+              "health": 100,
+              "heatOff": 279,
+              "heatOn": 275,
+              "heaterW": 12,
+              "hinge0": 0,
+              "hingeLimit": 170,
+              "hingeRate": 1,
+              "inertiaX": 8,
+              "inertiaXY": 0,
+              "inertiaXZ": 0,
+              "inertiaY": 9,
+              "inertiaYZ": 0,
+              "inertiaZ": 6,
+              "initialPct": 85,
+              "ispS": 240,
+              "law": "lvlh",
+              "magMode": "off",
+              "maxT": 323,
+              "minT": 268,
+              "mountX": -0.3,
+              "mountY": 0,
+              "mountZ": 0,
+              "offsetS": 0,
+              "orbitS": 10,
+              "panelA": 0.9,
+              "panelArea": 0.85,
+              "panelC": 5500,
+              "panelE": 0.78,
+              "panelG": 1,
+              "panelT": 295,
+              "payloadHeat": 85,
+              "payloadW": 35,
+              "periodS": 600,
+              "propulsion": "off",
+              "radiatorA": 0.2,
+              "radiatorC": 8900,
+              "radiatorE": 0.86,
+              "radiatorG": 6,
+              "radiatorT": 288,
+              "rateX": 0,
+              "rateY": 0,
+              "rateZ": 0,
+              "refKm": 500,
+              "reflect": 0.2,
+              "reserve": 20,
+              "residualX": 0,
+              "residualY": 0,
+              "residualZ": 0,
+              "rodLimit": 5,
+              "rodPower": 2,
+              "sampleS": 10,
+              "scaleKm": 65,
+              "shade": 0,
+              "sizeX": 0.6,
+              "sizeY": 0.6,
+              "sizeZ": 0.8,
+              "slewRate": 1,
+              "solarFlux": 1361,
+              "spaceK": 3,
+              "spanS": 5400,
+              "spinX": 0,
+              "spinY": 0,
+              "spinZ": 0,
+              "startBurnS": 300,
+              "stepS": 2,
+              "tempCoeff": 0.35,
+              "thrustAxisX": 1,
+              "thrustAxisY": 0,
+              "thrustAxisZ": 0,
+              "thrustN": 0.25,
+              "unloadOff": 30,
+              "unloadOn": 70,
+              "unloadTime": 600,
+              "wheelIdleW": 2,
+              "wheelLimit": 0.65,
+              "wheelPower": 3,
+              "wheelTorque": 0.03
+            },
+            "refs": {
+              "satellite": "sat:3712813115"
+            },
+            "type": "scalar"
+          },
+          "index": 69
+        },
+        {
+          "scope": "vehicleSystems",
+          "id": "3712813115",
+          "before": null,
+          "after": {
+            "group": "power",
+            "primary": "charge",
+            "scale": "fit",
+            "secondary": "batteryT",
+            "showDots": "off"
+          }
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "radiation",
+          "id": "3712813115",
+          "before": null,
+          "after": {
+            "area": 1,
+            "compare": [],
+            "count": 1,
+            "depth": 3,
+            "depths": "0.25, 0.5, 1, 1.5, 2, 2.54, 3, 4, 5, 6, 8, 10, 15, 20",
+            "duration": 0,
+            "electron": "",
+            "engine": "auto",
+            "events": 1,
+            "factor": 2,
+            "geometry": "sphere",
+            "ionCrossSection": "",
+            "ionSpectrum": "",
+            "life": 0,
+            "limit": 30,
+            "material": "Si",
+            "model": "worst",
+            "offset": 0,
+            "proton": "",
+            "protonCrossSection": "",
+            "reference": "",
+            "referenceDays": 0,
+            "referenceGeometry": "same",
+            "referenceUnit": "mm",
+            "sectors": "",
+            "solar": "off",
+            "solarSpectrum": "",
+            "source": "",
+            "step": 120,
+            "toleranceKm": 0.1
+          }
+        }
+      ]
+    }
+  ]
+}

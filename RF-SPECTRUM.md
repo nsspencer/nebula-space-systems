@@ -1,0 +1,32 @@
+# Spectrum analyzer and waterfall
+
+[Open the Sable example](http://127.0.0.1:4173/?studio=sable) for three simulated carriers. Under **Sources, receiver filter and display**, choose **All paths at receiver** to compare paths on one platform. Use **Fit selected signals** to adjust the frequency span. The trace labels identify individual signals. Switching the primary among the selected paths preserves the comparison. **Keep in scenario** saves the display settings.
+
+**Analysis → Spectrum analyzer** opens the modeled receiver display in a movable, dockable Studio window. The calculation uses the saved RF link definitions, antenna patterns, propagated geometry and scenario time. All calculations and CSV generation run in a browser worker. The tool consumes simulated signals only.
+
+![A modeled uplink at Aurora 01 during a pass](output/RF-spectrum.jpg)
+
+## Try a pass
+
+1. Open [Atlantic service](http://127.0.0.1:4173/?studio=atlantic). Choose **Insert → RF link**. Select the Azores example station under **From** and Aurora 01 under **To**.
+2. Choose **Edit uplink & analyze passes**. Select passive reception. For this synthetic example set the carrier and receiver center to 2,200 MHz, receiver bandwidth to 0.5 MHz and signal bandwidth to 0.02 MHz.
+3. Expand **Additional signals**. Add a simulated carrier at 2,199.81 MHz, width 0.034 MHz and power −129 dBW. Choose **Apply profile → Insert RF link**.
+4. Open **Analysis → Spectrum analyzer**, select the receiving path and choose **Visible pass**. The simulated uplink shifts in frequency with Doppler. The additional receiver-local signal stays at the entered frequency. The screenshot above includes a second uplink and a second receiver-local signal.
+5. Move across the chart to read a frequency bin. Click a row in the waterfall to move the scenario clock. On a keyboard, focus the waterfall, use the arrow keys to select a sample and press Enter. The top trace recomputes at the exact clock time. The waterfall remains fixed until the clock moves outside its time window.
+6. Expand **Sources, receiver filter and display** to add incident carriers from other RF paths ending at the same platform, change power units or fix the vertical scale. **Apply** updates the view. **Keep in scenario** stores the setup as one undoable change. Save the scenario or export the complete scenario to keep the setup across sessions.
+7. **Contributions at the current time** lists carrier centers, widths and integrated contributions to the displayed span. **Save CSV** exports the displayed waterfall matrix with UTC timestamps and bin centers in MHz. Missing or filtered bins are blank. The archived settings retain the chosen sources and controls. Samples are recomputed when the scenario reopens.
+
+## Measurement conventions
+
+- **Time** uses common reception epochs. Simultaneous profiles retain their zero-delay convention. Availability windows, atmospheric samples and local interference follow each link's authored clock. A carrier must have a line of sight and be active. The chart can show incident power below the service threshold. It does not apply decoding success, chain scheduling, minimum contact duration or a separate terrain mask as RF power multipliers.
+- **Measurement point** is the input after receive feeder loss, with ADC and relayed noise referred to that plane when enabled. The primary supplies the effective noise temperature, feeder and background. The analyzer automatically includes the primary's shared-channel interference. Selecting the same path again as a comparison does not duplicate its power. Additional display overlays do not change a link's own interference budget.
+- **Signal shape** defaults to a rectangular power spectrum covering the passive bandwidth or symbol rate times one plus roll-off for data. A shared signal keeps its own emission width regardless of the service criterion. The [electronics controls](RF-ELECTRONICS.md) add raised-cosine, Gaussian and measured spectra. Power sums in watts by integrating each spectrum through the receiver response over each bin. Source phase, transient waveforms, stochastic sample noise and FFT windowing are outside this model.
+- **Wideband input** assumes flat thermal noise across the displayed span. The input-referred channel background follows the receiver response. **Receiver passband** also applies the selected filter to incident signal and thermal noise. A graded tint represents the transmission of shaped filters. The readout shows integrated power in dBm across the displayed interval. Include the full filter response for comparisons with the budget. Density mode divides each bin by its included width in hertz. Hatching marks missing samples or frequencies outside filter support. A missing source state leaves the combined measurement unavailable.
+- **Resolution bandwidth** is an upper bound. The analyzer rounds the bin count up to cover the exact span using equal-width bins. Reduce the time window or increase the time sample count to examine short events. The visible-pass tool samples the scenario with a bounded search and can miss short contacts. The clock cursor marks its actual time even between sampled rows.
+- **Bounds** are 2–2,048 bins, 16–480 rows, at least 0.1 seconds and up to 16 modeled paths per view. Each selected receiver profile supports up to 64 local interferers. The waterfall caches a floating-point matrix. Timeline playback reuses the matrix inside its current window and requests one new trace at a time. Closing or replacing the panel terminates its worker.
+
+## Verification
+
+Run `node --test tests/rf-spectrum.test.mjs`. One test assigns a 1 µW carrier across the two central 1 MHz bins. A 10 dB feeder leaves 100 nW, divided equally before adding background and thermal noise. A 250 kHz shift changes the split to 25 nW and 75 nW. The tests check total power at several resolutions, multiple simultaneous contributors, timed interference, high-frequency narrow signals, missing data and agreement with the receiver budget under partial overlap.
+
+Run `node tests/rf-spectrum.browser.mjs` for the local Chrome check. This exercises the GUI, saves a filtered 48-row × 200-bin CSV, clicks a waterfall row to seek and restores the settings through a complete scenario export and reimport. The test blocks analysis uploads. These checks verify model implementation and GUI behavior. Physical receiver accuracy requires measurements.

@@ -1,0 +1,166 @@
+// Object browser workflows with local synthetic data and a clean profile.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { start } from '../server.mjs';
+
+const executablePath = [
+  process.env.CHROME_PATH,
+  process.env.ProgramFiles && join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
+  process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
+].find(path => path && existsSync(path));
+const app = await start({ port: 0, offline: true, host: '127.0.0.1' });
+let browser;
+try {
+  browser = await chromium.launch({ executablePath, args: process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11'] : [] });
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', entry => {
+    if (entry.type() === 'error' && !entry.text().startsWith('Failed to load resource')) errors.push(entry.text().slice(0, 500));
+  });
+  // The synthetic catalog has its own version. Never mix in a server revision.
+  await page.route('**/api/updates', route => route.fulfill({ status: 204 }));
+  await page.route('**/api/catalog', route => route.fulfill({ json: {elements:[],objects:{},owners:{},sources:[],offline:true,version:1} }));
+  await page.route('**/api/config', route => route.fulfill({json:{observer:{label:'Home',latitude:38,longitude:-77}}}));
+  page.setDefaultTimeout(11000);
+  const loc=s=>page.locator(s);
+  const button=(parent,name)=>loc(parent).getByRole('button',{name,exact:true}).click();
+  const tree=loc('#st-tree'),host=loc('#st-list'),field=loc('#st-find');
+  await mkdir('.orbital-cache/ux-tree',{recursive:true});
+  const snap=name=>tree.screenshot({path:'.orbital-cache/ux-tree/'+name+'.png'});
+  try {
+    await page.goto(app.url+'/?studio=aurora',{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#st-plot .st-traces canvas',{timeout:45000});
+
+    const rows=host.locator('[data-key]');
+    const selected=host.locator('[data-key][aria-pressed=true]');
+    const category=name=>button('.sd-categories',name);
+    const tool=name=>button('#st-tree',name);
+    const sat=i=>host.locator('[data-key="sat:300000001'+i+'"]');
+    const active=()=>page.evaluate(()=>document.activeElement?.dataset.key);
+    await category('Objects');
+    await snap('objects');
+    await field.fill('aurora');
+    assert.equal(await rows.count(),4);
+    assert.equal(await host.locator('.sd-ref').count(),0);
+    await category('Components');
+    assert.equal(await field.inputValue(),'aurora');
+    await tool('Search all categories');
+    await field.fill('01 spacecraft');
+    assert.equal(await rows.count(),1);
+    await field.press('ArrowDown');
+    assert.equal(await active(),'sat:3000000010');
+    await page.keyboard.press('Enter');
+    assert.equal(await sat(0).getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await field.inputValue(),'');
+    await field.fill('spacecraft');
+    await field.press('Enter');
+    await page.keyboard.press('End');
+    assert.equal(await active(),'sat:3000000012');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await active(),'sat:3000000011');
+    await sat(2).click({modifiers:['Shift']});
+    assert.equal(await selected.count(),3);
+    await sat(2).click({modifiers:['Control']});
+    assert.equal(await selected.count(),2);
+    assert.equal(await sat(2).getAttribute('aria-pressed'),'false');
+    await sat(1).click({modifiers:['Control']});
+    assert.equal(await selected.count(),1);
+    assert.equal(await loc('#st-inspect h2').first().innerText(),'Aurora 01');
+    await tool('Collapse all folders');
+    assert.equal(await sat(0).isVisible(),false);
+    await tool('Expand all folders');
+    assert.equal(await sat(0).isVisible(),true);
+    await tool('All shown');
+    assert.equal(await selected.count(),3);
+    await snap('range');
+    await tool('Actions');
+    await loc('.sd-popup').getByRole('menuitem',{name:'Hide in this window'}).click();
+    await host.locator('.sd-eye[data-visible=false]').first().waitFor();
+    assert.equal(await host.locator('.sd-eye[data-visible=false]').count(),3);
+    await tool('Clear');
+    assert.equal(await selected.count(),0);
+    await tool('Done');
+    await field.fill('Time covered');
+    assert.equal(await rows.count(),2);
+    assert.equal(await host.locator('.ob-parent').count(),2);
+    await snap('owners');
+    await field.fill('');
+    await tool('By type');
+    await tool('Sort objects by name');
+    await page.setViewportSize({width:390,height:844});
+    if(!await tree.isVisible())await loc('#st-tree-toggle').click();
+    await field.fill('spacecraft');
+    await tool('Select');
+    await sat(0).click();await sat(2).click();
+    assert.equal(await selected.count(),2);
+    assert.equal(await tree.isVisible(),true);
+    await snap('touch');
+    await tool('Actions');
+    await loc('.sd-popup').getByRole('menuitem',{name:/Access/}).click();
+    assert.equal(await loc('#sd-access [name=from]').inputValue(),'sat:3000000012');
+    assert.equal(await loc('#sd-access [name=to]').inputValue(),'sat:3000000010');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1366,height:768});
+    const {shellRecords}=await import('../public/trades.mjs');
+    const {createScenario,exportScenario}=await import('../public/scenarios.mjs');
+    const lib=await import('satellite.js');
+    const epoch=Date.UTC(2026,10,1);
+    const records=shellRecords({planes:16,perPlane:12,phase:10,inclination:53,altitudeKm:600,propagator:'two-body'},epoch,lib,new Set(),256);
+    const scenario=createScenario({name:'Large project · 192 spacecraft',start:epoch,end:epoch+86400000,records,selectedId:records[0][0]});
+    await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded'});
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser',{timeout:45000}),loc('#st-import').click({timeout:45000})]);
+    await chooser.setFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(exportScenario(scenario,{includePrivate:true}))});
+    await host.locator('[data-key^="sat:"]').first().waitFor();
+    assert.equal(await host.locator('[data-key^="sat:"]').count(),192);
+    assert.equal(await tree.getByRole('button',{name:'By type'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await tree.getByRole('button',{name:'Sort objects by name'}).getAttribute('aria-pressed'),'true');
+    await field.fill('plane 16');
+    assert.equal(await rows.count(),12);
+    assert.equal(await rows.nth(1).innerText(),'Plane 16 · 2');
+    await tool('All shown');
+    assert.equal(await selected.count(),12);
+    await snap('large');
+    await field.fill('spacecraft');
+    await rows.first().press('Control+a');
+    assert.equal(await selected.count(),192);
+    await tool('Clear');
+    assert.equal(await selected.count(),0);
+    await tool('Done');
+    await rows.first().click();
+    await loc('#sd-open-access').click();
+    await button('#sd-access','Search choices for To');
+    const search=loc('.st-choices input');
+    assert.match(await loc('.st-choices small[role=status]').innerText(),/191/);
+    await search.press('PageDown');
+    assert.match(await loc('.st-choices small[role=status]').innerText(),/51–100/);
+    await search.fill('Plane 16 · 1');
+    assert.equal(await loc('.st-choice-list button').count(),1);
+    await loc('.st-choices').screenshot({path:'.orbital-cache/ux-tree/choose.png'});
+    await search.press('Enter');
+    await loc('.st-choices').waitFor({state:'detached'});
+    assert.equal(await loc('#sd-access [name=to] option:checked').innerText(),'Plane 16 · 1');
+    assert.match(await loc('#sd-access [name=name]').inputValue(),/Plane 16 · 1$/);
+    await page.keyboard.press('Escape');
+    await loc('#st-manager').click();
+    await button('#sd-reports','Search choices for Object');
+    await search.fill('sat:'+records.at(-1)[0]);await search.press('Enter');
+    assert.equal(await loc('#sd-reports [name=owner]').inputValue(),'sat:'+records.at(-1)[0]);
+    await page.keyboard.press('Escape');
+    await loc('#st-new').click();await loc('#st-class-picker').click();
+    await loc('#sd-insert [name=class]').selectOption('sensor');
+    await button('#sd-insert','Search choices for Parent');
+    await search.fill('Plane 16 · 12');await search.press('Enter');
+    assert.equal(await loc('#sd-insert [name=parent] option:checked').innerText(),'Plane 16 · 12');
+    assert.deepEqual(errors,[]);
+    console.log('Filter, ownership, keyboard, shift range, Ctrl toggle, visibility, mobile multi-selection, bulk 192-spacecraft project and preference reload passed.');
+  }catch(err){
+    console.error(errors,await page.evaluate(()=>document.querySelector('#st-tree')?.innerText.slice(0,450)));
+    await page.screenshot({path:'.orbital-cache/ux-tree/error.jpg'});throw err;
+  }
+}finally{await browser?.close();await app.close();}

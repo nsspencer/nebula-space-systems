@@ -1,0 +1,30 @@
+#studio #sd-antenna:not(.docked){width:min(94vw,878px);left:max(3vw,calc(50vw - 439px))}
+#sd-antenna .rf-a-form {display:grid;grid-template-columns:minmax(0, .91fr) minmax(0, 1.2fr);align-items:start;gap:10px 19px}
+#sd-antenna .rf-a-form>div{min-width:0}
+#sd-antenna .rf-a-plot {position:sticky;top:0;padding:12px 14px 5px;background:radial-gradient(ellipse 75% 55% at 50% 30%,#11324c,#051120);border:var(--rule);border-radius:9px}
+#sd-antenna .rf-a-title,#sd-antenna .rf-a-scale,#sd-antenna .rf-a-check,#studio .rf-antenna-caption{display:flex;gap:9px;align-items:center;justify-content:space-between}
+#sd-antenna .rf-a-title strong{font:500 21px/1.12 var(--serif)}
+#sd-antenna .rf-a-title span,#sd-antenna .rf-a-scale{font:11px/1.5 var(--mono);color:#9dc5db}
+#sd-antenna .rf-a-scale i{flex:1;height:4px;border-radius:5px;background:linear-gradient(90deg,#154174,#2883bd,#4ddddc,#fce298,#ff8a58)}
+#sd-antenna .rf-a-form .rf-a-view{width:100%;height:clamp(178px,29vh,315px);touch-action:none;cursor:grab}
+#sd-antenna .rf-a-form .rf-a-view:active{cursor:grabbing}
+#sd-antenna .rf-a-form .rf-a-cut{display:block;width:100%;max-height:150px}
+#sd-antenna .rf-a-plot .sd-source,#sd-antenna .rf-a-actions .sd-source{margin-right:auto}
+#sd-antenna .rf-a-plot .sd-actions .field{display:flex;align-items:center;margin:0 auto 0 0;flex-direction:row;gap:10px}
+#sd-antenna .rf-a-plot .field input{width:76px}
+#sd-antenna .rf-a-form .rf-a-check{font-size:12px;justify-content:flex-start;margin:6px 0}
+#sd-antenna .rf-a-form .rf-a-check input {width:auto;accent-color:#5adaa8}
+#sd-antenna .rf-a-invalid canvas{opacity:.4}
+#sd-antenna .rf-a-actions{grid-column:1/-1;position:sticky;bottom:-14px;background:#091726;padding:10px 0;margin:0;border-top:var(--rule)}
+#sd-antenna .rf-a-actions .primary{background:#244760;border-color:#4b95b7;color:#e8f9ff}
+#sd-antenna textarea {width:100%;background:#07101a;color:#def2ff;border:var(--rule);border-radius:5px;font:11px/1.6 var(--mono)}
+#studio .rf-antenna-caption{flex-wrap:wrap;justify-content:center;column-gap:12px;row-gap:3px}
+#studio .rf-antenna-caption+.rf-antenna-caption{border-top:var(--rule);padding-top:4px;margin-top:4px}
+#sd-antenna .rf-a-form [hidden]{display:none}
+@container(max-width:624px){
+  #sd-antenna .rf-a-form{grid-template-columns:minmax(0,1fr)}
+  #sd-antenna .rf-a-plot{position:static}
+  #sd-antenna .rf-a-actions span{width:100%}
+  #sd-antenna .rf-a-form .sd-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){#studio #sd-antenna:not(.docked){top:9px;left:2vw;width:96vw}}

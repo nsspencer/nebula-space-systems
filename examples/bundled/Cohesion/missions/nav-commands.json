@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3856734294",
+          "before": null,
+          "after": [
+            "3856734294",
+            "Kestrel",
+            1797292800000,
+            15.087560507941028,
+            0,
+            51.6,
+            112,
+            0,
+            40,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "busAcceleration": 0,
+              "busRateDegS": 0,
+              "busStepSeconds": 1,
+              "color": "#6ff2da",
+              "definition": {
+                "anomaly": 40,
+                "anomalyType": "mean",
+                "apogeeKm": 540,
+                "argument": 0,
+                "inclination": 51.6,
+                "perigeeKm": 540,
+                "raan": 112,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1797292800000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "study",
+          "id": "pnt",
+          "before": null,
+          "after": {
+            "active": "ee794e9cfb135a13b3280a2af8ec20fe",
+            "clocks": [
+              {
+                "agingPpbDay": 0.4,
+                "biasNs": 0,
+                "frequencySigmaPpb": 2,
+                "gateS": 1,
+                "id": "quartz",
+                "name": "Quartz · compensated",
+                "offsetPpb": 0,
+                "phaseSigmaNs": 12,
+                "seed": 31,
+                "tauS": 1,
+                "walkPpb": 0.003,
+                "whitePpb": 1
+              },
+              {
+                "agingPpbDay": 0.01,
+                "biasNs": 0,
+                "frequencySigmaPpb": 0.02,
+                "gateS": 1,
+                "id": "oven",
+                "name": "Quartz · oven controlled",
+                "offsetPpb": 0,
+                "phaseSigmaNs": 1,
+                "seed": 17,
+                "tauS": 1,
+                "walkPpb": 0.0002,
+                "whitePpb": 0.05
+              },
+              {
+                "agingPpbDay": 0.0001,
+                "biasNs": 0,
+                "frequencySigmaPpb": 0.001,
+                "gateS": 1,
+                "id": "atomic",
+                "name": "Atomic · stable reference",
+                "offsetPpb": 0,
+                "phaseSigmaNs": 0.4,
+                "seed": 81,
+                "tauS": 1,
+                "walkPpb": 0.000005,
+                "whitePpb": 0.02
+              },
+              {
+                "agingPpbDay": 0,
+                "biasNs": 0,
+                "frequencySigmaPpb": 0,
+                "gateS": 1,
+                "id": "ideal",
+                "name": "Ideal reference",
+                "offsetPpb": 0,
+                "phaseSigmaNs": 0,
+                "seed": 92,
+                "tauS": 1,
+                "walkPpb": 0,
+                "whitePpb": 0
+              }
+            ],
+            "studies": [
+              {
+                "calibration": "full",
+                "durationS": 7200,
+                "fitS": 300,
+                "gnss": {
+                  "atmosphereSigmaM": 0,
+                  "carrierMHz": 1575.42,
+                  "codeSigmaM": 1,
+                  "maskDeg": -10,
+                  "maxPdop": 0,
+                  "minSignals": 4,
+                  "multipathSigmaM": 0,
+                  "noise": true,
+                  "orbitSigmaM": 0.8,
+                  "rateSigmaMps": 0.05,
+                  "txClockSigmaNs": 2,
+                  "txDriftSigmaPpt": 5
+                },
+                "guide": "",
+                "hardware": {
+                  "acquireDbHz": 32,
+                  "acquireS": 0,
+                  "antennas": [
+                    {
+                      "codeBiasMm": [],
+                      "enabled": true,
+                      "lossDb": 0,
+                      "mask": [],
+                      "maskDeg": -90,
+                      "mountM": [
+                        0,
+                        0,
+                        0.16
+                      ],
+                      "name": "Zenith",
+                      "pattern": {
+                        "contoursDb": [
+                          3,
+                          10,
+                          20
+                        ],
+                        "frequencyMHz": 1575.42,
+                        "law": "local",
+                        "model": "measured",
+                        "mountAzDeg": 0,
+                        "mountOffDeg": 0,
+                        "polarization": "rhcp",
+                        "provenance": "Illustrative RHCP patch",
+                        "rollDeg": 0,
+                        "samples": [
+                          [
+                            1575.42,
+                            0,
+                            0,
+                            4
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            30,
+                            3
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            60,
+                            0
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            75,
+                            -3
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            90,
+                            -8
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            105,
+                            -15
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            120,
+                            -21
+                          ],
+                          [
+                            1575.42,
+                            0,
+                            180,
+                            -27
+                          ]
+                        ],
+                        "scaleKm": 450,
+                        "showContours": true,
+                        "showPattern": true,
+                        "spanDb": 28,
+                        "tiltDeg": 0
+                      },
+                      "pcoM": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "pcvMm": []
+                    }
+                  ],
+                  "boxes": [],
+                  "enabled": true,
+                  "lossDb": 2,
+                  "noiseTempK": 290,
+                  "outages": [],
+                  "referenceDbHz": 45,
+                  "switchDb": 2,
+                  "trackDbHz": 26,
+                  "txEirpDbw": 27,
+                  "txLimitDeg": 40,
+                  "txPattern": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      10,
+                      1
+                    ],
+                    [
+                      14,
+                      2
+                    ],
+                    [
+                      17,
+                      0
+                    ],
+                    [
+                      20,
+                      -4
+                    ],
+                    [
+                      23.5,
+                      -16
+                    ],
+                    [
+                      25,
+                      -25
+                    ],
+                    [
+                      30,
+                      -12
+                    ],
+                    [
+                      35,
+                      -16
+                    ],
+                    [
+                      40,
+                      -24
+                    ],
+                    [
+                      180,
+                      -60
+                    ]
+                  ],
+                  "xpdDb": 25
+                },
+                "id": "ee794e9cfb135a13b3280a2af8ec20fe",
+                "limits": {
+                  "availability": 99,
+                  "durationS": 1800,
+                  "frequencyLimitPpb": 0.3,
+                  "k": 3,
+                  "pointingArcsec": 10,
+                  "positionM": 15,
+                  "timeLimitNs": 100,
+                  "timingAvailability": 99,
+                  "velocityMps": 0.3
+                },
+                "link": {
+                  "asymmetryNs": 0,
+                  "asymmetrySigmaNs": 1,
+                  "intervalS": 60,
+                  "minElevationDeg": 0,
+                  "mode": "two-way",
+                  "outageDurationS": 0,
+                  "outageStartS": 0,
+                  "pathBiasNs": 0,
+                  "pathSigmaNs": 1,
+                  "seed": 43,
+                  "timestampSigmaNs": 1,
+                  "turnaroundMs": 1
+                },
+                "local": "oven",
+                "name": "Kestrel · 10 min coast",
+                "offsetS": 0,
+                "outageDurationS": 600,
+                "outageStartS": 2700,
+                "peer": "",
+                "pose": {
+                  "csv": "",
+                  "mode": "studio",
+                  "pitchDeg": 0,
+                  "rateXDegS": 0,
+                  "rateYDegS": 0,
+                  "rateZDegS": 0,
+                  "rollDeg": 0,
+                  "yawDeg": 0
+                },
+                "receiver": "sat:3856734294",
+                "reference": "atomic",
+                "seed": 59,
+                "source": "nominal",
+                "stepS": 30,
+                "timing": "gnss",
+                "transmitters": [],
+                "trials": 1
+              }
+            ],
+            "version": 1
+          }
+        }
+      ]
+    }
+  ]
+}

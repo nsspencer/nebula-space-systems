@@ -1,0 +1,77 @@
+#studio #sd-designer:not(.docked) {width:min(990px,96vw);left:max(2vw,calc(50vw - 495px));max-height:90dvh}
+#sd-designer .rd {display:block;overflow:auto;container-type:inline-size;padding:12px}
+#sd-designer .rd-line {display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:6px 0}
+#sd-designer .rd-line .field {flex:1 1 112px;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;margin:0;font-size:11px;color:#aac4d8;overflow-wrap:anywhere}
+#sd-designer .rd-line .field:has(select) {flex-basis:156px}
+#sd-designer .rd-line .field:has(input[type=color]) {flex:0 0 50px}
+#sd-designer .rd-line .field :is(input:not([type=checkbox]),select) {width:100%;min-width:0;max-width:100%;height:30px;margin:0}
+#sd-designer .rd-line button {min-height:30px}
+#sd-designer .rd details {border-top:1px solid #243e52;padding:0 4px 4px}
+#sd-designer .rd details[open] {padding-bottom:10px}
+#sd-designer .rd summary {cursor:pointer;padding:9px 0 5px;color:#b7d7eb;overflow-wrap:anywhere;font-size:13px}
+#sd-designer .rd summary:hover,#sd-designer .rd details[open] summary {color:#ffd490}
+#sd-designer .rd :is(small,.rd-gap) {color:#8eaabe;line-height:1.6}
+#sd-designer .rd-tools,#sd-designer .rd-action {padding:6px 0 12px}
+#sd-designer .rd-action {border-top:1px solid #243e52;align-items:center}
+#sd-designer .rd-step textarea {display:block;width:100%;min-height:220px;font:12px/1.55 monospace;resize:vertical}
+#sd-designer .rd-page {align-items:center;font-size:11px}
+#sd-designer .rd-page .field {max-width:95px}
+#sd-designer .rd-page button[aria-pressed=true] {color:#ffd590;border-color:#c88f43;background:#42321f}
+#sd-designer .rd-old .rd-page::before {content:"Previous run";color:#ffd490}
+#sd-designer .rd-data {max-height:39dvh;overflow:auto;border:1px solid #274153;border-radius:4px;margin:6px 0}
+#sd-designer .rd-data.rd-graph {height:345px;overflow:auto}
+/* Reserve the display area for the graph. Settings remain a button away
+   and the template and export commands stay available while inspecting. */
+#studio #sd-designer:not(.docked):has(.rd-focus) {height:min(90dvh,1050px)}
+#sd-designer .rd.rd-focus {display:flex;flex-direction:column}
+#sd-designer .rd-focus .rd-main > :not(.rd-tools):not(.rd-download) {display:none}
+#sd-designer .rd-axis {margin-left:22px}
+#sd-designer .rd-axis summary {color:#87afc8;font-size:12px;padding:5px 0 3px}
+#sd-designer .rd-download[hidden] {display:none}
+#sd-designer .rd-focus .rd-tools {border-bottom:1px solid #243e52}
+#sd-designer .rd-focus .rd-results {display:flex;flex:1 0 335px;flex-direction:column;min-height:0}
+#sd-designer .rd-focus .rd-graph {flex:1;min-height:220px;height:auto;max-height:none}
+#sd-designer .rd-graph .sd-chart {box-sizing:border-box}
+#sd-designer .rd-graph:has(.sd-lane-page) {display:flex;flex-direction:column}
+#sd-designer .rd-graph .sd-lane-page {flex:1;height:auto}
+#sd-designer .rd-focus .rd-page button:last-child {margin-inline-start:auto}
+/* Keep graph navigation and all export formats on one line in the full
+   designer so the last channel does not drop to a page of its own. */
+@container (min-width:850px) {
+  #sd-designer .rd-focus .rd-page {gap:5px}
+  #sd-designer .rd-focus .rd-page button {padding-inline:7px}
+}
+@media (max-width:850px) {
+  /* Override the generic automatic sheet height while viewing a graph,
+     leaving the timeline accessible on taller screens. */
+  #studio #sd-designer[data-side]:has(.rd-focus) {height:min(96dvh,max(560px,calc(98dvh - 145px)))!important}
+}
+@container (max-width:530px) {
+  #sd-designer .rd-focus .rd-tools > :first-child {display:none}
+  #sd-designer .rd-focus .rd-line {gap:5px;padding:4px 0 7px}
+  #sd-designer .rd-focus .rd-page {font-size:10px}
+  #sd-designer .rd-focus .rd-page button {padding-inline:7px}
+  #sd-designer .rd-focus .rd-page .field {max-width:65px}
+  #sd-designer .rd-graph .sd-readout {white-space:normal;text-overflow:clip;overflow:auto;line-height:1.4;height:2.8em}
+}
+#sd-designer .rd-data table {border-collapse:separate;border-spacing:0;width:100%;font:12px/1.6 monospace;font-variant-numeric:tabular-nums}
+#sd-designer .rd-data :is(th,td) {text-align:right;padding:3px 10px;border-bottom:1px solid #1d344a;white-space:nowrap}
+#sd-designer .rd-data th {position:sticky;top:0;background:#162e41;color:#b4cedc}
+#sd-designer .rd-data tr:hover {background:#12344c}
+#sd-designer .rd-data td button {border:0;background:none;color:#7bd9f1;padding:1px 0;font:inherit;white-space:nowrap}
+#sd-designer .rd-data p {padding:10px}
+@container (max-width:460px) {
+  #sd-designer .rd-line .field {flex:1 1 110px}
+  #sd-designer .rd-line button {min-height:36px}
+}
+
+#sd-designer .rd-data.rd-map {max-height:none;min-height:300px;padding:8px}
+
+#sd-designer .rd-map-canvas {display:block;width:100%;height:clamp(250px,36dvh,380px)}
+
+#sd-designer .rd-data tr[aria-selected=true] {background:#563c21;color:#ffe0af}
+
+#sd-designer .rd-focus .rd-main > .rd-download:not([hidden]) {display:flex}
+#sd-designer .rd .rd-download[hidden] {display:none}
+#sd-designer .rd-download {background:#132a40;padding:6px 10px;align-items:center}
+#sd-designer .rd-download small {flex:1;color:#a6efe3;font-variant-numeric:tabular-nums}

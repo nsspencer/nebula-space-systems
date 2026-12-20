@@ -1,0 +1,19 @@
+{
+  "base": {
+    "operations.behavior.startupS": 1,
+    "operations.network.stationSetupS": 4,
+    "operations.conditions.competingPct": 0,
+    "operations.conditions.leaseUsdPerDay": 65,
+    "operations.campaign.stationkeeping": true,
+    "operations.campaign.deadbandM": 8000,
+    "signals.filter.filterGravity": "J2",
+    "operations.conditions.includeIds": "Warkworth,Zelenchukskaya,SouthPoint,NorthPole,Maspalomas,SantaMaria,Kourou,Guam,Ascension,Libreville,Tahiti,AliceSprings,Noumea",
+    "operations.conditions.outageSeed": 92716,
+    "operations.conditions.meanUptimeDays": 10,
+    "operations.conditions.meanRepairHours": 8,
+    "operations.conditions.windStowMps": 12,
+    "vehicle.panel.sunPositiveDeg": 30,
+    "vehicle.propulsion.propellantKg": 0.72
+  },
+  "verify": true
+}

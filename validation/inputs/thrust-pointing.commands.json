@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000771",
+      "spec": {
+        "kind": "ideal",
+        "name": "Engine checkout",
+        "epoch": 1797292800000,
+        "perigeeKm": 590,
+        "inclination": 51.6,
+        "attitude": "lvlh",
+        "busRateDegS": 1.5,
+        "busAcceleration": 0.3,
+        "busStepSeconds": 1,
+        "busEpoch": 1797292800000,
+        "sequence": {
+          "massKg": 100,
+          "propellantKg": 4,
+          "ispSeconds": 300,
+          "segments": [
+            {
+              "type": "coast",
+              "seconds": 30
+            },
+            {
+              "type": "finite",
+              "seconds": 180,
+              "direction": [
+                0,
+                1,
+                0
+              ],
+              "thrustN": 3,
+              "attitude": "thrust",
+              "thrustAxis": [
+                0,
+                1,
+                0
+              ],
+              "thrustSecondary": [
+                0,
+                0,
+                1
+              ],
+              "thrustReference": "normal",
+              "thrustLeadSeconds": 0,
+              "thrustRoll": 12
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

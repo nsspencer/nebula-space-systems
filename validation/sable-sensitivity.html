@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sable · RF sensitivity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f2f6fa;background:radial-gradient(ellipse 950px 600px at 70% -170px,#1e445f,transparent),#060f1c;font:15px/1.52 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;width:92%;margin:0 auto;padding-block:24px 50px}
+header,section,.flex,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header{padding-bottom:18px;margin-bottom:36px;border-bottom:1px solid #2c4055;font:21px Georgia;color:#fff1dc}
+small,.tag,a,output{color:#86dddf;font:13px/1.5 Consolas,monospace}a{color:#ffc991;text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,b{font:normal clamp(33px,4vw,50px)/1.2 Georgia;color:#fff1dc;margin:8px 0}
+h2{font-size:25px}p{color:#b5cada;margin:6px 0 16px;max-width:85ch}
+section,article{padding:20px;border:1px solid #29425a;background:#11253899;border-radius:11px;margin-block:18px}
+#count{font:normal 35px Georgia;display:block;color:#84e0df}label{flex:1 0 210px}input{width:100%;accent-color:#84e0df;cursor:pointer}section{gap:14px 38px}
+button,select{padding:8px 10px;border-radius:6px;border:1px solid #38516b;background:#0c192a;color:inherit;font:inherit;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#ffd093;color:#061322}nav{gap:5px}nav button{font-size:13px}
+svg{width:100%;display:block;height:295px;touch-action:pan-y}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 3px;border-bottom:1px solid #23384c;text-align:right}
+td:first-child,th:first-child{text-align:left}th{color:#afc5d9;font-weight:400}
+.ok{color:#88dfd7}.low{color:#ffb290}.current{background:#21374c}
+td button{padding:1px 4px;border:0;color:#ffd093;background:none}
+#legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:12px}
+@media(max-width:620px){body{font-size:14px}article,section{padding:13px}td,th{font-size:12px}header{margin-bottom:24px}#legend{gap:9px}}
+</style>
+<main><header>Orbital Field <a href="sweep.csv" download>Download 820 results ↓</a></header>
+<div class="tag">SABLE 1 &nbsp; / &nbsp; 20 OCT 2026 &nbsp; 02:00–02:20 UTC</div>
+<h1>How much loss can the design tolerate?</h1>
+<p>Each array needs at least 40 seconds of reception at each of three simulated beacons. Move the slider to add the same extra loss to all paths and see which designs still qualify.</p>
+<section><div><span id="count" aria-live="polite"></span>arrays meet all three limits</div>
+<label><span class="flex">Added loss <output id="loss" for="slider"></output></span>
+<input id="slider" type="range" min="0" max="40" value="0" step="1"></label>
+<nav><button data-k="0">Nominal</button><button data-k="10">+0.5 dB</button><button data-k="20">+1 dB</button></nav></section>
+<article><div class="flex"><h2>Reception time by beacon</h2><select id="design" aria-label="Inspect array"></select></div>
+<div id="legend"></div><svg id="plot" role="img" aria-label="Reception seconds against additional loss"></svg>
+<p id="insight"></p></article>
+<h2>All array designs</h2>
+<p>Ordered by the shortest reception time across the three beacons. Select an array to inspect its curves. Durations are in seconds.</p>
+<table><thead><tr><th>Array</th><th>Ochre</th><th>Quartz</th><th>Salt</th><th>Result</th></tr></thead><tbody id="ranking"></tbody></table>
+<h2 style="margin-top:30px">What this test measures</h2>
+<p>The Studio pass solver recalculated each beacon every 0.05 dB of additional path loss, from 0 to 2 dB. Only that loss changed. All 60 nominal durations were checked against the original trade study. The slider uses those computed results. The lines join adjacent samples.</p>
+<p>This is a sensitivity test for one simulated pass. The added losses are hypothetical. They do not describe measured hardware or the probability of reception. The original independently filtered channels can overlap in time. The test does not impose scheduling or retuning limits.</p>
+</main>
+<script>
+const all=/*SWEEP*/, $=id=>document.getElementById(id);
+const names=['Ochre','Quartz','Salt'],ink=['#88e7de','#ffd18e','#bdacff'];
+const array=d=>d.x+' × '+d.y;
+for(const d of all)$('design').add(new Option(array(d)+' · Case '+d.id+(d.id===11?' · baseline':d.id===7?' · selected':''),d.id));
+$('design').value=7;
+function draw(){
+ const k=+$('slider').value,d=all.find(x=>x.id===Number($('design').value)),score=x=>Math.min(...x.samples[k]);
+ const ok=all.filter(x=>score(x)>=40).length;
+ $('count').textContent=ok+' / 20';
+ $('loss').textContent=(k/20).toFixed(2)+' dB';
+ $('slider').setAttribute('aria-valuetext',$('loss').textContent);
+ for(const btn of document.querySelectorAll('nav button'))btn.setAttribute('aria-pressed',+btn.dataset.k===k);
+ $('ranking').innerHTML=[...all].sort((a,b)=>score(b)-score(a)).map(x=>'<tr class="'+(x===d?'current':'')+'"><td><button data-id="'+x.id+'">'+array(x)+'</button></td>'+x.samples[k].map(v=>'<td class="'+(v<40?'low':'')+'">'+v.toFixed(3)+'</td>').join('')+'<td class="'+(score(x)>=40?'ok':'low')+'">'+(score(x)>=40?'Pass':'Miss')+'</td></tr>').join('');
+ $('legend').innerHTML=names.map((name,i)=>'<span style="color:'+ink[i]+'">● '+name+' '+d.samples[k][i].toFixed(2)+' s</span>').join('');
+ const s=$('plot'),w=s.clientWidth,h=s.clientHeight,x=i=>34+i*(w-55)/40,y=t=>h-42-(h-63)*t/70;
+ const line=(x1,y1,x2,y2,c,stroke='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" '+stroke+'/>';
+ const text=(x,y,t)=>'<text x="'+x+'" y="'+y+'" fill="#afc5d9" font-family="Consolas,monospace" font-size="12" text-anchor="middle">'+t+'</text>';
+ let svg='';
+ for(let i=0;i<=70;i+=10)svg+=line(x(0),y(i),x(40),y(i),i===40?'#f9fbff':'#2c4156',i===40?'stroke-dasharray="5 4"':'')+text(14,y(i)+4,i);
+ for(let i=0;i<=40;i+=10)svg+=text(x(i),h-24,i/20);
+ svg+=text(w/2,h-4,'Additional loss (dB)')+line(x(k),y(0),x(k),y(70),'#b6cadd');
+ for(let j=0;j<3;j++)svg+='<polyline fill="none" stroke="'+ink[j]+'" stroke-width="2.5" points="'+d.samples.map((p,i)=>x(i)+','+y(p[j])).join(' ')+'"/><circle fill="'+ink[j]+'" stroke="#10253b" cx="'+x(k)+'" cy="'+y(d.samples[k][j])+'" r="5"/>';
+ s.innerHTML=svg;
+ const near=d.samples[k].indexOf(score(d)),delta=score(d)-40;
+ $('insight').textContent=names[near]+' has the shortest window, '+Math.abs(delta).toFixed(3)+' s '+(delta>=0?'above':'below')+' the 40 s requirement.';
+}
+$('ranking').onclick=e=>{if(e.target.dataset.id){$('design').value=e.target.dataset.id;draw();$('plot').scrollIntoView({block:'center'});}};
+for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>{$('slider').value=btn.dataset.k;draw()};
+$('slider').oninput=$('design').onchange=draw;window.onresize=draw;draw();
+</script></html>

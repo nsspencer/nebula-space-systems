@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "commands": [
+    { "action": "scenario", "spec": { "name": "Arc review" } },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "display": {
+              "capture": {
+                "width": 960,
+                "height": 540,
+                "format": "webm",
+                "fps": 12,
+                "quality": 88,
+                "fit": "contain",
+                "shots": [
+                  {
+                    "name": "Approach",
+                    "offset": 0,
+                    "duration": 120,
+                    "step": 2,
+                    "from": {
+                      "view": "globe",
+                      "inertial": false,
+                      "rotation": [
+                        -0.07990522013210079,
+                        0.015348309008924367,
+                        0.001230490888646329,
+                        0.9966835360827327
+                      ],
+                      "zoom": -0.9
+                    },
+                    "to": {
+                      "view": "globe",
+                      "inertial": false,
+                      "rotation": [
+                        -0.02985911201869414,
+                        0.09521066826762192,
+                        0.0028571772526380483,
+                        0.9950051249192815
+                      ],
+                      "zoom": -1.98
+                    },
+                    "transition": "smooth"
+                  },
+                  {
+                    "name": "Reverse detail",
+                    "offset": 120,
+                    "duration": 60,
+                    "step": -1,
+                    "from": {
+                      "view": "globe",
+                      "inertial": false,
+                      "rotation": [
+                        -0.02985911201869414,
+                        0.09521066826762192,
+                        0.0028571772526380483,
+                        0.9950051249192815
+                      ],
+                      "zoom": -1.98
+                    }
+                  }
+                ]
+              },
+              "capturePresets": [
+                {
+                  "name": "Arc review",
+                  "settings": {
+                    "width": 960,
+                    "height": 540,
+                    "format": "webm",
+                    "fps": 12,
+                    "quality": 88,
+                    "fit": "contain",
+                    "shots": [
+                      {
+                        "name": "Approach",
+                        "offset": 0,
+                        "duration": 120,
+                        "step": 2,
+                        "from": {
+                          "view": "globe",
+                          "inertial": false,
+                          "rotation": [
+                            -0.07990522013210079,
+                            0.015348309008924367,
+                            0.001230490888646329,
+                            0.9966835360827327
+                          ],
+                          "zoom": -0.9
+                        },
+                        "to": {
+                          "view": "globe",
+                          "inertial": false,
+                          "rotation": [
+                            -0.02985911201869414,
+                            0.09521066826762192,
+                            0.0028571772526380483,
+                            0.9950051249192815
+                          ],
+                          "zoom": -1.98
+                        },
+                        "transition": "smooth"
+                      },
+                      {
+                        "name": "Reverse detail",
+                        "offset": 120,
+                        "duration": 60,
+                        "step": -1,
+                        "from": {
+                          "view": "globe",
+                          "inertial": false,
+                          "rotation": [
+                            -0.02985911201869414,
+                            0.09521066826762192,
+                            0.0028571772526380483,
+                            0.9950051249192815
+                          ],
+                          "zoom": -1.98
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "Midpass",
+                  "settings": {
+                    "offset": 90,
+                    "width": 1024,
+                    "height": 576,
+                    "format": "png"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "surface",
+            "display": {
+              "capture": {
+                "width": 960,
+                "height": 540,
+                "format": "webm",
+                "fps": 12,
+                "quality": 88,
+                "fit": "map",
+                "shots": [
+                  {
+                    "name": "Approach",
+                    "offset": 0,
+                    "duration": 120,
+                    "step": 2,
+                    "from": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.26,
+                        "y": 0.48,
+                        "zoom": 4
+                      }
+                    },
+                    "to": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.28,
+                        "y": 0.482,
+                        "zoom": 12
+                      }
+                    },
+                    "transition": "smooth"
+                  },
+                  {
+                    "name": "Reverse detail",
+                    "offset": 120,
+                    "duration": 60,
+                    "step": -1,
+                    "from": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.28,
+                        "y": 0.482,
+                        "zoom": 12
+                      }
+                    }
+                  }
+                ]
+              },
+              "capturePresets": [
+                {
+                  "name": "Arc review",
+                  "settings": {
+                    "width": 960,
+                    "height": 540,
+                    "format": "webm",
+                    "fps": 12,
+                    "quality": 88,
+                    "fit": "map",
+                    "shots": [
+                      {
+                        "name": "Approach",
+                        "offset": 0,
+                        "duration": 120,
+                        "step": 2,
+                        "from": {
+                          "view": "map",
+                          "map": {
+                            "x": 0.26,
+                            "y": 0.48,
+                            "zoom": 4
+                          }
+                        },
+                        "to": {
+                          "view": "map",
+                          "map": {
+                            "x": 0.28,
+                            "y": 0.482,
+                            "zoom": 12
+                          }
+                        },
+                        "transition": "smooth"
+                      },
+                      {
+                        "name": "Reverse detail",
+                        "offset": 120,
+                        "duration": 60,
+                        "step": -1,
+                        "from": {
+                          "view": "map",
+                          "map": {
+                            "x": 0.28,
+                            "y": 0.482,
+                            "zoom": 12
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "Midpass",
+                  "settings": {
+                    "offset": 90,
+                    "width": 1024,
+                    "height": 576,
+                    "format": "png"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

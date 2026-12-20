@@ -1,0 +1,120 @@
+{
+  "cases": {
+    "study": {
+      "metrics": [
+        {
+          "label": "Slant range",
+          "unit": "mm",
+          "count": 2184,
+          "max": 2.677679276530398,
+          "limit": 0.2,
+          "rms": 0.9871406468590606,
+          "passed": false
+        },
+        {
+          "label": "Light time",
+          "unit": "ps",
+          "count": 2184,
+          "max": 8.93177632549369,
+          "limit": 1,
+          "rms": 3.292746781421751,
+          "passed": false
+        },
+        {
+          "label": "Elevation",
+          "unit": "°",
+          "count": 2184,
+          "max": 8.542937735001033e-07,
+          "limit": 1e-07,
+          "rms": 1.023061144393814e-07,
+          "passed": false
+        },
+        {
+          "label": "Array off-axis angle",
+          "unit": "°",
+          "count": 2184,
+          "max": 7.829609227627543e-07,
+          "limit": 1e-07,
+          "rms": 9.161753393739452e-08,
+          "passed": false
+        },
+        {
+          "label": "Doppler",
+          "unit": "Hz",
+          "count": 2184,
+          "max": 0.00027365881669538794,
+          "limit": 0.001,
+          "rms": 8.352945395796011e-05,
+          "passed": true
+        },
+        {
+          "label": "Margin grid",
+          "unit": "dB",
+          "count": 25921,
+          "max": 0.005766081276647128,
+          "limit": 0.01,
+          "rms": 4.343527957852541e-05,
+          "passed": true
+        }
+      ]
+    },
+    "selected": {
+      "metrics": [
+        {
+          "label": "Slant range",
+          "unit": "mm",
+          "count": 2184,
+          "max": 2.677679276530398,
+          "limit": 0.2,
+          "rms": 0.9871406468590606,
+          "passed": false
+        },
+        {
+          "label": "Light time",
+          "unit": "ps",
+          "count": 2184,
+          "max": 8.93177632549369,
+          "limit": 1,
+          "rms": 3.292746781421751,
+          "passed": false
+        },
+        {
+          "label": "Elevation",
+          "unit": "°",
+          "count": 2184,
+          "max": 8.542937735001033e-07,
+          "limit": 1e-07,
+          "rms": 1.023061144393814e-07,
+          "passed": false
+        },
+        {
+          "label": "Array off-axis angle",
+          "unit": "°",
+          "count": 2184,
+          "max": 7.829609227627543e-07,
+          "limit": 1e-07,
+          "rms": 9.161753393739452e-08,
+          "passed": false
+        },
+        {
+          "label": "Doppler",
+          "unit": "Hz",
+          "count": 2184,
+          "max": 0.00027365881669538794,
+          "limit": 0.001,
+          "rms": 8.352945395796011e-05,
+          "passed": true
+        },
+        {
+          "label": "Margin grid",
+          "unit": "dB",
+          "count": 25921,
+          "max": 0.005766086588721464,
+          "limit": 0.01,
+          "rms": 4.277130608450432e-05,
+          "passed": true
+        }
+      ]
+    }
+  }
+}

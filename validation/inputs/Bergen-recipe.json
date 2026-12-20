@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "method": "grid",
+  "samples": 24,
+  "seed": 42,
+  "stepSeconds": 30,
+  "dimensions": [
+    {
+      "node": "access-60d03c808031-limit",
+      "key": "value",
+      "values": [
+        5,
+        10,
+        15
+      ]
+    },
+    {
+      "node": "sat:3142095615",
+      "key": "perigeeKm",
+      "values": [
+        500,
+        550,
+        600
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "node": "access-60d03c808031",
+      "stat": "duration",
+      "direction": "max"
+    }
+  ],
+  "minValid": 100,
+  "continueOnError": true
+}

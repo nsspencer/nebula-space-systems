@@ -1,0 +1,9 @@
+{
+  "base": {
+    "lifetime.years": 1,
+    "lifetime.draws": 2048,
+    "lifetime.seed": 871447,
+    "lifetime.sensitivitySamples": 512
+  },
+  "source": "array-small"
+}

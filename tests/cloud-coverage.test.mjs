@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { cloudRaster, coverage, merge } from '../public/cloud-coverage.mjs';
+import { createCloudTracker } from '../public/weather-tracker.mjs';
+import { motionGrid, trackSector } from '../cloud-motion.mjs';
+
+const width=200,size=width*3200;
+function sample(msg,step=0){
+  const bytes=new Uint8Array(size*(msg?3:1));
+  for(let i=0;i<size;i++){
+    const x=i%width-step,y=Math.floor(i/width);
+    const v=Math.round(108+48*Math.sin(.13*x+.23*y)+37*Math.cos(.21*x-.07*y));
+    bytes[i]=v;
+    if(msg){
+      bytes[size+i]=(x+y)%3===0?255:(x+y)&31;
+      bytes[2*size+i]=i%31===0?0:i%7===0?1:3;
+    }
+  }
+  return bytes;
+}
+const west={width,west:23,msg:false,id:'GOES-East_ABI',name:'Fixture west'};
+const east={width,west:25,msg:true,id:'msg_iodc',name:'Fixture east'};
+
+// Golden digests from the original cloud-mosaic.mjs RGBA algorithm, before
+// transfer to the worker. The new MSG input packs red, minimum mask and flags.
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+test('native IR and classified MSG preserve coverage and sector overlap byte for byte',()=>{
+  const a=coverage(west,sample(false)),b=coverage(east,sample(true));
+  assert.equal(hash(a),'cc88a9b9ede995a41746803d1dfdae64c48e0f712c9694b88b07f662bbc92484');
+  assert.equal(hash(b),'b3f0a0295dace4f2d536c88ecbe644bb8f1450bd6247fea96e7e71b6c556b394');
+  assert.equal(hash(merge([{...west,data:a},{...east,data:b}])),'15c77fbbbdec88505ca9bc5f1c40027a8fa0c44b3401f6c3f11409cb47d21e62');
+  assert.throws(()=>coverage(east,sample(false)),/Incomplete/);
+  assert.throws(()=>coverage(west,sample(true)),/Incomplete/);
+});
+
+test('mobile and desktop weather rasters are south-first, with north-up earthshine',()=>{
+  const data=new Uint8Array(size);
+  const top=440; // 58° N, near the start of this test sector
+  data.fill(183,top*width,(top+20)*width); // Merge subtracts the no-data offset.
+  const scans=[{...west,data}];
+  for(const [compact,limit,resolution] of [[false,8192,7200],[true,4096,3600],[true,2048,1800]]){
+    const raster=cloudRaster(scans,compact,limit);
+    const px=resolution/360;
+    assert.equal(raster.width,resolution);
+    assert.equal(raster.height,resolution/2);
+    const x=west.west+180,y=top/20+10;
+    assert.equal(raster.thumbnail[(y*360+x)*4],182);
+    assert.equal(raster.thumbnail[((179-y)*360+x)*4],0);
+    assert.equal(raster.coverage[((179-y)*px)*resolution+x*px],182);
+    assert.equal(raster.coverage[(y*px)*resolution+x*px],0);
+  }
+});
+
+test('worker sends imagery before motion, handles legacy prior coverage and reuses previous scans',async()=>{
+  const now=Date.UTC(2026,11,16);
+  const older='a'.repeat(24),current='b'.repeat(24),future='c'.repeat(24);
+  const previous=coverage(west,sample(false,0));
+  const sources=new Map([[older,previous],[current,sample(false,4)],[future,sample(false,6)]]);
+  const calls=[];
+  const track=createCloudTracker(async id=>{calls.push(id);return sources.get(id);});
+  const pair={...west,time:now,from:now-900000,prior:older,priorCoverage:true,current};
+  const manifest={pairs:[pair],epoch:now,native:true,revision:'day'};
+  const result=await track(manifest,raster=>{assert.equal(raster.width,7200);calls.push('image');});
+  assert.deepEqual(calls,[current,'image',older]);
+  const exact=motionGrid([trackSector({...pair,data:coverage(west,sources.get(current))},{time:pair.from,data:previous})],now);
+  assert.ok(exact);
+  assert.deepEqual(result.grid,exact);
+  calls.length=0;
+  const repeat=await track({...manifest,requestImage:false},()=>assert.fail('Unexpected repeat raster'));
+  assert.deepEqual(repeat.grid,exact);
+  assert.deepEqual(calls,[]);
+  const later=now+900000;
+  const changed=await track({...manifest,revision:'updated',epoch:later,
+    pairs:[{...pair,current:future,prior:current,priorCoverage:false,time:later,from:now}]});
+  assert.deepEqual(calls,[future]);
+  assert.equal(changed.motion.epoch,later);
+  assert.equal(changed.motion.from[west.name],now);
+});
+
+test('a native manifest may contain only a current legacy image or a missing prior',async()=>{
+  const time=Date.UTC(2026,11,16);
+  const current='e'.repeat(24),prior='d'.repeat(24);
+  let uploads=0;
+  const track=createCloudTracker(async id=>{
+    if(id!==current)throw Error('Missing');
+    return coverage(west,sample(false));
+  });
+  const pair={...west,coverage:true,current,time};
+  const meta={epoch:time,revision:'mixed',pairs:[pair],native:true,compact:true};
+  const send=raster=>{uploads++;assert.equal(raster.width,3600);};
+  const observation=await track(meta,send);
+  assert.equal(observation.missing,false);assert.equal(observation.motion,null);
+  const partial=await track({...meta,pairs:[{...pair,prior,from:time-900000}]},send);
+  assert.equal(partial.missing,true);assert.equal(partial.motion,null);
+  await assert.rejects(track({...meta,pairs:[{...pair,current:prior}]},send),/Missing/);
+  assert.equal(uploads,2);
+});

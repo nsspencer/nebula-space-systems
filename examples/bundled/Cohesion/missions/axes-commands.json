@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "field-13640d2c43cf",
+          "before": null,
+          "after": {
+            "id": "field-13640d2c43cf",
+            "name": "Spacecraft to antenna · RIC X · Skylark",
+            "op": "component",
+            "params": {
+              "axis": "x",
+              "frame": "RIC"
+            },
+            "provider": true,
+            "refs": {
+              "object": "sat:3712813115",
+              "vector": "delta"
+            },
+            "type": "scalar"
+          },
+          "index": 62
+        },
+        {
+          "scope": "nodes",
+          "id": "field-acb676fe13e6",
+          "before": null,
+          "after": {
+            "id": "field-acb676fe13e6",
+            "name": "Spacecraft to antenna · ENU Z · Fairbanks",
+            "op": "component",
+            "params": {
+              "axis": "z",
+              "frame": "ENU"
+            },
+            "provider": true,
+            "refs": {
+              "object": "point:fd5491f6c792b898c52fccac554a7e06",
+              "vector": "delta"
+            },
+            "type": "scalar"
+          },
+          "index": 63
+        },
+        {
+          "scope": "reports",
+          "id": "preview-8202b8e027f3",
+          "before": null,
+          "after": {
+            "channels": [
+              "field-13640d2c43cf",
+              "field-acb676fe13e6"
+            ],
+            "chart": {
+              "x": "field-acb676fe13e6"
+            },
+            "id": "preview-8202b8e027f3",
+            "name": "Dual reference check",
+            "selection": {
+              "end": 1797336000000,
+              "eventStep": 10,
+              "start": 1797292800000
+            },
+            "stepSeconds": 30
+          },
+          "index": 0
+        }
+      ]
+    }
+  ]
+}

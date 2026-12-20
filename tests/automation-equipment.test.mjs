@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyActions,createScenario,commandCatalog,validateCommands} from '../analysis.mjs';
+import {buildGraph} from '../public/lab-engine.mjs';
+const insert=(kind,id,spec)=>({action:'insert',kind,id,spec});
+const row=commandCatalog().kinds.find(k=>k.kind==='chain');
+const run=(commands,request,p=createScenario(commandCatalog().exampleScenario))=>{
+  const doc=JSON.parse(JSON.stringify({version:1,commands,request}));
+  assert.deepEqual(validateCommands(doc),[]);
+  return applyActions(p,doc);
+};
+const [from,space,to]=row.example.spec.paths[0].nodes;
+test('alternative paths, service intervals and shared equipment use native graph objects',()=>{
+  const setup=row.setup;
+  const chain=structuredClone(row.example);
+  const second={...setup.find(d=>d.kind==='vehicle'),id:'sat:3000000702'};
+  second.spec={...second.spec,perigeeKm:580,name:'Spare'};
+  chain.spec.paths.push({nodes:[from,second.id,to],legs:[{},{}]});
+  const chains=run([...setup,second,chain],{id:chain.id,mode:'routes'});
+  assert.equal(buildGraph(chains.project).items.get(chain.id).chain.paths.length,2);
+  const front=insert('rfEquipment','front',{name:'LNA',op:'rfFrontEnd',parent:to,profile:{noiseFigureDb:2,noiseModel:'figure'}});
+  const receiver=insert('rfEquipment','rx',{name:'Receiver',op:'rfReceiver',parent:to,device:'front'});
+  const channel=insert('rfEquipment','ch',{name:'Channel',op:'rfChannel',parent:to,device:'rx',profile:{rxMHz:2200}});
+  const links=[space,second.id].map((from,i)=>insert('rfLink','path'+i,{name:'Path '+i,from,to,profile:{frequencyMHz:2200,rfChannelId:'ch'}}));
+  const p=run([front,receiver,channel,...links],undefined,chains.project).project;
+  const g=buildGraph(p);
+  const ids=['path0-path1-hop1-rate','path1-path1-hop1-rate'];
+  for(const id of ids)assert.ok(g.walk(id).has('front'));
+  const edited=run([{...front,action:'replace',spec:{...front.spec,profile:{noiseFigureDb:4,noiseModel:'figure'}}}],undefined,p);
+  const after=buildGraph(edited.project);
+  for(const id of ids)assert.notEqual(g.signature(id,0),after.signature(id,0));
+  assert.equal(g.signature(chain.id,0),after.signature(chain.id,0));
+  assert.throws(()=>run([{...receiver,action:'replace',spec:{...receiver.spec,parent:from}}],undefined,p));
+  assert.throws(()=>run([{...front,action:'replace',spec:{...front.spec,op:'rfTransmitter'}}],undefined,p));
+});

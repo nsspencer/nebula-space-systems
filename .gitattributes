@@ -1,0 +1,10 @@
+# Keep byte-for-byte reference hashes stable across Windows and Unix checkouts.
+*.json -text
+*.csv -text
+*.gz binary
+*.glb binary
+*.bin binary
+*.jpg binary
+*.png binary
+*.zip binary
+*.wasm binary

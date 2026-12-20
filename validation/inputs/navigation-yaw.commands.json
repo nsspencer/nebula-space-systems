@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000707",
+      "spec": {
+        "kind": "ideal",
+        "name": "Navigation MEO",
+        "epoch": 1797292800000,
+        "perigeeKm": 20200,
+        "inclination": 55,
+        "attitude": "gpsNominal",
+        "attitudeProgram": {
+          "version": 1,
+          "rules": [
+            {
+              "uid": 100,
+              "kind": "galileoIOV",
+              "yawSpan": 15,
+              "start": 0,
+              "stop": 600
+            },
+            {
+              "uid": 101,
+              "kind": "galileoFOC",
+              "yawBeta": 4.2,
+              "start": 600,
+              "stop": 1200
+            },
+            {
+              "uid": 102,
+              "kind": "gpsIIA",
+              "yawAcceleration": 0.0016,
+              "start": 1200,
+              "stop": 1800
+            },
+            {
+              "uid": 103,
+              "kind": "gpsIIF",
+              "yawBias": -0.5,
+              "start": 1800,
+              "stop": 2400
+            },
+            {
+              "uid": 104,
+              "kind": "gpsIIR",
+              "yawRate": 0.19,
+              "start": 2400,
+              "stop": 3000
+            },
+            {
+              "uid": 105,
+              "kind": "gpsIIALinear",
+              "yawSpan": 13.25,
+              "start": 3000,
+              "stop": 3600
+            },
+            {
+              "uid": 106,
+              "kind": "gpsIIFLinear",
+              "start": 3600,
+              "stop": 4200
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

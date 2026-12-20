@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Field · Orekit comparison</title>
+<style>
+:root{color-scheme:dark;--muted:#9cb2c4;--ice:#63e4d7;--amber:#fcc782;--line:#263e50;--mono:'SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 1300px 620px at 65% 0,#143045,#091521 76%);color:#edf4f8;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:36px 4vw 72px}header,.controls,nav,.key{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{font:12px var(--mono);letter-spacing:.12em;color:var(--ice);border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{font:400 clamp(38px,5vw,62px)/1.1 Georgia,serif;margin:34px 0 12px;letter-spacing:-.03em}
+h2{font:400 28px Georgia,serif;margin:30px 0 14px}
+p{max-width:84ch;color:#c6d5df;margin:8px 0 16px}small,.small{font-size:13px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);margin:23px 0}
+.stats div{padding:16px 0;display:grid}
+strong{font:500 26px/1.5 var(--mono);color:var(--ice)}.key span{font:13px var(--mono)}
+select,button{background:#102638;color:inherit;border:1px solid #3a546b;border-radius:6px;font:inherit;padding:8px 10px;max-width:100%;cursor:pointer}
+a{color:var(--ice);text-underline-offset:4px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ice)}
+.plot{padding:18px 20px;background:#0a1926;border:1px solid var(--line);border-radius:12px}
+canvas{display:block;width:100%;height:246px;touch-action:pan-y;margin-top:8px}
+#value{font:13px var(--mono);color:var(--ice)}
+input{accent-color:var(--ice);width:100%;margin:8px 0}
+#detail{max-width:none;margin-bottom:0}
+.wrap{overflow:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;text-align:right;width:100%;font:13px var(--mono);white-space:nowrap}
+th,td{padding:10px;border-bottom:1px solid var(--line)}th{font-weight:400;color:var(--muted)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#091521}
+td:first-child{font:14px system-ui,sans-serif}
+td button{font:inherit;background:none;padding:0;border:none}
+tr.selected td,tr:hover td{background:#173244}
+td:nth-child(4){color:var(--ice)}td:nth-child(3){color:var(--amber)}
+footer{margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+b{color:#eaf1f5;font-weight:600}
+@media(max-width:750px){main{padding:20px 14px}.stats{grid-template-columns:repeat(2,1fr)}strong{font-size:21px}.plot{padding:14px}select{width:100%}th:first-child,td:first-child{white-space:normal;min-width:130px}th,td{padding:8px}canvas{height:220px}}
+</style></head>
+<body><main>
+<header><span>ORBITAL FIELD &nbsp; / &nbsp; STUDIO</span><span>20–23 MAR 2024 &nbsp; · &nbsp; UTC</span></header>
+<h1>Orbit propagation under test</h1>
+<p id="intro"></p>
+<div id="headline" class="stats"></div>
+<section class="plot">
+<div class="controls"><select id="case" aria-label="Test orbit"></select><select id="channel" aria-label="Quantity"></select></div>
+<canvas aria-label="Difference between Studio and Orekit over time. Use the slider below to read individual samples."></canvas>
+<div class="key"><span id="value"></span><span class="small" id="peak"></span></div>
+<input type="range" id="sample" aria-label="Sample time" min="0" step="1">
+<p class="small" id="detail"></p>
+</section>
+<h2>Where the differences changed</h2>
+<p class="small">Select a row to plot its time history. Each maximum is the largest sampled vector norm. The frame column isolates rotation by transforming the same Orekit state with both methods.</p>
+<div class="wrap"><table><thead><tr><th>Case</th><th>Hours</th><th>Before · m</th><th>Now · m</th><th>RMS · m</th><th>Velocity¹ · mm/s</th><th>Frame · m</th></tr></thead><tbody></tbody></table></div>
+<p class="small">¹ Norm of the velocity difference. A dash indicates that the case uses nominal GMST with no measured Earth orientation. The before column uses the previous Studio solver and its original three Earth orientation fields.</p>
+<h2>How to interpret these numbers</h2>
+<p><b>Numerical agreement.</b> Both solvers start from identical osculating mean-anomaly elements in TEME. Studio uses its default 90 s step ceiling and 10⁻¹⁰ relative tolerance. Orekit uses Cartesian Dormand–Prince 8(5,3) with an 8 s ceiling and tolerances derived from 10⁻⁸ m. Each run covers 24, 48 or 72 hours. The checks measure agreement at 15-minute intervals and cannot establish real spacecraft accuracy or rule out differences between samples.</p>
+<p id="convergence"></p>
+<p><b>Atmosphere.</b> The runs use observed CSSI previous-day and centered 81-day F10.7, daily Ap and <a href="https://test.orekit.org/site-orekit-development/apidocs/org/orekit/models/earth/atmosphere/NRLMSISE00.html">mean solar time</a>. Both solvers use a co-rotating atmosphere and effective mass density. The original fade at 950 km removed half the drag at 975 km. Studio now applies full density through 1,000 km.</p>
+<p id="mismatch"></p>
+<p><b>Forces.</b> Both solvers use the same 200 kg spacecraft with 3.6 m² drag area, 6 m² solar area, Cᴅ 2.2 and Cᵣ 1.35. The advanced model uses a WGS84 shadow limb, finite Sun, 4.56 μPa at 1 au and JPL DE440 for solar and lunar gravity. Orekit uses independent <a href="https://raw.githubusercontent.com/nasa/GMAT/main/application/data/gravity/earth/EGM96.cof">NASA GMAT EGM96 coefficients</a> with the same Earth gravitational parameter. The combined MEO and GEO runs omit atmospheric drag.</p>
+<p><b>Frame limits.</b> TEME acts as the integration frame in both solvers. The EOP cases compare the corrected Studio rotation with Orekit IERS 2010 ITRF using simple EOP. Studio approximates the celestial pole correction with the <a href="https://celestrak.org/spacedata/EOP-format.php">DPSI and DEPS columns</a>. A separate tidal ITRF check reached 11.7 cm in GEO. Neither orbit integration includes solid Earth tides, ocean gravity tides, winds, attitude-dependent areas or maneuvers.</p>
+<footer class="small">Advanced · Numerical v2 &nbsp; / &nbsp; Orekit 13.1.9 &nbsp; / &nbsp; DE440 &nbsp; / &nbsp; EGM96 through 12 × 12</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const {metrics:m,stats,plots,cases}=data;
+const $=id=>document.getElementById(id),pick=$('case'),channel=$('channel'),slider=$('sample');
+const fmt=x=>String(Number(x.toPrecision(4))),mm=x=>fmt(x*1000)+' mm';
+$('intro').textContent='Studio’s advanced propagator compared with Orekit 13.1.9 across '+m.runs+' matched cases and '+m.count.toLocaleString('en-US')+' state comparisons. The runs start on 20 March 2024 at 00:00 UTC.';
+$('headline').innerHTML=[[mm(m.maxM),'Peak TEME position difference'],[fmt(m.maxMmS)+' mm/s','Peak velocity difference'],[mm(m.maxFixedM),'Peak Earth-fixed difference'],[stats.filter(s=>s.maxM<.025).length+' / '+m.runs,'Cases below 25 mm in TEME']].map(([v,k])=>'<div><strong>'+v+'</strong><small>'+k+'</small></div>').join('');
+$('convergence').textContent='Reference sensitivity was checked at 20 s and 8 s. Runs differing by over 1 mm were repeated at 4 s. The largest difference between the final two reference settings was '+mm(m.convergenceM)+'. These figures indicate step sensitivity. They cannot guarantee an error bound.';
+$('mismatch').textContent='At high altitude the default tapers the 1,000 km boundary value to zero by 1,050 km. The bounded comparison applies that same rule in a custom Orekit atmosphere. The extrapolated comparison uses native Orekit and the optional Studio extrapolation setting. Comparing Studio’s bounded default directly with native Orekit gives a '+fmt(m.mismatchM)+' m peak difference over 48 hours. Extrapolation is outside the atmospheric model’s supported range.';
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const labels=['Position norm','Velocity norm','Radial','Along track','Cross track','Frame only','Earth-fixed position'];
+const body=document.querySelector('tbody');
+for(const s of stats){
+  pick.add(new Option(s.name,s.id));
+  const tr=body.insertRow();tr.dataset.id=s.id;
+  const btn=document.createElement('button');btn.textContent=s.name;tr.insertCell().append(btn);
+  for(const value of [s.hours,s.beforeM,s.maxM,s.rmsM,s.maxMmS,s.maxFrameM])tr.insertCell().textContent=value==null?'—':fmt(value);
+  tr.onclick=()=>{pick.value=s.id;choose();document.querySelector('.plot').scrollIntoView({block:'center'})};
+}
+function choose(){
+  const id=pick.value,s=stats.find(s=>s.id===id),r=cases.runs.find(r=>r.id===id),o=cases.orbits[r.orbit];
+  const old=channel.selectedIndex;channel.replaceChildren();
+  labels.slice(0,plots[id][0].length).forEach((k,i)=>channel.add(new Option(k+' · '+(i===1?'mm/s':'mm'),i)));
+  channel.selectedIndex=old>=0&&old<channel.length?old:0;
+  for(const row of body.rows)row.classList.toggle('selected',row.dataset.id===id);
+  const forces=r.forces.map(k=>({sun:'Sun',moon:'Moon',srp:'solar pressure',drag:'drag',eop:'measured EOP'})[k]);
+  $('detail').textContent='a = '+o.semiMajorAxisKm+' km · e = '+o.eccentricity+' · i = '+o.inclination+'° · '+[r.gravity?'EGM96 '+r.gravity+' × '+r.gravity:'Point mass',...forces].join(' + ')+'. Orekit step sensitivity '+mm(s.peak8vs4m??s.peak20vs8m)+(s.peak8vs4m!=null?' (8 vs 4 s).':' (20 vs 8 s).');
+  slider.max=plots[id].length-1;slider.value=slider.max;draw();
+}
+function draw(){
+  const i=channel.selectedIndex, a=plots[pick.value].map(v=>v[i]),n=a.length-1;
+  const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1;
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.scale(d,d);
+  const peak=Math.max(...a.map(Math.abs)),high=peak*1.07||1,low=i>=2&&i<=4?-high:0;
+  const x=j=>58+(w-78)*j/n,y=t=>16+(high-t)/(high-low)*(h-50);
+  const line=(p,q,u,v,color)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(p,q);ctx.lineTo(u,v);ctx.stroke()};
+  ctx.font='11px Consolas,monospace';ctx.fillStyle='#9cb2c4';ctx.textAlign='right';
+  for(let j=0;j<=4;j++){
+    let t=low+(high-low)*j/4;line(x(0),y(t),x(n),y(t),t===0?'#536472':'#243c50');
+    ctx.fillText(Number(t.toPrecision(3)),51,y(t)+4);
+  }
+  ctx.textAlign='center';
+  for(let j=0;j<=n;j+=n/4)ctx.fillText('+'+j*cases.sampleSeconds/3600+'h',x(j),h-9);
+  ctx.lineWidth=1.7;ctx.strokeStyle='#63e4d7';ctx.beginPath();a.forEach((t,j)=>ctx.lineTo(x(j),y(t)));ctx.stroke();
+  const j=Number(slider.value),unit=i===1?' mm/s':' mm';
+  line(x(j),16,x(j),h-34,'#fcc78277');ctx.fillStyle='#fcc782';ctx.beginPath();ctx.arc(x(j),y(a[j]),4,0,7);ctx.fill();
+  $('value').textContent=new Date(Date.parse(cases.epoch)+j*cases.sampleSeconds*1000).toISOString().slice(5,16).replace('T',' ')+' UTC  ·  '+fmt(a[j])+unit;
+  $('peak').textContent='Peak magnitude  '+fmt(peak)+unit;
+}
+canvas.onpointermove=e=>{slider.value=Math.round((e.offsetX-58)/(canvas.clientWidth-78)*Number(slider.max));draw()};
+canvas.onpointerdown=canvas.onpointermove;
+slider.oninput=draw;channel.onchange=draw;pick.onchange=choose;pick.value='all-leo';choose();window.addEventListener('resize',draw);
+</script></body></html>

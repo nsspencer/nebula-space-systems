@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "layout": {
+          "pinned": [],
+          "left": 228,
+          "right": 310,
+          "tree": true,
+          "inspector": true,
+          "tools": []
+        },
+        "height": null,
+        "visible": true
+      }
+    }
+  ]
+}

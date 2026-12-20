@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000701",
+      "spec": {
+        "kind": "ideal",
+        "name": "Limb and attitude calibration",
+        "epoch": 1797292800000,
+        "perigeeKm": 600,
+        "inclination": 98,
+        "attitude": "nadirNormal",
+        "attitudeProgram": {
+          "version": 1,
+          "rules": [
+            {
+              "uid": 90,
+              "kind": "sunLimb",
+              "profileOffset": 12,
+              "start": 0,
+              "stop": 600
+            },
+            {
+              "uid": 91,
+              "kind": "groundNadir",
+              "profileOffset": 270,
+              "start": 600,
+              "stop": 900
+            },
+            {
+              "uid": 92,
+              "kind": "spin",
+              "frame": "GCRF",
+              "direction": [
+                0,
+                1,
+                1
+              ],
+              "reference": [
+                1,
+                0,
+                0
+              ],
+              "precession": 0.05,
+              "precessionPhase": 20,
+              "cone": 22,
+              "spin": 3,
+              "start": 900,
+              "stop": 1200
+            },
+            {
+              "uid": 93,
+              "kind": "xpopHold",
+              "start": 1200,
+              "stop": 2200
+            },
+            {
+              "uid": 94,
+              "kind": "fixed",
+              "frame": "GCRF",
+              "yawDeg": 90,
+              "pitchDeg": 14,
+              "bankDeg": 0,
+              "start": 2200,
+              "stop": 2300
+            },
+            {
+              "uid": 95,
+              "kind": "fixed",
+              "frame": "GCRF",
+              "quaternion": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "start": 2300,
+              "stop": 2400
+            },
+            {
+              "uid": 96,
+              "kind": "spinSun",
+              "spin": 0.5,
+              "roll": 10,
+              "start": 2400,
+              "stop": 2900
+            },
+            {
+              "uid": 97,
+              "kind": "inertialNadir",
+              "frame": "GCRF",
+              "ra": 20,
+              "dec": -30,
+              "start": 2900,
+              "stop": 3000
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

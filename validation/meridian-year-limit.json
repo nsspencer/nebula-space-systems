@@ -1,0 +1,13 @@
+{
+  "base": {
+    "operations.behavior.startupS": 1,
+    "operations.network.stationSetupS": 4,
+    "operations.conditions.competingPct": 0,
+    "operations.conditions.leaseUsdPerDay": 65,
+    "operations.campaign.stationkeeping": true,
+    "operations.campaign.deadbandM": 8000,
+    "signals.filter.filterGravity": "J2",
+    "operations.conditions.includeIds": "Warkworth,Zelenchukskaya,Clewiston,PuntaArenas,SouthPoint,Dongara,NorthPole,Maspalomas,SantaMaria,Kourou,Hartebeesthoek,Guam,Ascension,Libreville,Tahiti,AliceSprings,Noumea",
+    "vehicle.panel.sunPositiveDeg": 19
+  }
+}

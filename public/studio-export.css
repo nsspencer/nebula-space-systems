@@ -1,0 +1,102 @@
+/* Standalone so a caller may be a native modal or a docked Studio pane. */
+#studio-export {
+  --se-line:1px solid #accce034;--se-blue:#85dde4;--se-warm:#ffcf93;
+  --se-text:#e2ecf3;--se-muted:#a9bfd0;
+  width:min(965px,96vw);max-width:98vw;max-height:95dvh;padding:0;
+  color:var(--se-text);background:#091726;border:1px solid #789bb77a;border-radius:11px;
+  font:12px/1.5 var(--mono,monospace);color-scheme:dark;overflow:hidden;
+  box-shadow:0 30px 100px #000a;
+}
+#studio-export[open]{display:flex;flex-direction:column}
+#studio-export *{box-sizing:border-box;min-width:0}
+#studio-export [hidden]{display:none!important}
+#studio-export::backdrop{background:#020a14ba}
+#studio-export :is(header,footer) {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+  flex:none;background:#102337;padding:12px 18px;
+}
+#studio-export header{border-bottom:var(--se-line)}
+#studio-export footer{border-top:var(--se-line)}
+#studio-export h2{font:400 29px/1 var(--serif,Georgia,serif);color:#fff0d8;margin:0}
+#studio-export p{font-size:11px;color:var(--se-muted);margin:6px 0;overflow-wrap:anywhere}
+#studio-export header p{margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--se-blue)}
+#studio-export :is(button,input,select) {
+  padding:7px 9px;min-height:33px;border:1px solid #b7d8ec3d;border-radius:5px;
+  color:var(--se-text);background:#071423;font:inherit;
+}
+#studio-export :is(button,input,select):focus-visible{outline:2px solid var(--se-blue);outline-offset:1px}
+#studio-export button{cursor:pointer;flex:none;white-space:nowrap;background:#13273a}
+#studio-export button.primary{background:var(--se-warm);color:#06121e;border-color:transparent;padding-inline:18px;font-weight:600}
+#studio-export button:hover:enabled{border-color:var(--se-blue);filter:brightness(1.13)}
+#studio-export :disabled{opacity:.44;cursor:default}
+#studio-export input::placeholder{color:#88a1b4}
+#studio-export :is(input,select){width:100%}
+#studio-export input[type=checkbox]{width:16px;height:16px;min-height:0;flex:none;margin:2px 0;accent-color:var(--se-blue);cursor:pointer}
+#studio-export label{display:flex;flex-direction:column;gap:4px;margin:0;color:var(--se-muted);font-size:11px;position:relative}
+#studio-export label.se-check{flex-direction:row;align-items:center;color:var(--se-text);gap:8px;cursor:pointer}
+#studio-export .se-body{display:grid;grid-template-columns:minmax(295px,36%) 1fr;min-height:0;overflow:hidden}
+#studio-export .se-options,#studio-export .se-right{padding:16px 18px;overflow:auto;min-height:0;overscroll-behavior:contain}
+#studio-export .se-options{border-right:var(--se-line);background:#0c1c2c}
+#studio-export :is(.se-grid,.se-file){display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#studio-export .se-file{grid-template-columns:minmax(108px,39%) 1fr}
+#studio-export .se-trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+#studio-export .se-preset,#studio-export .se-save{display:flex;align-items:end;gap:6px;margin-top:10px;flex-wrap:wrap}
+#studio-export :is(.se-preset,.se-save) label{flex:1}
+#studio-export :is(.se-preset,.se-save) button{font-size:11px}
+#studio-export .se-save p{width:100%;margin-top:0}
+#studio-export input[name=filename]{padding-right:44px}
+#studio-export .se-suffix{position:absolute;right:9px;bottom:9px;color:var(--se-blue);pointer-events:none}
+#studio-export details{border-top:var(--se-line);margin-top:12px}
+#studio-export summary{color:var(--se-warm);cursor:pointer;padding:11px 0 0}
+#studio-export :is(details,.se-options>div)>:is(.se-grid,label){margin-top:9px}
+#studio-export .se-summary,#studio-export .se-tools strong{font-size:12px;font-weight:500;color:var(--se-blue)}
+#studio-export .se-preview{margin-top:10px;max-height:238px;overflow:auto;border:var(--se-line);background:#061221;border-radius:6px}
+#studio-export .se-preview:has(.se-image){max-height:54vh;background:repeating-conic-gradient(#162637 0 25%,#1f3344 0 50%) 0 0/18px 18px}
+#studio-export .se-image :is(canvas,svg){width:100%;height:auto;display:block}
+#studio-export table{width:100%;border-spacing:0;font-size:11px;white-space:pre;font-variant-numeric:tabular-nums;text-align:left}
+#studio-export :is(td,th){padding:5px 9px;max-width:255px;text-overflow:ellipsis;overflow:hidden;border-bottom:var(--se-line)}
+#studio-export th{position:sticky;top:0;background:#162d44;color:#bceaf1;font-weight:400}
+#studio-export tr:last-child td{border-bottom:none}
+#studio-export tr:nth-child(even){background:#91c3df08}
+#studio-export .se-columns{margin-top:16px;border-top:var(--se-line);padding-top:14px}
+#studio-export .se-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+#studio-export .se-tools input{flex:1;font-size:11px}
+#studio-export .se-tools button{font-size:11px}
+#studio-export .se-list{max-height:clamp(145px,28dvh,295px);overflow:auto;scrollbar-gutter:stable}
+#studio-export .se-column{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:3px}
+#studio-export .se-column-settings{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:7px;padding:8px 10px;background:#10263a;border-radius:5px;border-left:2px solid var(--se-blue)}
+#studio-export .se-column-settings button{font-size:11px}
+#studio-export .se-config{color:var(--se-blue);min-width:31px}
+#studio-export .se-configured .se-config,#studio-export .se-config[aria-expanded=true]{color:var(--se-warm);background:#443637;border-color:#dfa96f91}
+#studio-export .se-column input[type=text],#studio-export .se-column input:not([type]){padding:5px 8px;font-size:11px;min-height:31px}
+#studio-export .se-column button{min-height:31px;height:31px;padding:0 10px;font-size:14px}
+#studio-export .se-pages:not(:empty){display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:11px;margin-top:8px}
+#studio-export .se-feedback{margin-right:auto;color:var(--se-blue);font-size:11px;overflow-wrap:anywhere}
+#studio-export .se-error{color:#ffb392}
+#studio-export .se-copy-buffer{position:fixed;left:-200vw;top:0}
+@media (max-height:650px) and (min-width:761px){
+  #studio-export .se-preview{max-height:125px}
+}
+@media (max-width:760px){
+  #studio-export .se-body{display:block;overflow:auto;overscroll-behavior:contain}
+  #studio-export .se-options,#studio-export .se-right{padding:13px;overflow:visible;border-right:none}
+  #studio-export .se-right{border-top:var(--se-line)}
+  #studio-export :is(header,footer){padding:10px 12px;gap:6px}
+  #studio-export :is(button,input,select){min-height:37px}
+  #studio-export .se-column button{height:37px;padding:0 11px}
+  #studio-export .se-column-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #studio-export .se-column input:not([type]){min-height:37px}
+  #studio-export .se-list{max-height:41dvh}
+  #studio-export .se-tools{flex-wrap:wrap}
+  #studio-export .se-tools strong{width:100%}
+  #studio-export .se-suffix{bottom:10px}
+}
+@media (max-height:470px){
+  #studio-export :is(header,footer){padding:6px 11px}
+  #studio-export header p{display:none}
+}
+@media (max-width:480px){
+  #studio-export footer{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:6px}
+  #studio-export .se-feedback{grid-column:1/-1;max-height:3em;overflow:auto}
+  #studio-export footer :is(button,button.primary){padding-inline:6px}
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Project inspector · Orbital Field</title>
+<link rel="stylesheet" href="/inspect.css">
+<script type="module" src="/inspection-page.mjs"></script>
+</head><body><main>
+<header><a href="/?mode=analysis">← Orbital Field</a><span>Read only</span></header>
+<h1>Project inspector</h1>
+<p>Review scenario objects, units and file metadata locally. This page leaves your workspace untouched and runs no models.</p>
+<div class="bar"><label>Scenario JSON or portable project <input id="file" type="file" accept=".ofp,.json"></label>
+<button id="stop" hidden>Stop</button></div>
+<p id="status" role="status">Choose a file to begin.</p>
+<section id="result" hidden><div class="bar"><h2 id="name"></h2><button id="export">Export inventory JSON</button></div>
+<p id="summary"></p><code id="digest"></code><p id="warnings"></p>
+<div class="bar"><input type="search" placeholder="Find by name, type, ID or unit" aria-label="Filter inventory" id="query">
+<div><button id="back">Previous</button> <span id="range"></span> <button id="next">Next</button></div></div>
+<div class="wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Identity</th><th>Model or source</th><th>Unit</th></tr></thead>
+<tbody id="rows"></tbody></table></div></section>
+</main></body></html>

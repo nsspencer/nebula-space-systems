@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000701",
+      "spec": {
+        "kind": "ideal",
+        "name": "Coast",
+        "epoch": 1797292800000,
+        "perigeeKm": 475,
+        "inclination": 52
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:gs",
+      "spec": {
+        "label": "South",
+        "latitude": 0,
+        "longitude": -84,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "camera",
+      "spec": {
+        "name": "Imager",
+        "kind": "sensor",
+        "parent": "sat:3000000701",
+        "target": "point:gs",
+        "law": "target",
+        "halfCone": 6,
+        "mountModel": "joints",
+        "azMinDeg": -170,
+        "azMaxDeg": 170,
+        "tiltMinDeg": 0,
+        "tiltMaxDeg": 48,
+        "rollMinDeg": -150,
+        "rollMaxDeg": 150,
+        "rateDegS": 9,
+        "acceleration": 4,
+        "jerk": 3,
+        "tiltRate": 6,
+        "tiltAccel": 3,
+        "tiltJerk": 2,
+        "stepSeconds": 1,
+        "obstructions": "0,0.7,1,0.2"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "rfAntenna",
+      "id": "dish",
+      "spec": {
+        "name": "Telemetry dish",
+        "parent": "sat:3000000701",
+        "antenna": {
+          "model": "parabolic",
+          "frequencyMHz": 2200,
+          "law": "track",
+          "mountFrame": "bus",
+          "mountModel": "joints",
+          "azMinDeg": -170,
+          "azMaxDeg": 170,
+          "tiltMinDeg": 0,
+          "tiltMaxDeg": 48,
+          "rollMinDeg": -150,
+          "rollMaxDeg": 150,
+          "rateDegS": 9,
+          "acceleration": 4,
+          "jerk": 3,
+          "tiltRate": 6,
+          "tiltAccel": 3,
+          "tiltJerk": 2,
+          "stepSeconds": 1,
+          "obstructions": "0,0.7,1,0.2"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "rfLink",
+      "id": "downlink",
+      "spec": {
+        "name": "Telemetry",
+        "from": "sat:3000000701",
+        "to": "point:gs",
+        "profile": {
+          "service": "data",
+          "clock": "transmit",
+          "frequencyMHz": 2200,
+          "rxMHz": 2200,
+          "txPowerW": 5,
+          "txAntennaId": "dish"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "mechanisms",
+      "spec": {
+        "name": "Pointing and travel",
+        "stepSeconds": 10,
+        "channels": [
+          "camera-joint-Azimuth",
+          "camera-joint-Tilt",
+          "camera-joint-Roll",
+          "camera-mount-rate",
+          "camera-joint-Acceleration",
+          "camera-joint-Jerk",
+          "camera-clearance",
+          "camera-joint-StopError"
+        ]
+      }
+    }
+  ]
+}

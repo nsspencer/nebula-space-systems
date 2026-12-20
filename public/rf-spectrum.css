@@ -1,0 +1,52 @@
+/* Floating, docked, and narrow analysis windows share one instrument layout. */
+#studio #sd-spectrum.wide:not(.docked){width:min(920px,96vw);left:max(2vw,calc(50vw - 460px));top:50px;max-height:calc(100dvh - 112px)}
+#sd-spectrum .sd-body{background:linear-gradient(150deg,#102237 0%,#09192a 44%,#081625 100%);overflow:auto}
+#sd-spectrum :is(.rf-path,.rf-controls,.rf-settings){display:grid;gap:8px;align-items:end}
+#sd-spectrum .rf-path{grid-template-columns:minmax(0,1fr) auto auto}
+#sd-spectrum .rf-controls{grid-template-columns:repeat(4,minmax(0,1fr)) auto;margin-top:10px}
+#sd-spectrum .rf-settings{grid-template-columns:repeat(3,minmax(0,1fr))}
+#studio #sd-spectrum .field{display:flex;flex-direction:column;align-items:stretch;margin:0;font-size:10px;min-width:0;color:#afc6da}
+#studio #sd-spectrum .field :is(input,select){width:100%;background:#081727;color:#edf6fe;padding:7px 8px}
+#studio #sd-spectrum input:disabled{color:#728395}
+#sd-spectrum .rf-path button,#sd-spectrum .rf-controls button{align-self:end}
+#studio #sd-spectrum summary{padding:10px 0;color:var(--blue)}
+#sd-spectrum :is(.rf-options,.rf-info,.rf-title){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#sd-spectrum .rf-sources{display:grid;grid-template-columns:minmax(80px,1fr) repeat(3,auto);gap:8px 13px;text-align:right;font-size:10px;overflow:auto;max-height:194px}
+#sd-spectrum .rf-sources :nth-child(4n+1){text-align:left;overflow-wrap:anywhere}
+#sd-spectrum .rf-sources b{color:var(--dim);font-weight:500}
+#sd-spectrum .rf-sources p{grid-column:1/-1}
+#sd-spectrum .rf-options{margin:0 0 12px;justify-content:flex-end}
+#sd-spectrum .rf-help{color:var(--dim);font-size:11px;line-height:1.6;margin:9px 0}
+#sd-spectrum .rf-extras{font-size:11px;max-height:125px;overflow:auto}
+#sd-spectrum .rf-extras b{display:block;font-weight:500;margin:12px 0 5px;color:var(--bright)}
+#sd-spectrum .rf-extras label{display:flex;align-items:center;gap:5px;overflow-wrap:anywhere;margin:4px 0}
+#sd-spectrum .rf-info{padding:9px 1px;color:#e3f1fa;border-top:var(--rule);font-size:11px;min-height:34px}
+#sd-spectrum .rf-info time{margin-left:auto;color:#aec8dd}
+#sd-spectrum .rf-info strong{font-weight:500;color:var(--blue)}
+#sd-spectrum .rf-plots{border:1px solid #334860;border-radius:8px;background:#071320;overflow:hidden}
+#sd-spectrum .rf-title{padding:8px 13px;gap:6px;font-size:10px;color:#aec2d8;line-height:1.6}
+#sd-spectrum .rf-title strong{color:var(--blue);font-weight:500;margin-right:auto}
+#sd-spectrum .rf-baseline:before,#sd-spectrum .rf-band:before{display:inline-block;content:"";width:16px;margin:0 5px;vertical-align:middle}
+#sd-spectrum .rf-baseline:before{border-bottom:2px dashed #f5c27e}
+#sd-spectrum .rf-band:before{height:9px;border:1px solid #456082;background:#192f44}
+#sd-spectrum .rf-ramp{width:clamp(52px,18%,118px);height:6px;border-radius:3px;background:linear-gradient(90deg,#06101e,#183559,#1c6e8e,#39c8c2,#ffc26f,#fff8d0)}
+#sd-spectrum canvas{display:block;width:100%;cursor:crosshair;outline-offset:-2px}
+#sd-spectrum .rf-trace{height:clamp(130px,22vh,260px)}
+#sd-spectrum .rf-fall{height:clamp(147px,24vh,275px)}
+#sd-spectrum .rf-readout,#sd-spectrum .rf-foot{display:block;color:var(--dim);font-size:10px;padding:0 3px;line-height:1.65;overflow-wrap:anywhere}
+#sd-spectrum .rf-readout{color:var(--bright);margin-top:7px;min-height:18px}
+@container (max-width:590px){
+  #sd-spectrum .rf-path{grid-template-columns:1fr 1fr}
+  #sd-spectrum .rf-path .field{grid-column:1/-1}
+  #sd-spectrum .rf-settings,#sd-spectrum .rf-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sd-spectrum .rf-controls button{grid-column:1/-1}
+  #sd-spectrum .rf-info{gap:3px 12px}
+  #sd-spectrum .rf-info time{margin-left:0;width:100%}
+  #sd-spectrum .rf-title{padding:6px;font-size:9px;gap:3px}
+}
+@media(max-width:850px){
+  #studio #sd-spectrum.wide:not(.docked){top:8px;left:2vw;max-height:95dvh}
+  #studio #sd-spectrum .sd-head{gap:3px;padding:8px}
+  #studio #sd-spectrum .sd-head strong{font-size:20px}
+  #studio #sd-spectrum .sd-body{padding:10px}
+}

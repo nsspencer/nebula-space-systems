@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian 01 · A year in orbit</title>
+<style>
+:root{color-scheme:dark;--ink:#eef3ef;--dim:#a2b5c5;--mid:#243c50;--aqua:#85e6cf;--gold:#efbe78;--red:#ff9f85;--sans:system-ui,sans-serif;--mono:Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse 80% 550px at 84% 0,#17456370,transparent),#091521;font:15px/1.55 var(--sans)}main{max-width:1236px;margin:auto;padding:36px 38px 68px}
+nav,.line,.row,.tabs,.labels{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}nav,.line{justify-content:space-between}
+nav{padding-bottom:18px;border-bottom:1px solid var(--mid);margin-bottom:34px}a{color:var(--aqua);text-underline-offset:4px;text-decoration-color:#3c756e}nav a{font-size:13px;text-decoration:none}
+.cap,small,.label,.chip{color:var(--dim);font:12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.11em}.cap{color:var(--gold)}nav b{color:var(--ink);font-weight:500}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.025em;line-height:1.16}h1{font-size:clamp(38px,5vw,67px);margin:9px 0}h2{font-size:clamp(27px,3vw,37px);margin:9px 0 16px}
+p{color:var(--dim);max-width:100ch;margin:10px 0 20px}p b{color:#e1ebee;font-weight:540}
+.tabs{gap:0;margin:25px 0 14px;border-bottom:1px solid var(--mid)}
+button,select{font:13px var(--sans);cursor:pointer;padding:8px 13px;border:1px solid #30516a;border-radius:5px;background:#102536;color:#cfe0eb}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold)}
+button:enabled:hover,select:hover{color:var(--ink);background:#1c3649}
+button:disabled{opacity:.45;cursor:default}
+.tabs button{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;color:var(--dim);padding:12px 18px}
+.tabs button[aria-pressed=true]{color:var(--aqua);border-bottom-color:var(--aqua);background:#17403d4d}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 12px;padding:14px 0 21px}
+.stats strong{display:block;color:var(--ink);font:clamp(25px,3vw,36px) var(--mono);letter-spacing:-.06em;margin:6px 0}
+.stats span{font-size:13px;color:var(--dim)}.good,.stats strong.good{color:var(--aqua)}.bad,.stats strong.bad{color:var(--red)}
+.panel{background:linear-gradient(125deg,#102537,#0b1c2b);box-shadow:inset 0 0 0 1px var(--mid);padding:19px 23px;border-radius:10px}
+canvas{width:100%;height:225px;display:block;cursor:crosshair}input{width:100%;accent-color:var(--aqua);cursor:pointer}.labels{font:12px var(--mono);margin:0 0 8px;color:var(--dim)}.labels span:first-child{color:var(--aqua)}.labels span:nth-child(2){color:#b7b4fe}
+#dayRead{display:block;font:14px/1.65 var(--mono);color:#e6eee5;margin:8px 0 0}#caseNote{min-height:44px}
+section{border-top:1px solid var(--mid);margin-top:36px;padding-top:30px}
+.scroll{overflow:auto;scrollbar-color:#344f63 transparent}
+table{border-collapse:collapse;font:13px/1.5 var(--mono);text-align:right;font-variant-numeric:tabular-nums;width:100%}
+th,td{white-space:nowrap;border-bottom:1px solid #203548;padding:11px 12px}
+th{font-family:var(--sans);font-weight:460;color:var(--dim)}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#091521;color:var(--ink);font-family:var(--sans)}
+tr.on td{background:#123a40}td:first-child{color:#d3e4f0}details{padding:13px 0}summary{cursor:pointer;color:var(--aqua);margin-bottom:10px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:36px} .duo>div{min-width:0}
+.meter{height:7px;overflow:hidden;background:#193249;border-radius:3px;margin:7px 0 14px}
+.meter div{height:100%;background:var(--gold)}.cause{font:13px var(--mono)}
+.fine{font-size:13px;color:var(--dim)}.chip{padding:5px 10px;border-radius:18px;background:#142a39}
+@media(max-width:775px){main{padding:22px 15px 42px}.duo{grid-template-columns:1fr;gap:20px}.stats{grid-template-columns:1fr 1fr}.tabs button{padding:10px 7px;font-size:12px}.panel{padding:12px}.stats span{font-size:12px}.label{font-size:10px}th,td{padding:9px}canvas{height:205px}nav{margin-bottom:24px}.panel .row{gap:6px}body{font-size:14px}}
+</style></head>
+<body><main>
+<nav><div class="cap">◉ &nbsp; Orbital Field &nbsp; / &nbsp; <b>Meridian 01</b></div>
+<div class="row"><a href="#compare">Compare flights</a><a href="#trades">Design studies</a><a href="#risk">Uncertainty</a><a id="open" href="http://127.0.0.1:4173/?studio=meridian-year">Open Studio ↗</a></div></nav>
+<div class="cap">Mission review &nbsp; / &nbsp; 15 Dec 2026 – 14 Dec 2027 UTC</div>
+<h1>A year in orbit</h1>
+<p id="lead"></p>
+<div id="tabs" class="tabs" aria-label="Select a simulated flight"></div>
+<div class="stats" id="cards"></div>
+<div class="panel">
+<div class="line">
+<div class="labels"><span>● Selected flight</span><span>● Comparison</span><span>┄ 80% daily goal</span></div>
+<div class="row"><select id="overlay" aria-label="Comparison flight"></select><button id="low">Worst day</button><button id="nextMiss">Next miss</button></div>
+</div>
+<canvas id="plot" aria-label="Daily on-time delivery. Use the day slider for individual values."></canvas>
+<input type="range" min="1" max="365" value="1" id="day" aria-label="Day of the year"><output id="dayRead"></output><div class="fine" id="dayReasons"></div>
+</div>
+<div class="line"><p id="caseNote" class="fine"></p><a id="selectedLink" href="#">Open this flight in Studio ↗</a></div>
+<section id="compare">
+<div class="cap">01 &nbsp; / &nbsp; Full mission runs</div><h2>Service, fuel and cost</h2>
+<div id="compareTable" class="scroll"></div>
+<p class="fine">The flight comparison sets aside 3 m/s for disposal plus a three-year allocation of 1 m/s per year. The lifetime projections below count only the remaining duration beyond the simulated control history, using the program rate for an uncontrolled flight.</p>
+<p>Every design has a 40-minute delivery deadline. Missed observations count against the result. The service test requires at least <b>90% in every populated UTC month</b> and <b>80% each request day</b>. Both December periods count, including the partial months at the ends of the year. The final 40 minutes allow outstanding receipts to finish.</p>
+<div class="duo"><div><h2>Monthly service</h2><div id="monthTable" class="scroll"></div></div>
+<div><h2>What limited delivery?</h2><div id="loss"></div><div id="operations" class="scroll"></div><p class="fine" id="engineering"></p></div></div>
+<details><summary>Inspect the selected flight’s verification results</summary><div id="checks" class="scroll"></div></details>
+<div class="row"><button id="saveDays">Export daily CSV</button><button id="saveMonths">Export monthly CSV</button><button id="saveFlights">Export flight comparison</button></div>
+</section>
+<section id="trades">
+<div class="cap">02 &nbsp; / &nbsp; Design studies</div><h2>What changed the result?</h2>
+<p>These GUI comparisons replay the first 30 days. The seven-site case uses a subset with documented X-band equipment. The wider networks assume additional compatible terminals at candidate locations. Contract prices and access rights are unconfirmed.</p>
+<div class="row"><select id="study" aria-label="Design study"><option value="sweep">Stations and scheduling</option><option value="network">Terrain and site count</option><option value="array" selected>Solar array tracking</option><option value="verify">Adverse conditions and step size</option></select><button id="saveCases">Export study CSV</button></div>
+<div id="cases" class="scroll"></div><p id="caseCaption" class="fine"></p>
+</section>
+<section id="risk">
+<div class="cap">03 &nbsp; / &nbsp; Uncertainty</div><h2>How often did every condition pass?</h2>
+<p>Each annual flight supplies a separate set of 2,048 simulated years. Each trial resamples seven-day blocks and varies power, aging, dose, component lifetimes and recoveries. The detailed burn record stays fixed. Uncertainty in annual stationkeeping applies to future reserves. Trials use independent draws within a design and matched seeds across designs. They reuse detailed flight histories. They do not rerun orbital propagation or generate new weather for every draw.</p>
+<div id="probability" class="scroll"></div>
+<div id="reasons"></div>
+<p class="fine">The 95% Wilson interval describes sampling uncertainty in this model. The confidence goal requires a lower bound of at least 95%. A trial must meet the daily and monthly thresholds, maintain the 20% vehicle battery reserve, stay within dose and disposal limits and avoid permanent failure. The deterministic comparison uses a stricter 25% battery target. Navigation performance is evaluated in the detailed flight only. A single failure can trigger several tests. The assumed 1 krad per year is illustrative. No measured environmental dose or component failure data were supplied.</p>
+<h2>Can recovery and redundancy close the gap?</h2>
+<p>In the adverse 17-site design, 257 of 274 unsuccessful projections involved permanent equipment loss. The studies below ask what would happen if 95% of component failures recovered within one hour, with a separate six-hour common outage averaging 0.025 events per year. These are design assumptions that need evidence. The initial screen used 80% recovery in two hours and no common outage.</p>
+<p>The first study adds one spare each for the downlink, computer and clock. A second study adds a spare reaction wheel too and uses a fresh random seed. Each study also tests an extra 0.20 kg of propellant. The table shows how each combination changes the disposal margin.</p>
+<div class="scroll" id="spares"></div>
+<p id="finding" class="fine"></p>
+<button id="saveFollow">Export recovery studies</button>
+<details><summary>Explore five-year design options</summary><div id="options" class="scroll"></div>
+<p id="future" class="fine"></p><button id="saveFive">Export options CSV</button></details>
+</section>
+<section>
+<div class="cap">04 &nbsp; / &nbsp; Independent checks</div><h2>How close were the calculations?</h2>
+<p>For the deterministic two-burn trajectory, the difference from Orekit grew from <b>2.16 m at 30 days</b> to <b>1.06 km at 365 days</b>. The first-day visibility and illumination classifications agreed at every sampled epoch. The orbit comparison uses fixed inputs and covers a different question from testing the entire spacecraft.</p>
+<p id="qa" class="fine"></p><a id="orbit" href="../Meridian-Orbit/orbits.html">Inspect the Orekit comparison ↗</a>
+</section>
+<section><h2>Model boundaries</h2>
+<p>Studio propagated a planned and achieved orbit together using 8×8 gravity, drag, solar radiation pressure, the Sun and Moon, and constant effective areas. The 10-second maximum flight step is shortened at discrete events. The spacecraft has a simulated 1% one-sigma impulse error and 0.2° pointing error. The illustrated control law commands corrections using an estimated near-circular orbit. It assumes no operator review or minimum impulse bit.</p>
+<p>Inputs include hourly rain and 10 m wind at 22 candidate locations from 15 December 2025 through 14 December 2026 plus an extra hour. The weather replay is shifted forward a year. All station outages, reservations, equipment, throughput limits and prices are modeled. Archived weather cannot resolve gusts or every short downpour. Terrain profiles sample the surrounding landscape and omit structures near the antenna.</p>
+<p class="fine">Weather and terrain from <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a> and <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM via Open-Meteo</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Rain attenuation uses <a href="https://www.itu.int/rec/R-REC-P.838">ITU-R P.838</a>. Site references include the <a href="https://sscspace.com/services/satellite-ground-stations/our-stations/">SSC directory</a> and <a href="https://www.esa.int/Applications/Satellite_navigation/Galileo_IOV_Ground_Stations">ESA</a>.</p>
+</section>
+</main><script>
+const data=__YEAR_REVIEW__;
+__YEAR_SCRIPT__
+</script></body></html>

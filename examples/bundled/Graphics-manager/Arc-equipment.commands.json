@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000403",
+      "spec": {
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "propagator": "two-body",
+        "name": "Arc",
+        "perigeeKm": 550,
+        "inclination": 30,
+        "raan": 0,
+        "anomaly": 0,
+        "attitudeProgram": {
+          "version": 1,
+          "epoch": 1797292800000,
+          "schedule": {
+            "mode": "priority",
+            "start": 1797292800000,
+            "end": 1797292980000,
+            "step": 2,
+            "slew": {
+              "mode": "sCurve",
+              "rate": 12,
+              "acceleration": 4,
+              "jerk": 3,
+              "step": 0.5,
+              "settle": 3,
+              "reserve": 2,
+              "zones": [
+                {
+                  "uid": 31,
+                  "mode": "exclude",
+                  "name": "Bright source",
+                  "body": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "angle": 22,
+                  "source": "inertial",
+                  "direction": [
+                    0.5,
+                    0.8660254037844386,
+                    0
+                  ]
+                }
+              ]
+            }
+          },
+          "rules": [
+            {
+              "kind": "fixed",
+              "frame": "TEME",
+              "start": 0,
+              "stop": 20
+            },
+            {
+              "kind": "fixed",
+              "frame": "TEME",
+              "roll": 120,
+              "start": 110,
+              "stop": 180
+            }
+          ]
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:west",
+      "spec": {
+        "label": "West terminal",
+        "latitude": 1,
+        "longitude": -83,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:east",
+      "spec": {
+        "label": "East terminal",
+        "latitude": 3,
+        "longitude": -78,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "access",
+      "id": "west-pass",
+      "spec": {
+        "from": "point:west",
+        "to": "sat:3000000403",
+        "name": "West pass",
+        "mask": 10
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "elevation",
+      "spec": {
+        "op": "elevation",
+        "refs": {
+          "from": "point:west",
+          "to": "sat:3000000403"
+        },
+        "name": "West elevation"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "camera",
+      "spec": {
+        "name": "Survey",
+        "parent": "sat:3000000403",
+        "target": "earth",
+        "law": "nadir",
+        "kind": "sensor",
+        "halfCone": 26,
+        "halfHeight": 15,
+        "shape": "rectangle",
+        "tiltDeg": 9
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "rfAntenna",
+      "id": "dish",
+      "spec": {
+        "name": "Downlink",
+        "parent": "sat:3000000403",
+        "antenna": {
+          "model": "parabolic",
+          "diameterM": 0.65,
+          "law": "local",
+          "frequencyMHz": 2200,
+          "showContours": true,
+          "contoursDb": [
+            3,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "chain",
+      "id": "relay",
+      "spec": {
+        "name": "Bent pipe",
+        "mode": "geometry",
+        "mask": 10,
+        "paths": [
+          {
+            "nodes": [
+              "point:west",
+              "sat:3000000403",
+              "point:east"
+            ],
+            "legs": [
+              {},
+              {}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "display": {
+              "paths": [
+                {
+                  "target": "sat:3000000403",
+                  "units": "minutes",
+                  "past": 3,
+                  "future": 3,
+                  "quantity": "elevation",
+                  "low": 0,
+                  "high": 90,
+                  "stepSeconds": 10,
+                  "ramp": "smooth",
+                  "width": 2.5
+                }
+              ],
+              "geometry": [
+                {
+                  "kind": "device",
+                  "origin": "camera",
+                  "color": "#4ae1ce",
+                  "statusTint": false
+                },
+                {
+                  "kind": "device",
+                  "origin": "dish"
+                },
+                {
+                  "kind": "device",
+                  "origin": "relay",
+                  "when": "west-pass",
+                  "color": "#ffbd80"
+                },
+                {
+                  "kind": "zone",
+                  "zoneId": "31",
+                  "origin": "sat:3000000403",
+                  "km": 800,
+                  "color": "#9ad3ff"
+                }
+              ],
+              "blocks": [
+                {
+                  "anchor": "bottom-left",
+                  "text": "{clock} UTC\nWest elevation {value:elevation|1}°"
+                }
+              ]
+            },
+            "camera": {
+              "view": "globe",
+              "yaw": -1.38,
+              "pitch": 0.06,
+              "zoom": -1.98
+            }
+          },
+          {
+            "id": "surface",
+            "name": "Earth intersections",
+            "camera": {
+              "view": "map",
+              "map": {
+                "x": 0.28,
+                "y": 0.482,
+                "zoom": 12
+              }
+            },
+            "display": {
+              "paths": [
+                {
+                  "target": "sat:3000000403",
+                  "units": "minutes",
+                  "past": 3,
+                  "future": 3,
+                  "quantity": "elevation",
+                  "low": 0,
+                  "high": 90,
+                  "stepSeconds": 10,
+                  "ramp": "smooth",
+                  "width": 2.5
+                }
+              ],
+              "geometry": [
+                {
+                  "kind": "device",
+                  "origin": "camera",
+                  "color": "#4ae1ce",
+                  "statusTint": false
+                },
+                {
+                  "kind": "device",
+                  "origin": "dish"
+                },
+                {
+                  "kind": "device",
+                  "origin": "relay",
+                  "when": "west-pass",
+                  "color": "#ffbd80"
+                }
+              ],
+              "blocks": [
+                {
+                  "anchor": "bottom-left",
+                  "text": "{clock} UTC\nWest elevation {value:elevation|1}°"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

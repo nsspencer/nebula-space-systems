@@ -1,0 +1,110 @@
+#studio #sd-validation:not(.docked) {
+  width:min(1080px,96vw);height:min(815px,94dvh);left:max(2vw,calc(50vw - 540px));
+  top:max(3dvh,calc(50dvh - 408px));max-height:94dvh;
+}
+#studio #sd-validation .sd-body {padding:0 16px 15px;scrollbar-gutter:stable;line-height:1.5;color:#d3e5f4}
+#studio #sd-validation h3 {font:500 25px/1.1 var(--serif);color:#fff0da;letter-spacing:0;margin:12px 0 7px}
+#studio #sd-validation p {font-size:11.5px;line-height:1.6;margin:8px 0}
+#studio #sd-validation small {font-size:10.5px;text-transform:none;letter-spacing:0;color:#9cb8d0;line-height:1.5}
+#studio #sd-validation :is(button,select,input) {font-size:11.5px}
+#studio #sd-validation :is(label,button) {font-weight:400}
+#studio #sd-validation :is(input[type=checkbox],input[type=range]) {accent-color:#8bdedb;cursor:pointer}
+#studio #sd-validation input[type=range] {flex:1;padding:0;height:26px}
+#studio #sd-validation :is(.vd-head,.vd-tabs,.vd-controls,.vd-caption,.vd-strip) {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#studio #sd-validation .vd-head {
+  position:sticky;top:0;z-index:4;background:#091726f5;backdrop-filter:blur(9px);gap:9px;
+  margin-bottom:9px;padding:8px 0;border-bottom:var(--rule)
+}
+#studio #sd-validation .vd-tabs {margin-right:auto;gap:3px}
+#studio #sd-validation .vd-tabs button {padding:8px;border:1px solid transparent;background:transparent;color:#acc6da}
+#studio #sd-validation .vd-tabs button[aria-pressed=true] {background:#112d42;color:#8cdbdd;border-color:#37677c}
+#studio #sd-validation .vd-tabs button:hover {color:#fff0da;background:#112438}
+#studio #sd-validation .vd-controls {align-items:end;gap:7px;margin:9px 0}
+#studio #sd-validation .vd-controls .field {flex:1;min-width:100px;margin:0}
+#studio #sd-validation .vd-controls button {margin:0}
+#studio #sd-validation .vd-strip {gap:10px;justify-content:space-between}
+#studio #sd-validation .vd-strip .vd-controls {margin:0}
+#studio #sd-validation .vd-strip .vd-info {margin-right:auto}
+#studio #sd-validation .vd-info {display:grid;gap:2px;min-width:0}
+#studio #sd-validation .vd-info>* {white-space:normal;overflow-wrap:anywhere}
+#studio #sd-validation strong {font-weight:500;color:#edf6ff}
+#studio #sd-validation .vd-hint {color:#a9bfd1}
+#studio #sd-validation .vd-progress {color:#96ded8;padding:8px;background:#133248;border-radius:6px}
+#studio #sd-validation .vd-alert {color:#f3c890;border-left:2px solid;padding-left:10px}
+#studio #sd-validation .vd-evidence,#studio #sd-validation .vd-checks {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#studio #sd-validation .vd-case,#studio #sd-validation .vd-evidence article,#studio #sd-validation .vd-session {
+  background:#102237;border:var(--rule);border-radius:6px;padding:11px 12px;font-size:12px;line-height:1.5;min-width:0
+}
+#studio #sd-validation .vd-case {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;cursor:pointer;margin:0;letter-spacing:0;text-transform:none}
+#studio #sd-validation .vd-case:hover {border-color:#eabe8a88}
+#studio #sd-validation .vd-case:has(input:checked){border-color:#4e969778;background:#113043}
+#studio #sd-validation .vd-case input,#studio #sd-validation .vd-check input {width:16px;height:16px;margin:0}
+#studio #sd-validation .vd-check {display:flex;align-items:center;gap:10px;margin:18px 0 8px}
+#studio #sd-validation [data-v-state="pass"]{--v-color:#8de5d2}
+#studio #sd-validation [data-v-state="fail"],#studio #sd-validation [data-v-state="missing"]{--v-color:#ff9b95}
+#studio #sd-validation [data-v-state="regression"]{--v-color:#fdcc89}
+#studio #sd-validation [data-v-state="observed"]{--v-color:#aabefa}
+#studio #sd-validation .vd-pill {display:inline-flex;color:var(--v-color);font:11px/1.5 var(--mono);border:1px solid color-mix(in srgb,currentColor 40%,transparent);padding:3px 7px;border-radius:4px}
+#studio #sd-validation .vd-summary {display:grid;grid-template-columns:repeat(5,1fr);margin:12px 0;gap:8px}
+#studio #sd-validation .vd-stat {display:flex;align-items:center;gap:9px;padding:7px 11px;border:var(--rule);border-radius:6px;background:#0f2033}
+#studio #sd-validation .vd-stat strong {font-size:18px;color:var(--v-color)}
+#studio #sd-validation .vd-stat small {font-size:11px}
+#studio #sd-validation .vd-fieldrow,#studio #sd-validation .vd-filters {display:grid;gap:9px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#studio #sd-validation .vd-filters {grid-template-columns:1.1fr .9fr 1.1fr 1fr;margin-top:13px}
+#studio #sd-validation .vd-fieldrow label,#studio #sd-validation .vd-filters label {min-width:0}
+#studio #sd-validation .vd-split {display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);gap:15px}
+#studio #sd-validation .vd-left>.vd-controls {margin:2px 0 8px;align-items:center;justify-content:space-between}
+#studio #sd-validation .vd-list {position:relative;overflow:auto;max-height:min(500px,49dvh);padding-right:3px;scrollbar-color:#426883 transparent}
+#studio #sd-validation .vd-family {color:#ebc48f;display:block;background:#14273c;padding:7px 10px;border-radius:5px 5px 0 0}
+#studio #sd-validation .vd-list .vd-metric {
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;min-height:51px;
+  background:none;border:1px solid transparent;border-bottom:var(--rule);border-radius:0;padding:7px 10px;line-height:1.4
+}
+#studio #sd-validation .vd-list .vd-metric:hover {background:#0f2439}
+#studio #sd-validation .vd-list .vd-metric[aria-pressed=true]{background:#123249;border:1px solid #42717f;border-radius:4px;color:#ecfcff}
+#studio #sd-validation .vd-metric>.vd-info:first-child small {color:var(--v-color)}
+#studio #sd-validation .vd-metric>.vd-info:last-child {text-align:right;min-width:100px}
+#studio #sd-validation .vd-detail {min-width:0;scroll-margin:100px;padding:11px 14px;background:#0e1f32;border-radius:6px;border:var(--rule)}
+#studio #sd-validation .vd-detail:empty{display:none}
+#studio #sd-validation .vd-caption {justify-content:space-between}
+#studio #sd-validation .vd-caption small {color:#eabf84}
+#studio #sd-validation .vd-numbers {display:grid;grid-template-columns:repeat(4,1fr);gap:7px 10px;margin:14px 0;font-size:12px}
+#studio #sd-validation .vd-reading {display:grid;gap:4px;font-size:11px;padding:10px;border-radius:5px;background:#071626}
+#studio #sd-validation .vd-reading strong {color:#88dcdf;font-size:11px;overflow-wrap:anywhere}
+#studio #sd-validation .vd-line {display:grid;grid-template-columns:70px 1fr;gap:10px}
+#studio #sd-validation .vd-line span {text-align:right;overflow-wrap:anywhere;white-space:pre-wrap}
+#studio #sd-validation .vd-plot svg {width:100%;display:block;background:#091827;cursor:crosshair}
+#studio #sd-validation summary {color:#99e0e2;cursor:pointer;font-size:12px}
+#studio #sd-validation .vd-hash {white-space:normal;overflow-wrap:anywhere;display:block;color:#b2cbe2;font-size:10px;margin:5px 0 12px}
+#studio #sd-validation .vd-session {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+#studio #sd-validation .vd-session .vd-info {flex:1;min-width:min(100%,245px)}
+#studio #sd-validation .vd-evidence strong {display:block;margin-bottom:4px}
+@container(max-width:775px){
+  #studio #sd-validation .vd-split {grid-template-columns:minmax(0,1fr)}
+  #studio #sd-validation .vd-list {max-height:32dvh}
+  #studio #sd-validation .vd-stat {display:grid;padding:6px;gap:2px}
+  #studio #sd-validation .vd-stat small {font-size:10px}
+  #studio #sd-validation .vd-evidence,#studio #sd-validation .vd-checks {grid-template-columns:1fr}
+  #studio #sd-validation .vd-filters {grid-template-columns:1fr 1fr}
+  #studio #sd-validation .vd-detail {scroll-margin-top:126px}
+}
+@container(max-width:500px){
+  #studio #sd-validation .vd-head {gap:5px}
+  #studio #sd-validation .vd-tabs {gap:0}
+  #studio #sd-validation .vd-tabs button {padding:5px;font-size:10.5px}
+  #studio #sd-validation .vd-fieldrow {grid-template-columns:1fr 1fr}
+  #studio #sd-validation .vd-fieldrow label:last-child {grid-column:1/-1}
+  #studio #sd-validation .vd-summary {gap:3px}
+  #studio #sd-validation .vd-stat {padding:5px 2px;line-height:1.2}
+  #studio #sd-validation .vd-stat small {font-size:9px;overflow-wrap:anywhere}
+  #studio #sd-validation .vd-stat strong {font-size:15px}
+  #studio #sd-validation .vd-detail {padding:9px}
+  #studio #sd-validation .vd-numbers {grid-template-columns:1fr 1fr}
+  #studio #sd-validation .vd-controls {gap:5px}
+  #studio #sd-validation .vd-controls button {font-size:11px;padding:6px}
+  #studio #sd-validation .vd-plot svg text {font-size:12px}
+}
+@media(max-width:850px){
+  #studio #sd-validation:not(.docked){height:96dvh;max-height:96dvh;top:9px;left:2vw}
+  #studio #sd-validation .sd-body {padding-inline:8px}
+}

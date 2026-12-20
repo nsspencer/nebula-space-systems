@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#091018">
+<title>Orbital Field</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/orbit.css">
+<link rel="stylesheet" href="/workspace.css">
+<link rel="stylesheet" href="/mission.css">
+<link rel="stylesheet" href="/timeline.css">
+<link rel="stylesheet" href="/studies.css">
+<link rel="stylesheet" href="/workbench.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/script-editor.css">
+<link rel="stylesheet" href="/automation.css">
+<link rel="stylesheet" href="/object-templates.css">
+<link rel="stylesheet" href="/report-designer.css">
+<link rel="stylesheet" href="/calculation-builder.css">
+<link rel="stylesheet" href="/calculation-library.css">
+<link rel="stylesheet" href="/link.css">
+<link rel="stylesheet" href="/rf-antenna.css">
+<link rel="stylesheet" href="/rf-spectrum.css">
+<link rel="stylesheet" href="/rf-study.css">
+<link rel="stylesheet" href="/rf-equipment.css">
+<link rel="stylesheet" href="/rf-operations.css">
+<link rel="stylesheet" href="/studio-export.css">
+<link rel="stylesheet" href="/studio-data-tools.css">
+<link rel="stylesheet" href="/studio-engineering.css">
+<link rel="stylesheet" href="/studio-monitor.css">
+<link rel="stylesheet" href="/vehicle-systems.css">
+<link rel="stylesheet" href="/radiation.css">
+<link rel="stylesheet" href="/pnt.css">
+<link rel="stylesheet" href="/pnt-mount.css">
+<link rel="stylesheet" href="/engineering.css">
+<link rel="stylesheet" href="/validation-desk.css">
+<link rel="stylesheet" href="/compute-panel.css">
+<script type="importmap">
+  {"imports":{"three":"/vendor/three/three.module.js"}}
+</script>
+<body class="starting">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="field-mark" viewBox="0 0 40 40">
+        <circle cx="20" cy="20" r="12.7"/><ellipse cx="20" cy="20" rx="21.7" ry="6.6" transform="rotate(-36 20 20)"/>
+        <circle cx="32.7" cy="10.8" r="2.6" stroke="none" fill="currentColor"/>
+      </symbol>
+      <symbol id="earth-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18"/></symbol>
+      <symbol id="map-icon" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6 2V5"/></symbol>
+      <symbol id="pin-icon" viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+      <symbol id="time-icon" viewBox="0 0 24 24"><path d="M3 7h12m4 0h2M3 17h3m4 0h11"/><circle cx="17" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+      <symbol id="projects-icon" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2ZM2 11h20"/></symbol>
+    </defs>
+  </svg>
+  <div id="startup" role="status"><svg aria-hidden="true"><use href="#field-mark"/></svg>Orbital Field<small>Loading orbits…</small></div>
+  <div class="plate">
+    <header class="masthead">
+      <nav class="sky-nav" aria-label="World views">
+        <button type="button" data-projects aria-label="Scenarios" title="Scenarios"><svg aria-hidden="true"><use href="#projects-icon"/></svg></button>
+        <button id="open-earth" type="button" disabled><svg aria-hidden="true"><use href="#earth-icon"/></svg><span>3D Earth</span></button>
+        <button id="open-world" type="button" disabled><svg aria-hidden="true"><use href="#map-icon"/></svg>2D map</button>
+      </nav>
+      <button type="button" class="header-clock" data-timeline title="Timeline" aria-expanded="false" aria-controls="timeline"><span id="mode" class="mode" data-state="live">LIVE SKY</span><time id="clock">—</time><svg aria-hidden="true"><use href="#time-icon"/></svg></button>
+      <button id="location" class="location" type="button" aria-haspopup="dialog"><span>Observer</span><strong id="place">Set location</strong><span aria-hidden="true">↗</span></button>
+    </header>
+
+    <main class="composition">
+      <section class="map" aria-label="Satellite sky map">
+        <canvas id="sky" role="img" aria-label="Sky map with the horizon at the edge, north at top, and east at right"></canvas>
+        <div id="map-message" class="map-message" role="status">Loading orbital elements…</div>
+      </section>
+
+      <aside class="sky-detail" aria-label="Sky details">
+        <div class="tally">
+          <div id="count" class="count">—</div>
+          <div><button id="browse-objects" title="Find satellite (/ or Ctrl+K)" aria-keyshortcuts="/ Control+K Meta+K" class="eyebrow tally-label" type="button" aria-haspopup="dialog"><span id="tally-label">Above horizon</span><span class="browse-arrow" aria-hidden="true"> ↗</span></button><p id="total" class="subtle">Waiting for elements</p></div>
+        </div>
+        <div class="legend" aria-label="Map legend" id="legend">
+          <p id="legend-title" class="eyebrow" hidden></p>
+          <div id="legend-items" class="legend-items"></div>
+          <p id="size-key" class="size-key" hidden></p>
+        </div>
+        <div id="selection" class="selection" hidden>
+          <button id="sky-dismiss" type="button" aria-label="Deselect satellite" title="Deselect satellite (Esc)" hidden>×</button>
+          <p id="selected-id" class="eyebrow"></p>
+          <p id="selected-name" class="selected-name"></p>
+          <p id="selected-position" class="subtle"></p>
+          <p id="selected-attributes" class="subtle" hidden></p>
+          <button id="fly-alongside" class="fly-alongside" type="button" hidden><span id="fly-label">Fly alongside</span> <span aria-hidden="true">↗</span></button>
+          <button id="sky-analysis" type="button" class="fly-alongside" title="Access and lighting at this location" hidden>Access</button>
+          <p id="fly-error" class="subtle" role="status" hidden></p>
+        </div>
+        <div id="chart-coordinates" class="map-coordinates"></div>
+      </aside>
+    </main>
+
+    <footer class="colophon">
+      <div class="controls" aria-label="Display controls">
+        <button id="filter" type="button" aria-pressed="false"><span class="control-dot" aria-hidden="true">◉</span> Sunlit</button>
+        <button id="trails" type="button" aria-pressed="true"><span class="control-dot" aria-hidden="true">⌁</span> Trails</button>
+        <button id="open-filters" type="button" aria-haspopup="dialog"><span class="control-dot" aria-hidden="true">≡</span> <span id="filter-label">Filters</span></button>
+        <button id="open-appearance" type="button" aria-haspopup="dialog" title="Color, size, paths, guides, readouts and exports"><span class="control-dot" aria-hidden="true">◈</span> Sky graphics</button>
+        <button id="play" type="button" aria-pressed="false"><span class="control-dot" aria-hidden="true">▷</span> <span id="play-label">Time-lapse</span></button>
+        <button id="wall" type="button" aria-pressed="false"><span class="control-dot" aria-hidden="true">⛶</span> Wall mode</button>
+      </div>
+      <div class="source">
+        <span><span class="projection">SGP4</span> <span class="source-divider">·</span> <span id="feed-label">ORBITAL ELEMENTS</span></span>
+        <span id="feed-detail" class="subtle">Waiting for catalog</span>
+      </div>
+    </footer>
+  </div>
+
+  <section id="orbit-view" class="orbit-view" aria-labelledby="orbit-name" hidden>
+    <div id="orbit-window" class="orbit-window">
+      <canvas id="orbit-canvas" tabindex="0" aria-label="Drag or use arrow keys to orbit the spacecraft. Pinch or scroll to zoom. Press R to reset."></canvas>
+      <div class="orbit-vignette" aria-hidden="true"></div>
+      <div id="target-pin" hidden aria-hidden="true"></div>
+      <div id="globe-reticle" hidden aria-hidden="true"></div>
+      <div id="site-pins" hidden></div>
+    </div>
+    <div class="orbit-hud">
+      <header class="orbit-top">
+        <div class="mission-home">
+          <button id="orbit-back" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back</span></button>
+          <button class="brand" type="button" id="projects" data-projects aria-label="Scenarios" aria-haspopup="dialog" title="Capture the current view or open a saved scenario"><svg aria-hidden="true"><use href="#field-mark"/></svg><span>Orbital Field<small id="project-name">Live explorer</small></span></button>
+        </div>
+        <button type="button" class="orbit-clock" id="timeline-toggle" data-timeline title="Timeline" aria-expanded="false" aria-controls="timeline"><span id="orbit-mode" class="mode" data-state="live">LIVE ORBIT</span><time id="orbit-time"></time><svg aria-hidden="true"><use href="#time-icon"/></svg></button>
+        <div class="orbit-view-controls">
+          <button id="orbit-reset" type="button" aria-label="Reset view" title="Reset view (R)" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
+          <button id="workspace-location" type="button" title="Observer location" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#pin-icon"/></svg><span></span></button>
+          <button id="orbit-map-toggle" type="button" aria-label="Ground track map" title="Ground track map (M)" aria-keyshortcuts="M" aria-controls="orbit-map" aria-expanded="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 5.5 9 3l6 2.5L21.5 3v15.5L15 21l-6-2.5L2.5 21zM9 3v15.5m6-13V21"/></svg><span>Map</span>
+          </button>
+          <div class="orbit-rates" role="group" aria-label="Simulation speed">
+            <button id="globe-live" type="button" aria-pressed="true" title="Return to the current time" hidden>Live</button>
+            <button id="orbit-speed-mode" type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 8 6-8 6zm10 0 8 6-8 6z"/></svg><span>24× time-lapse</span></button>
+            <button id="globe-fast" type="button" aria-pressed="false" title="One hour every 10 seconds" hidden>360×</button>
+            <button id="orbit-custom-rate" type="button" title="Custom playback speed" aria-label="Custom playback speed">×…</button>
+          </div>
+          <button id="ride-graphics" type="button" popovertarget="world-layers" aria-label="Ride graphics" title="Ride graphics" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5"/></svg></button>
+          <button id="orbit-clean" type="button" aria-label="Hide instruments and orbit trails" title="Clear view (H)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+        </div>
+      </header>
+      <nav class="workspace-nav" aria-label="Explore">
+        <button id="orbit-earth" type="button" title="3D Earth (G)" aria-keyshortcuts="G" aria-pressed="true"><svg aria-hidden="true"><use href="#earth-icon"/></svg>3D Earth</button>
+        <button id="world-view" type="button" title="2D map (M)" aria-keyshortcuts="M" aria-pressed="false"><svg aria-hidden="true"><use href="#map-icon"/></svg>2D map</button>
+        <button id="view-sky" type="button" title="Sky map at a location" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19h20M4 16a8 8 0 0 1 16 0M12 11l1.1 2.8L16 15l-2.9 1.2L12 19l-1.1-2.8L8 15l2.9-1.2ZM17 3v3m-1.5-1.5h3M5 5v1"/></svg>Sky</button>
+        <span></span>
+        <button id="globe-find" type="button" aria-label="Find satellite" title="Find satellite (/ or Ctrl+K)" aria-keyshortcuts="/ Control+K Meta+K"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>Find</button>
+        <button id="globe-sites" type="button" aria-pressed="false" title="Show launch sites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 21l2-16h5l2 16M7 5h9v3h-4M7 9l6 5H6l8 7M9 5V2M17 15h3v6"/></svg>Sites</button>
+        <button id="analysis-toggle" type="button" aria-controls="analysis-panel" aria-expanded="false" title="Quick access and lighting check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M6 16l4-7 4 4 6-9M16 4h4v4"/></svg>Access</button>
+        <button id="studio-open" type="button" aria-expanded="false" title="Switch to analysis scenarios"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v6H3zM14 15h7v6h-7zM3 15h7v6H3zM6.5 9v6m0-3h11v3"/></svg>Analysis</button>
+      </nav>
+      <div id="pick-banner" hidden><span role="status">Select a point on Earth</span><button id="cancel-pick" type="button">Cancel</button></div>
+      <div id="globe-search" popover role="dialog" aria-labelledby="globe-find-title">
+        <header><h2 id="globe-find-title">Find a satellite</h2>
+          <button type="button" id="globe-search-close" aria-label="Close satellite search" popovertarget="globe-search" popovertargetaction="hide">×</button>
+        </header>
+        <input type="search" id="globe-query" placeholder="Name or NORAD ID" aria-label="Name or NORAD ID" role="combobox"
+          aria-autocomplete="list" aria-controls="globe-results" aria-expanded="false" autocomplete="off" autofocus>
+        <div class="catalog-filters">
+          <select id="globe-search-orbit" aria-label="Filter results by orbit">
+            <option value="">All orbits</option><option>LEO</option><option>MEO</option><option>GEO</option><option>HEO</option><option value="unknown">Unknown</option>
+          </select>
+          <select id="globe-search-type" aria-label="Filter results by object type">
+            <option value="">All types</option><option value="payload">Payload</option><option value="rocket-body">Rocket body</option><option value="debris">Debris</option><option value="unknown">Unknown</option>
+          </select>
+          <button id="globe-search-reset" type="button">Reset</button>
+        </div>
+        <div class="catalog-summary"><span id="globe-search-count" role="status"></span>
+          <button id="globe-search-prev" type="button" aria-label="Previous results">‹</button>
+          <button id="globe-search-next" type="button" aria-label="Next results">›</button>
+        </div>
+        <div id="globe-results" role="listbox" aria-label="Matching satellites"></div>
+      </div>
+      <button type="button" id="site-directory" popovertarget="site-browser" hidden>
+        <span id="site-count">Launch sites</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <section id="site-browser" popover aria-label="Launch site directory">
+        <header><h2>Launch sites</h2><button type="button" id="site-close" popovertarget="site-browser" popovertargetaction="hide" aria-label="Close directory">×</button></header>
+        <input type="search" id="site-query" placeholder="Name, region or code" aria-label="Search launch sites" autocomplete="off">
+        <div class="site-filters">
+          <select id="site-type" aria-label="Launch location type">
+            <option value="">All types</option><option value="Land">Land</option><option value="Air">Air departure</option><option value="Sea">Offshore</option>
+          </select>
+          <select id="site-era" aria-label="Orbital launch history">
+            <option value="">All periods</option><option value="Recent">Attempt since 2020</option><option value="Earlier">Last before 2020</option><option value="New">In development</option>
+          </select>
+        </div>
+        <div class="site-summary"><span id="site-matches" role="status"></span><button id="site-reset" type="button">Show all</button></div>
+        <div id="site-results"></div>
+        <p>Approximate locations · Illustrative models<br><a href="https://planet4589.org/space/gcat/" target="_blank" rel="noopener">J. McDowell’s GCAT</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <span id="site-stamp"></span></p>
+      </section>
+      <div id="globe-tools" role="group" aria-label="Earth view controls" hidden>
+        <button id="globe-in" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button id="globe-out" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="globe-wide" type="button" aria-pressed="false" title="Frame the geosynchronous belt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><ellipse cx="12" cy="12" rx="11.5" ry="3.4" transform="rotate(-28 12 12)"/></svg><span>Wide view</span></button>
+        <button id="globe-trails" type="button" aria-pressed="true" title="Toggle motion trails"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="7" r="2.3"/><path d="M3 19Q4 10 14 8M8 20q1-6 8-8"/></svg>Trails</button>
+        <button id="map-options" popovertarget="world-layers" type="button" aria-label="Layers" aria-keyshortcuts="L" title="Layers (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5"/></svg><span>Layers</span></button>
+        <button id="globe-ecef" type="button" aria-pressed="true" title="Earth-centered, Earth-fixed · Hold the ground still">ECEF</button>
+        <button id="globe-eci" type="button" aria-pressed="false" title="Earth-centered inertial · Hold the stars still as Earth rotates">ECI</button>
+      </div>
+      <section id="world-layers" popover aria-labelledby="layer-title">
+        <header><p id="layer-title" class="eyebrow">Globe layers</p><button id="layer-close" aria-label="Close layers" type="button" popovertarget="world-layers" popovertargetaction="hide">×</button></header>
+        <label>Satellites<input type="checkbox" name="satellites" checked></label>
+        <label>Motion trails<input type="checkbox" name="trails" checked></label>
+        <label>Selected path<input type="checkbox" name="track" checked></label>
+        <div id="live-graphics"></div>
+        <label>Borders<input type="checkbox" name="borders" checked></label>
+        <label>Latitude / longitude grid<input type="checkbox" name="grid" checked></label>
+        <label>Coastlines<input type="checkbox" name="coasts" checked></label>
+        <label>US state lines<input type="checkbox" name="states" checked></label>
+        <label>Moon<input type="checkbox" name="moon" checked></label>
+        <label>Clouds<input type="checkbox" name="clouds" checked></label>
+        <label>Cloud shadows<input type="checkbox" name="shadows" checked></label>
+        <label>Lightning<input type="checkbox" name="lightning" checked></label>
+        <label>Day / night<input type="checkbox" name="night" checked></label>
+        <label>Stars<input type="checkbox" name="stars" checked></label>
+        <footer><button id="reset-layers" type="button">Restore defaults</button><button id="layer-weather" type="button">Weather data ↗</button></footer>
+      </section>
+      <aside id="live-link" aria-label="Footprint and signal plots" hidden></aside>
+      <aside id="analysis-panel" aria-labelledby="analysis-title" hidden>
+        <header><h2 id="analysis-title">Access &amp; lighting</h2><button id="analysis-close" aria-label="Close analysis" type="button">×</button></header>
+        <div class="analysis-body">
+          <button id="analysis-record" type="button"><span>Satellite</span><strong>Find a satellite</strong> ↗</button>
+          <button id="analysis-location" type="button"><span>Target</span><strong></strong> ↗</button>
+          <div class="analysis-options">
+            <label>Min elevation <select id="analysis-mask"><option value="0">0°</option><option value="5">5°</option><option value="10">10°</option><option value="20">20°</option><option value="30">30°</option><option value="45">45°</option><option value="60">60°</option></select></label>
+            <label>Min elevation (°)<input type="number" id="live-mask" min="0" step="any" value="0" required inputmode="decimal"></label>
+            <label>Look ahead<select id="analysis-period" title="Forward from the current viewer time">
+              <option value="1">1 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option>
+              <option value="24" selected>24 h</option><option value="48">48 h</option><option value="72">72 h</option><option value="168">7 days</option>
+            </select></label>
+            <button id="analysis-refresh" type="button">Recalculate ↻</button>
+          </div>
+          <button id="analysis-coverage" type="button">Constellation coverage ↗</button>
+          <button id="analysis-link" type="button" hidden>Instant footprint &amp; signals ↗</button>
+          <p id="analysis-status" role="status"></p>
+          <div id="analysis-empty">
+            <p>Choose a satellite to calculate when it passes above this target and when it enters Earth’s shadow.</p>
+            <button id="analysis-iss" type="button">Try the ISS ↗</button>
+          </div>
+          <div id="analysis-results" hidden>
+            <div id="analysis-plot"></div>
+            <div class="footprint-block">
+              <div><span>Geometric footprint</span><strong id="coverage-size">—</strong></div>
+              <button type="button" id="view-coverage" title="Show the elevation limit on the 2D map">View on map ↗</button>
+            </div>
+            <div class="analysis-tabs"><button id="access-tab" aria-pressed="true" type="button">Access</button><button id="light-tab" aria-pressed="false" type="button">Lighting</button><button id="analysis-save" type="button" title="Download the current table">CSV ↓</button></div>
+            <div id="analysis-table"></div>
+            <p id="analysis-note"></p>
+          </div>
+        </div>
+      </aside>
+      <aside id="orbit-map" aria-labelledby="orbit-map-title" hidden>
+        <div class="map-bar">
+          <h2 id="orbit-map-title">Ground track</h2>
+          <span id="orbit-map-location" aria-hidden="true"></span>
+          <button id="orbit-map-follow" type="button" aria-pressed="false" title="Zoom in and follow the satellite">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Follow
+          </button>
+          <button id="orbit-map-expand" type="button" aria-label="Large map" aria-pressed="false" title="Toggle large map">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10h-6V4m0 6 7-7M4 14h6v6m0-6-7 7"/></svg>
+          </button>
+          <button id="orbit-map-close" type="button" aria-label="Close map" title="Close map (Esc)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+          </button>
+        </div>
+        <div class="map-viewport">
+          <canvas id="orbit-map-canvas" role="img" aria-label="Ground track with the satellite at the white dot" aria-describedby="orbit-name orbit-ground-track orbit-time"></canvas>
+          <canvas id="orbit-map-flashes" aria-hidden="true"></canvas>
+        </div>
+        <div class="map-footer">
+          <div class="map-key">
+            <span id="orbit-map-past"></span>
+            <span id="orbit-map-future"></span>
+            <span id="orbit-map-site">Observer</span>
+          </div>
+          <div class="map-layers" role="group" aria-label="Map layers">
+            <button id="map-clouds" type="button" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18h11a4 4 0 1 0-1-8A6.3 6.3 0 0 0 5 10.5 3.9 3.9 0 0 0 7 18Z"/></svg><span>Clouds<small id="map-cloud-age"></small></span>
+            </button>
+            <button id="map-lightning" type="button" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>Lightning
+            </button>
+            <button id="map-night" type="button" aria-pressed="true" title="Show night shading and city lights using the flight clock">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg>Day/night
+            </button>
+          </div>
+        </div>
+      </aside>
+      <footer class="orbit-bottom">
+        <div class="orbit-identity">
+          <div class="orbit-kicker">
+            <p id="orbit-norad" class="eyebrow"></p>
+            <button id="orbit-attitude-button" type="button" aria-label="Spacecraft attitude and camera controls" popovertarget="orbit-sources"><span id="orbit-attitude-mode">Auto</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></button>
+            <button id="orbit-info" type="button" aria-label="Weather, lightning and imagery credits" popovertarget="orbit-sources">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18h11a4 4 0 1 0-1-8A6.3 6.3 0 0 0 5 10.5 3.9 3.9 0 0 0 7 18Z"/></svg>
+              <span id="orbit-weather" role="status">Checking cloud imagery</span>
+              <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>
+              <span id="orbit-lightning">Checking</span>
+            </button>
+          </div>
+          <h1 id="orbit-name"></h1>
+          <button id="coverage-dismiss" type="button" hidden title="Hide the coverage outline"></button>
+          <div id="site-selection" hidden>
+            <div id="site-height"></div>
+            <div id="site-history"></div>
+            <div class="site-actions">
+              <button id="site-dismiss" type="button">Back to orbit ↑</button>
+              <button id="site-center" type="button">Reset view</button>
+              <button id="site-sky" type="button">Sky here ↗</button>
+              <button id="site-mission" type="button">New mission ↗</button>
+              <a id="site-save" download>GLB ↓</a>
+              <a id="site-source" target="_blank" rel="noopener">Source ↗</a>
+            </div>
+          </div>
+          <div id="globe-selection" hidden>
+            <span id="globe-telemetry"></span>
+            <button id="departure" type="button" hidden>Play departure</button>
+            <button id="insertion" type="button" hidden>Insertion</button>
+            <button id="trajectory-epoch" type="button" hidden>Epoch</button>
+            <button id="globe-center" type="button" title="Center the satellite once, then hold the current frame">Center</button>
+            <button id="globe-fit" type="button" title="View the orbit from above its plane">Fit orbit</button>
+            <button id="globe-link" type="button" aria-controls="live-link" aria-expanded="false" title="Show the instantaneous footprint, delay and Doppler">Footprint</button>
+            <button id="globe-fly" type="button">Fly alongside ↗</button>
+            <button id="globe-analyze" type="button" title="Access and lighting for the selected satellite">Access</button>
+            <button id="globe-dismiss" type="button" aria-label="Deselect satellite">×</button>
+          </div>
+          <div id="orbit-sources" popover aria-label="View settings and imagery credits">
+              <header><span class="eyebrow">View settings</span><button id="sources-close" type="button" aria-label="Close view settings" popovertarget="orbit-sources" popovertargetaction="hide">×</button></header>
+              <label class="orbit-setting">Attitude
+                <select id="attitude-control">
+                  <option value="auto">Auto · Mission attitude</option>
+                  <option value="lvlh">LVLH · Earth pointing</option>
+                  <option value="solar">Sun pointing</option>
+                  <option value="inertial">Inertial hold</option>
+                </select>
+              </label>
+              <p id="attitude-note"></p>
+              <label class="orbit-setting">Frame rate
+                <select id="orbit-fps">
+                  <option value="auto">Auto · 30 / 60 fps</option>
+                  <option value="30">30 fps</option>
+                  <option value="60">60 fps</option>
+                  <option value="90">90 fps</option>
+                  <option value="0">Display refresh rate</option>
+                </select>
+              </label>
+              <p>Auto uses 30 fps in live flight and up to 60 for camera moves, transitions and time-lapse.</p>
+              <label class="orbit-setting">Moving chase camera <input type="checkbox" id="camera-motion" checked></label>
+              <label class="orbit-setting">Temporal anti-aliasing <input type="checkbox" id="orbit-aa" checked></label>
+              <p>Drag or use the arrow keys to orbit. Pinch or scroll to zoom. Reset the view with R to resume the chase camera.</p>
+              <p id="orbit-weather-title">Earth environment</p>
+              <div class="aurora-settings">
+              <label class="orbit-setting">Auroras
+                <select id="aurora-activity">
+                  <option value="0">Off</option><option value="0.18">Quiet</option>
+                  <option value="0.45" selected>Moderate</option><option value="1">Storm</option>
+                </select>
+              </label>
+              <p>Simulated northern and southern lights. Look toward the magnetic poles at night. Storm expands both ovals toward the equator. Summer daylight can hide an entire oval.</p>
+              <button type="button" id="globe-north-lights">Northern lights ↗</button>
+              <button type="button" id="globe-south-lights">Southern lights ↗</button>
+              </div>
+              <p>Satellite observations</p>
+              <label class="orbit-setting">Cloud motion
+                <select id="orbit-cloud-mode">
+                  <option value="estimate">Estimate now</option>
+                  <option value="observed">Latest scans</option>
+                  <option value="replay">Loop scan → now</option>
+                </select>
+              </label>
+              <button id="globe-clouds" type="button" hidden>Find moving clouds ↗</button>
+              <label class="orbit-setting">Cloud shadows <input type="checkbox" id="cloud-shadows" checked></label>
+              <button id="globe-shadows" type="button">Find cloud shadows ↗</button>
+              <p>Shadows assume a cloud layer about 7 km high. At night, thick clouds hide street patterns and can scatter a soft city glow. Cloud height and opacity are estimates.</p>
+              <p>Live estimates drift for up to an hour after each scan. Time-lapse repeats the measured motion at the selected speed. Areas without reliable tracking stay still. Choose Latest scans to freeze the imagery or Loop scan → now for a 20-second replay.</p>
+              <p id="orbit-observations"></p>
+              <p id="orbit-weather-credit" hidden>Clouds estimated from GOES and Himawari infrared imagery via <a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA GIBS</a> and modified Meteosat imagery and cloud masks via <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a>. These satellites miss the poles. Low clouds can be difficult to distinguish from the surface.</p>
+              <label class="orbit-setting">Lightning <input type="checkbox" id="lightning-visible" checked></label>
+              <p id="lightning-note"></p>
+              <p><a href="https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc%3AC01527/html" target="_blank" rel="noopener">NOAA GOES GLM</a> detects in-cloud and cloud-to-ground flashes across the Americas and nearby oceans. Glows mark each flash’s estimated center. Lightning keeps its real-world timing during time-lapse.</p>
+            <p id="orbit-model"></p>
+            <p>Land elevation from <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener">NOAA ETOPO 2022</a>. Slopes and shadows follow the simulated Sun.</p>
+            <p><a href="https://cloudless.eox.at/" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)</p>
+            <p>Cloud coverage follows satellite imagery. Cloud height and shading are simulated.</p>
+          </div>
+        </div>
+        <div id="globe-legend" hidden>
+          <div id="globe-bands" role="group" aria-label="Show an orbit class">
+            <button type="button" data-band="0" aria-pressed="true">All</button>
+            <button type="button" data-band="1" aria-pressed="false" title="Low Earth orbit">LEO</button>
+            <button type="button" data-band="2" aria-pressed="false" title="Medium Earth orbit">MEO</button>
+            <button type="button" data-band="3" aria-pressed="false" title="Geosynchronous orbit">GEO</button>
+            <button type="button" data-band="4" aria-pressed="false" title="High or elliptical orbit">HEO</button>
+          </div>
+          <p id="globe-hint" role="status"></p>
+          <div id="globe-path-key" hidden><span>Past</span><span>Ahead</span><span id="globe-span"></span></div>
+        </div>
+        <dl class="orbit-readouts">
+          <div><dt>Altitude</dt><dd id="orbit-altitude">—</dd></div>
+          <div><dt>Orbital speed</dt><dd id="orbit-velocity">—</dd></div>
+          <div><dt>Ground track</dt><dd id="orbit-ground-track">—</dd></div>
+        </dl>
+      </footer>
+    </div>
+  </section>
+
+  <dialog id="filters-dialog" class="view-dialog" aria-labelledby="filters-title">
+    <form id="filter-form">
+      <h2 id="filters-title">Catalog filters</h2>
+      <label>Name or NORAD ID <input name="query" type="search" placeholder="e.g. NOAA or 25544" maxlength="60"></label>
+      <div class="option-fields">
+        <label>Object type <select name="type"><option value="">All types</option></select></label>
+        <label>Orbit <select name="orbit"><option value="">All orbits</option></select></label>
+        <label>Country or organization <select name="owner"><option value="">All owners</option></select></label>
+        <label>Published purpose <select name="purpose"><option value="">All purposes</option></select></label>
+        <label>Lighting <select name="light"><option value="all">All lighting</option><option value="sunlit">Sunlit</option><option value="shadow">Earth shadow</option></select></label>
+        <label>Minimum elevation <output id="minimum-elevation" for="elevation-filter">0°</output><input id="elevation-filter" name="elevation" type="range" min="0" max="90" step="any" value="0"></label>
+      </div>
+      <p id="filters-result" class="subtle"></p>
+      <div class="dialog-actions"><button id="reset-filters" type="button">Reset</button><button class="primary" type="submit">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="appearance-dialog" class="view-dialog" aria-labelledby="appearance-title">
+    <form id="appearance-form">
+      <h2 id="appearance-title">Sky graphics</h2>
+      <label>Minimum elevation · °<input id="sky-mask-elevation" type="number" min="0" max="90" step="any" required></label>
+      <p class="option-help subtle">Shared with Filters. Passes start and end at this elevation.</p>
+      <label>Color by
+        <select name="color">
+          <option value="sunlight">Sunlight</option><option value="orbit">Orbit class</option><option value="speed">Relative speed</option><option value="rangeRate">Approach or recession</option>
+          <option value="owner">Country or organization</option><option value="purpose">Published purpose</option><option value="type">Object type</option>
+        </select>
+      </label>
+      <p id="color-help" class="option-help subtle"></p>
+      <label>Size by
+        <select name="size">
+          <option value="standard">Original sky style</option><option value="equal">Equal size</option><option value="speed">Relative speed</option>
+          <option value="range">Distance from observer</option><option value="elevation">Elevation above horizon</option>
+        </select>
+      </label>
+      <p id="size-help" class="option-help subtle"></p>
+      <div id="sky-graphics"></div>
+      <div class="dialog-actions"><button id="reset-appearance" type="button">Reset</button><button class="primary" type="submit">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="location-dialog" aria-labelledby="location-title">
+    <form id="location-form">
+      <p class="eyebrow" id="location-context">OBSERVER</p>
+      <h2 id="location-title">Observer location</h2>
+      <div class="location-presets">
+        <button id="pick-location" type="button">Pick on Earth</button>
+        <button id="use-home" type="button">Home</button>
+        <button id="geolocate" type="button">Use device</button>
+      </div>
+      <label>Place name <input name="label" maxlength="60" placeholder="Home" required></label>
+      <div class="coordinate-fields">
+        <label>Latitude <input name="latitude" type="number" min="-90" max="90" step="any" required></label>
+        <label>Longitude <input name="longitude" type="number" min="-180" max="180" step="any" required></label>
+      </div>
+      <p id="location-error" role="alert"></p>
+      <p class="location-note">This browser remembers your observer for the sky map and access calculations.</p>
+      <div class="dialog-actions"><button id="cancel-location" type="button">Cancel</button><button id="apply-location" class="primary" type="submit">Apply</button></div>
+    </form>
+  </dialog>
+  <dialog id="objects-dialog" aria-labelledby="objects-title">
+    <div class="objects-head"><h2 id="objects-title">Above the horizon</h2><button id="close-objects" type="button" aria-label="Close satellite list">×</button></div>
+    <label>Find a satellite <input id="find-object" type="search" placeholder="Name or NORAD ID"></label>
+    <ul id="object-list"></ul>
+    <section class="orbit-shortcuts" aria-label="Fly directly to a spacecraft">
+      <p id="shortcut-note" role="status">Fly to orbit · Even below your horizon</p>
+      <button type="button" data-flight="25544">ISS</button>
+      <button type="button" data-flight="20580">Hubble</button>
+      <button type="button" data-flight="48274">Tiangong</button>
+      <button type="button" data-flight="46">GRAB-1</button>
+    </section>
+  </dialog>
+  <section id="timeline" aria-label="Timeline" hidden></section>
+  <dialog id="mission" aria-labelledby="mission-heading">
+    <header><h2 id="mission-heading">Scenarios</h2><button id="mission-close" type="button" aria-label="Close scenarios">×</button></header>
+    <div class="mission-layout">
+      <aside>
+        <button id="mission-new" type="button">＋ New scenario</button>
+        <button id="mission-return" type="button" hidden>Return to report ↗</button>
+        <button id="mission-example" type="button">Try a constellation ↗</button>
+        <button id="mission-import" type="button">↑ Import JSON</button>
+        <button id="mission-reports" type="button">Coverage reports ↗</button>
+        <input id="mission-file" type="file" accept="application/json,.json" hidden>
+        <h3>Saved locally</h3>
+        <div id="mission-saved"></div>
+        <button id="mission-leave" type="button" hidden>Leave scenario</button>
+      </aside>
+      <div class="mission-page">
+        <div id="mission-home">
+          <label>Scenario name<input id="mission-name" maxlength="80" required></label>
+          <div class="mission-dates">
+            <label>Start · UTC<input id="mission-start" type="datetime-local" step="0.001" required></label>
+            <label>Stop · UTC<input id="mission-end" type="datetime-local" step="0.001" required></label>
+          </div>
+          <div class="mission-tabs" role="group" aria-label="Scenario data">
+            <button id="mission-objects" type="button" aria-pressed="true">Spacecraft</button>
+            <button id="mission-points" type="button" aria-pressed="false">Targets</button>
+            <button id="mission-study" type="button" aria-pressed="false">Coverage</button>
+          </div>
+          <div id="mission-fleet">
+            <div class="mission-row">
+              <input id="mission-search" type="search" placeholder="Find by name or NORAD ID" aria-label="Find a spacecraft to pin" autocomplete="off">
+              <button id="mission-pin" type="button">Pin selected</button>
+            </div>
+            <div id="mission-matches"></div>
+            <div id="mission-records"></div>
+            <div class="mission-actions">
+              <button id="mission-design" type="button">＋ Design spacecraft</button>
+              <button id="mission-refresh" type="button">Update elements</button>
+            </div>
+            <p class="mission-help">Pin an orbit to keep its exact elements while the live catalog updates. Select a pinned name to focus it.</p>
+          </div>
+          <div id="mission-locations" hidden>
+            <div id="mission-targets"></div>
+            <div class="mission-actions"><button id="mission-target" type="button">＋ Add target</button><button id="mission-pick" type="button">Pick on Earth</button></div>
+            <p class="mission-help">A scenario has its own observing points. Your saved home stays unchanged.</p>
+          </div>
+          <div id="mission-study-options" hidden>
+            <div class="def-toolbar">
+              <select id="study-definitions" aria-label="Coverage definitions"></select>
+              <button id="study-new" type="button">＋ New</button>
+              <button id="study-copy" type="button">Duplicate</button>
+              <button id="study-remove" type="button" title="Remove this definition from the draft">Remove</button>
+              <button id="study-run" type="button">Run coverage ↗</button>
+            </div>
+            <div class="def-body">
+            <section>
+            <label>Coverage definition<input maxlength="72" id="study-name"></label>
+            <details id="def-scope"><summary id="study-scope"></summary>
+              <div class="def-assets">
+                <div><label><input type="checkbox" id="study-all-assets">All spacecraft</label><div id="study-assets"></div></div>
+                <div><label><input type="checkbox" id="study-all-targets">All targets</label><div id="study-targets"></div></div>
+              </div>
+              <label><input type="checkbox" id="study-window" checked>Use scenario times</label>
+              <div id="study-interval" hidden><label>Start · UTC<input id="study-start" type="datetime-local" step=".001"></label>
+                <label>Stop · UTC<input id="study-end" type="datetime-local" step=".001"></label></div>
+            </details>
+            <div class="study-fields">
+              <label>Study area<select id="study-area"><option value="points">Targets only</option><option value="global">Global grid</option><option value="polygon">Polygon grid</option></select></label>
+              <label>Pointing<select id="study-attitude"><option value="nadir">Nadir</option><option value="track">Track target</option><option value="inertial">Fixed in TEME</option><option value="solar">Toward Sun</option></select></label>
+              <label>Half-cone · °<input type="number" id="study-cone" step="any" min="0.01" max="90" value="90"></label>
+              <label>Min elevation · °<input type="number" id="study-mask" step="any" min="0" max="89.9999"></label>
+              <label>Station limits<select id="study-stations" aria-describedby="study-station-help"><option value="independent">Independent</option><option value="inherit">Inherit for targets</option></select></label>
+              <label title="Minimum simultaneous spacecraft needed to count a contact">Required count<input type="number" id="study-required" min="1"></label>
+              <label>Target light<select id="study-day"><option value="any">Any</option><option value="day">Day</option><option value="night">Night</option></select></label>
+              <label>Spacecraft light<select id="study-light"><option value="any">Any</option><option value="sunlight">Full sun</option><option value="penumbra">Penumbra</option><option value="eclipse">Eclipse</option></select></label>
+            </div>
+            <div id="study-grid" hidden>
+              <div class="study-fields">
+                <label>Grid timing<select id="study-mode"><option value="sampled">Sampled</option><option value="refined">Refined events</option></select></label>
+                <label>Cell size · °<input type="number" id="study-spacing" min=".05" max="90" step="any" value="1" aria-describedby="study-estimate"></label>
+                <label><span id="study-step-label">Grid step · s</span><input type="number" id="study-step" min="1" max="600" step="1" value="60"></label>
+                <label title="Also calculate the mean at a different time step and twice the grid spacing"><input type="checkbox" id="study-sense"> Test resolution</label>
+              </div>
+              <label id="study-ring" hidden>Boundary · longitude, latitude in degrees per line
+                <textarea id="study-polygon" rows="4" spellcheck="false" placeholder="-125, 25&#10;-65, 25&#10;-65, 50&#10;-125, 50"></textarea>
+              </label>
+            </div>
+            <p id="study-station-help" class="mission-help" role="status"></p>
+            <p id="study-tip" class="mission-help"></p>
+            </section>
+            <section>
+              <div class="mission-row"><h3>Figures of merit</h3><button type="button" id="study-add-figure">＋ Figure</button></div>
+              <div id="study-figures"></div>
+              <p class="mission-help">The first figure sets the initial map. Grid statistics use cell area. Target-only studies weight points equally.</p>
+              <details id="study-trade-options"><summary>Trade study</summary>
+                <label>Vary one parameter<select id="study-parameter"></select></label>
+                <label>Values · comma separated<input id="study-values" placeholder="45, 60, 75" maxlength="400"></label>
+                <button type="button" id="study-trade">Run trade ↗</button>
+                <p class="mission-help" id="study-trade-note"></p>
+              </details>
+            </section>
+            </div>
+          </div>
+          <div class="mission-row mission-mask">
+            <label>Timeline elevation <select id="mission-elevation"></select></label>
+            <label><input id="mission-camera" type="checkbox" checked> Save current view</label>
+          </div>
+          <div class="mission-actions">
+            <button id="mission-save" type="button" class="mission-primary">Start scenario</button>
+            <button id="mission-copy" type="button">Save a copy</button>
+            <button id="mission-export" type="button">Export JSON ↓</button>
+          </div>
+          <label class="mission-consent"><input id="mission-private" type="checkbox"> Include target coordinates, camera and study data in export</label>
+        </div>
+        <div id="mission-detail" hidden></div>
+        <p id="mission-status" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

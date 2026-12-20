@@ -1,0 +1,90 @@
+{
+  "scenario": {
+    "name": "Tidewatch · Chesapeake delivery",
+    "start": 1797292800000,
+    "end": 1797465600000,
+    "mask": 0,
+    "epoch": 1797292800000
+  },
+  "recipe": {
+    "version": 1,
+    "method": "optimize",
+    "samples": 6,
+    "seed": 404,
+    "stepSeconds": 30,
+    "dimensions": [
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "key": "altitudeKm",
+        "values": [
+          460,
+          480
+        ]
+      },
+      {
+        "node": "sat:3496317367",
+        "key": "seq4074145133_altitudeKm",
+        "values": [
+          505,
+          540
+        ]
+      },
+      {
+        "node": "sat:3496317367",
+        "key": "force_cd",
+        "min": 2,
+        "max": 2.7
+      },
+      {
+        "node": "instrument-0d7e860dde4e-cone",
+        "key": "halfCone",
+        "min": 8,
+        "max": 29
+      },
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "key": "delivery_rateMbps",
+        "values": [
+          8,
+          16
+        ]
+      }
+    ],
+    "metrics": [
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "stat": "figure:figure-1",
+        "direction": "max"
+      },
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "stat": "figure:figure-5",
+        "direction": null,
+        "relation": "lte",
+        "threshold": 1800
+      },
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "stat": "fuelUsedKg",
+        "direction": null,
+        "relation": "lte",
+        "threshold": 6.1
+      },
+      {
+        "node": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+        "stat": "minReserveKg",
+        "direction": null,
+        "relation": "gte",
+        "threshold": 15,
+        "limits": [
+          {
+            "relation": "lte",
+            "threshold": 18
+          }
+        ]
+      }
+    ],
+    "minValid": 100,
+    "continueOnError": true
+  }
+}

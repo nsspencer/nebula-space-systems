@@ -1,0 +1,22 @@
+{
+  "source": "ESA Swarm Level 1B SC_xDYN 0601, 1 March 2024 UTC",
+  "assumptions": "Along-track positive face projection. Solar area times Cr from mean sunlit pressure acceleration with nominal 1 au flux.",
+  "objects": {
+    "SWA": {
+      "url": "https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level1b/Latest_baselines/SC_xDYN/Sat_A/SW_OPER_SC_ADYN_1B_20240301T000000_20240301T235959_0601.CDF.ZIP",
+      "sha256": "9253a3104bea1aa63b30395c143517da13ee9e77b270a6b9fe5bd6ea3eca01e5",
+      "medianMassKg": 383.661,
+      "medianProjectedAreaM2": 1.118,
+      "meanApproxCrAreaM2": 4.7903,
+      "sunlitCount": 54789
+    },
+    "SWB": {
+      "url": "https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level1b/Latest_baselines/SC_xDYN/Sat_B/SW_OPER_SC_BDYN_1B_20240301T000000_20240301T235959_0601.CDF.ZIP",
+      "sha256": "f10fb6eac33c0f71c7105abeabbdc054afd67db97515c5eefe5ad58ff9cc5055",
+      "medianMassKg": 414.086,
+      "medianProjectedAreaM2": 1.151,
+      "meanApproxCrAreaM2": 4.51822,
+      "sunlitCount": 86400
+    }
+  }
+}

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as lib from 'satellite.js';
+import {createVehicle} from '../public/vehicles.mjs';
+import {estimateOrbit,estimatedOrbitRecord} from '../public/orbit-estimation.mjs';
+import {estimateTool,estimationTables} from '../public/automation-estimate.mjs';
+import {circle,epoch as start} from './campaign-case.mjs';
+
+const trial=createVehicle({...circle.spec,id:'3000000415',name:'Trial',perigeeKm:550.05},lib);
+const reference=createVehicle({...circle.spec,id:'3000000416',name:'Truth'},lib);
+const request={trial,reference,start,end:start+7200000,stepSeconds:60,cutoff:start+3600000};
+test('Formal parameter covariance, held-out epochs and insertion match the Studio model',()=>{
+  const result=estimateOrbit({...request,fit:['state']},lib);
+  const record=estimatedOrbitRecord(result),metadata=record[16].positionFit;
+  assert.equal(record[1],'Trial · estimate');
+  assert.equal(metadata.original,trial[1]);
+  assert.equal(metadata.source,reference[1]);
+  assert.equal(metadata.cutoff,request.cutoff);
+  assert.equal(metadata.arcStart,start);
+  assert.equal(metadata.testEnd,request.end);
+  assert.equal(metadata.prediction.count,60);
+  assert.deepEqual(metadata.covariance,result.fit.covariance);
+  const tables=estimationTables(result);
+  assert.deepEqual(tables.map(t=>t.id),estimateTool().inputSchema.properties.table.enum);
+  const get=id=>Array.from(tables.find(t=>t.id===id).rows);
+  const residuals=get('residuals');
+  assert.equal(residuals[60].arc,'training');
+  assert.equal(residuals[61].arc,'prediction');
+  assert.equal(residuals[61].solutionAlongM,result.samples[61].solution[2]);
+  assert.equal(residuals[61].sigmaNormalM,result.samples[61].sigma[2]);
+  assert.equal(get('covariance').length,36);
+  const inserted=estimateOrbit({...request,trial:record,start:request.cutoff+60000},lib);
+  assert.equal(inserted.prediction.initial,result.prediction.solution);
+  metadata.covariance[0][0]=-1;
+  assert.ok(result.fit.covariance[0][0]>0);
+  assert.equal(trial[16].positionFit,undefined);
+});
+test('Compare-only jobs do not invent fit evidence or produce insertion proposals',()=>{
+  const result=estimateOrbit(request,lib);
+  assert.throws(()=>estimatedOrbitRecord(result),/completed position fit/);
+  const tables=estimationTables(result);
+  assert.equal(tables[0].rows[0].arc,'comparison');
+  assert.equal(tables[0].rows[0].solutionRmsM,null);
+  assert.equal(tables[1].columns.some(c=>c.id==='solutionRadialM'),false);
+  assert.ok(tables.slice(2).every(t=>!t.rows.length));
+});

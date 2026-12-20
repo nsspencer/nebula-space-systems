@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-ray",
+          "before": "2624b22bb74ef20b21a2e4d45a1be6933a6f61210be8c38304a6ffe3e42610b2",
+          "after": {
+            "id": "instrument-e78112cc13e9-ray",
+            "name": "Recovered multispectral camera · Nadir direction to Earth center",
+            "op": "vector",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "from": "sat:3828690052",
+              "to": "earth"
+            },
+            "type": "vector"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-command",
+          "before": "22ace9bc80510ded5c2184c6a745e0d90004a54c88cc7b880c0ee8c4e8689348",
+          "after": {
+            "id": "instrument-e78112cc13e9-command",
+            "name": "Recovered multispectral camera · Primary direction",
+            "op": "pointing",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "law": "nadir"
+            },
+            "refs": {
+              "satellite": "sat:3828690052",
+              "target": "earth"
+            },
+            "type": "vector"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-guide",
+          "before": "22d9b5d25f18722362f778f3e47fa0c007c0bc58e5208ad7cac223169f34a025",
+          "after": {
+            "id": "instrument-e78112cc13e9-guide",
+            "name": "Recovered multispectral camera · Roll reference",
+            "op": "axis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "x",
+              "frame": "LVLH"
+            },
+            "refs": {
+              "object": "sat:3828690052"
+            },
+            "type": "vector"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-axis",
+          "before": "32977bd38898f016167301117906e3ec868641acde29710ddbace96d0d81f42e",
+          "after": {
+            "id": "instrument-e78112cc13e9-axis",
+            "name": "Recovered multispectral camera · Boresight",
+            "op": "mountAxis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "z",
+              "clockDeg": 0,
+              "gimbalDeg": 0,
+              "rollDeg": 0,
+              "tiltDeg": 0
+            },
+            "refs": {
+              "direction": "instrument-e78112cc13e9-ray",
+              "primary": "instrument-e78112cc13e9-command",
+              "reference": "instrument-e78112cc13e9-guide"
+            },
+            "type": "vector"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-horizontal",
+          "before": "cfc4d61d85ab29eda68591fd7f59d1058a0822a9e37c84dc66447f29bfa69045",
+          "after": {
+            "id": "instrument-e78112cc13e9-horizontal",
+            "name": "Recovered multispectral camera · Instrument +X",
+            "op": "mountAxis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "x",
+              "clockDeg": 0,
+              "gimbalDeg": 0,
+              "rollDeg": 0,
+              "tiltDeg": 0
+            },
+            "refs": {
+              "direction": "instrument-e78112cc13e9-ray",
+              "primary": "instrument-e78112cc13e9-command",
+              "reference": "instrument-e78112cc13e9-guide"
+            },
+            "type": "vector"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-cone",
+          "before": "846a196e6ddc4e24dd3b7a73bb19387905ca10d0d2d835066e0ae00aa3fa050e",
+          "after": {
+            "id": "instrument-e78112cc13e9-cone",
+            "name": "Recovered multispectral camera · Inside field",
+            "op": "instrumentField",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "halfCone": 5,
+              "halfHeight": 16,
+              "profile": "0,20; 90,10; 180,20; 270,10",
+              "shape": "rectangle"
+            },
+            "refs": {
+              "boresight": "instrument-e78112cc13e9-axis",
+              "direction": "instrument-e78112cc13e9-ray",
+              "reference": "instrument-e78112cc13e9-horizontal"
+            },
+            "type": "condition"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-visible",
+          "before": "aa83b80b53d9e369375fbb9d6a2d97db11f2eb4f856732220d14fe8ad5788dff",
+          "after": {
+            "id": "instrument-e78112cc13e9-visible",
+            "name": "Recovered multispectral camera · Nadir surface visibility",
+            "op": "nadirAccess",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "mask": 0,
+              "maxRangeKm": 0
+            },
+            "refs": {
+              "satellite": "sat:3828690052"
+            },
+            "type": "condition"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-pointing",
+          "before": "048936332734bf0657904ad4d3f5014c2fc1f31b6ec4753457aa59e376b36437",
+          "after": {
+            "id": "instrument-e78112cc13e9-pointing",
+            "name": "Recovered multispectral camera · Pointed and visible",
+            "op": "and",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "a": "instrument-e78112cc13e9-cone",
+              "b": "instrument-e78112cc13e9-visible"
+            },
+            "type": "interval"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-angle",
+          "before": "d73391bd2938205b00496439689873c8b50850ce4d94cef3cb83d98e7390c183",
+          "after": {
+            "id": "instrument-e78112cc13e9-angle",
+            "name": "Recovered multispectral camera · Off-axis angle",
+            "op": "angle",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "a": "instrument-e78112cc13e9-axis",
+              "b": "instrument-e78112cc13e9-ray"
+            },
+            "type": "scalar"
+          }
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9",
+          "before": "2b0e0acffdbc27993a674ebd3df88e32ec4ed25927ffd3e16e7cfdddd09b8eba",
+          "after": {
+            "device": {
+              "availability": "",
+              "command": "",
+              "kind": "sensor",
+              "law": "nadir",
+              "parent": "sat:3828690052",
+              "reference": "",
+              "target": "earth"
+            },
+            "id": "instrument-e78112cc13e9",
+            "name": "Recovered multispectral camera",
+            "op": "minDuration",
+            "params": {
+              "seconds": 0
+            },
+            "refs": {
+              "source": "instrument-e78112cc13e9-pointing"
+            },
+            "type": "interval"
+          }
+        }
+      ]
+    }
+  ]
+}

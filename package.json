@@ -1,0 +1,33 @@
+{
+  "name": "orbital-field",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fixtures": "node validation/prepare-fixtures.mjs",
+    "pretest": "npm run fixtures",
+    "pretest:release": "npm run fixtures",
+    "test": "node validation/release-check.mjs --unit",
+    "test:release": "node validation/release-check.mjs",
+    "test:navigation": "node validation/release-check.mjs --navigation",
+    "start": "node server.mjs",
+    "lan": "node server.mjs --lan",
+    "refresh-labels": "node build-metadata.mjs",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "5.2.11",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "astronomy-engine": "2.1.19",
+    "csv-parse": "6.1.0",
+    "h5wasm": "0.11.1",
+    "satellite-bulk": "npm:satellite.js@7.2.0",
+    "satellite.js": "6.0.1",
+    "sharp": "0.35.6",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "playwright-core": "1.66.0"
+  }
+}

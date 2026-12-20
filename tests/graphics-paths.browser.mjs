@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {guardGraphics} from './guard-graphics.mjs';
+guardGraphics(import.meta.url);
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+import {launchOptions,livePage,globeReady} from './live-navigation-fixture.mjs';
+import {mkdir} from 'node:fs/promises';
+const dir=process.env.ORBITAL_TEST_OUTPUT||'.orbital-cache/graphics-paths';
+await mkdir(dir,{recursive:true});
+const server=await start({port:0,host:'127.0.0.1',offline:true});
+let browser,page;
+const errors=[];
+try{
+  browser=await chromium.launch(launchOptions);page=await livePage(browser);
+  page.setDefaultTimeout(16000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',e=>{if(e.type()==='error'&&!e.text().startsWith('Failed to load resource'))errors.push(e.text().slice(0,320));});
+  const l=s=>page.locator(s),form=l('#st-window'),live=l('#live-graphics');
+  const shot=name=>page.screenshot({path:dir+'/'+name+'.png'});
+  const add=async host=>{
+    await host.locator('summary').filter({hasText:'Propagated paths'}).click();
+    await host.getByText('＋ Add path').click();
+    return key=>host.locator('[name="path-'+key+'"]').last();
+  };
+  const pathPixels=async()=>{
+    await l('.of-paths').waitFor();
+    await page.waitForFunction(()=>{
+      const layer=document.querySelector('.of-path-progress');
+      return layer.hidden||layer.textContent.includes('unavailable');
+    });
+    assert.equal(await l('.of-path-progress').isVisible(),false,await l('.of-path-progress').innerText());
+    const n=await l('.of-paths').evaluate(canvas=>{
+      const bytes=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      let count=0;for(let i=3;i<bytes.length;i+=4)if(bytes[i]>12)count++;return count;
+    });
+    console.log('Nonempty path pixels',n);assert.ok(n>250);
+  };
+  await page.goto(server.url+'/?sat=25544',{waitUntil:'domcontentloaded'});
+  await globeReady(page);
+  await l('#map-options').click();
+  const field=await add(live);
+  await field('past').fill('1.25');await field('future').fill('2');
+  await field('frame').selectOption('ECEF');
+  await field('nodes').check();await field('projections').check();
+  await l('#layer-close').click();await pathPixels();await shot('live-paths');
+  await page.goto(server.url+'/?studio=aurora',{waitUntil:'domcontentloaded'});
+  await l('#st-views').click({timeout:45000});
+  const pick=await add(form);
+  await pick('target').selectOption('fleet');await pick('frame').selectOption('ECI');
+  const events=await pick('highlight').locator('option').allTextContents();
+  console.log('Path highlight options',events.slice(0,8));
+  assert.ok(events.length>1);
+  await pick('highlight').selectOption({index:1});
+  await pick('plane').check();await pick('nodes').check();
+  await pick('past').fill('0.35');await pick('future').fill('0.65');await pick('gradient').check();
+  await shot('path-settings');
+  await form.locator('summary').filter({hasText:'Vectors & geometry'}).click();
+  const geo=key=>form.locator('[name="geo-'+key+'"]').last();
+  await form.getByText('＋ Add geometry').click();
+  await geo('origin').selectOption('sat:3000000010');
+  await geo('frame').selectOption('LVLH');await geo('km').fill('2000');
+  await form.getByText('＋ Add geometry').click();
+  await geo('kind').selectOption('vector');await geo('origin').selectOption('sat:3000000010');
+  await geo('source').selectOption('direction');await geo('km').fill('2400');
+  await form.getByText('＋ Add geometry').click();
+  await geo('kind').selectOption('cone');await geo('origin').selectOption('sat:3000000010');await geo('source').selectOption('@nadir');
+  await geo('degrees').fill('48');await geo('km').fill('1500');await shot('geometry');
+  await form.getByText('＋ Add geometry').click();
+  await geo('kind').selectOption('polyline');await geo('origin').selectOption('sat:3000000010');
+  await geo('vertices').fill('0,0,0\n800,300,0\n800,-300,0');
+  await geo('closed').check();await geo('frame').selectOption('RIC');
+  await form.locator('[type=submit]').click();await pathPixels();await shot('globe-paths');
+  await l('#st-add-map').click();await form.locator('summary').filter({hasText:'Propagated paths'}).click();
+  assert.equal(await pick('target').inputValue(),'fleet');
+  assert.ok(await pick('highlight').inputValue());
+  assert.equal(await geo('kind').inputValue(),'polyline');
+  await pick('past').fill('1');await pick('future').fill('1.5');await pick('dash').selectOption('solid');
+  await form.locator('[type=submit]').click();await l('#world-map').waitFor();
+  await pathPixels();await shot('map-paths');
+  assert.deepEqual(errors,[]);
+}catch(e){console.error(errors);if(page)await page.screenshot({path:dir+'/paths-error.png'});throw e;}
+finally{await browser?.close();await server.close();}

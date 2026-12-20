@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000419",
+      "spec": {
+        "name": "Bluewater GEO",
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "propagator": "two-body",
+        "perigeeKm": 35786.033,
+        "inclination": 0.5,
+        "raan": 64,
+        "anomaly": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:azores",
+      "spec": {
+        "label": "Azores terminal",
+        "latitude": 37.74,
+        "longitude": -25.67,
+        "heightKm": 0.03
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "relay-look",
+      "spec": {
+        "name": "Azores elevation",
+        "op": "elevation",
+        "refs": {
+          "from": "point:azores",
+          "to": "sat:3000000419"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "relay-dist",
+      "spec": {
+        "name": "Relay slant range",
+        "op": "range",
+        "refs": {
+          "from": "point:azores",
+          "to": "sat:3000000419"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "relay-range",
+      "spec": {
+        "name": "Relay geometry",
+        "channels": [
+          "relay-look",
+          "relay-dist"
+        ],
+        "stepSeconds": 900
+      }
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3000000419",
+          "before": "0e727c493e09d3c8e44ecfb0a3fd8bb749cf582cbcfca93a1792f1b9e058596d",
+          "after": [
+            "3000000419",
+            "Bluewater inclined",
+            1797292800000,
+            1.002737896299777,
+            0,
+            3.2,
+            64,
+            0,
+            0,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "GEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "auto",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 0,
+                "anomalyType": "mean",
+                "apogeeKm": 35786.033,
+                "argument": 0,
+                "inclination": 3.2,
+                "perigeeKm": 35786.033,
+                "raan": 64,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "auto",
+              "propagator": "two-body",
+              "provider": "Two-body · Kepler",
+              "start": 1797292800000,
+              "timeScale": "UTC"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "graphics": {
+          "sat:3000000419": {
+            "globe": {
+              "size": 12
+            }
+          }
+        }
+      }
+    }
+  ]
+}

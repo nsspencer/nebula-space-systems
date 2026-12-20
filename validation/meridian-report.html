@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian · Station placement study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081420;color:#f1f6f7;font:16px/1.54 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:0 auto;padding:36px clamp(15px,4vw,50px) 65px}
+header,section{border-bottom:1px solid #30495b;padding:0 0 25px;margin:0 0 29px}
+h1,h2{font-family:Georgia,serif;font-weight:400;text-wrap:balance;line-height:1.1}
+h1{font-size:clamp(36px,4.7vw,57px);letter-spacing:-.03em;margin:12px 0 18px}h2{font-size:31px;margin:6px 0 15px}
+p{color:#c1d2df;margin:10px 0 14px;max-width:92ch}b,strong{color:#fff}
+.eyebrow{font:13px/1.6 ui-monospace,monospace;text-transform:uppercase;color:#ffcb82;letter-spacing:.1em}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:16px;margin:23px 0 0}
+.stats strong{display:block;font:normal 32px Georgia;color:#8be9d6;margin-bottom:4px}small,.stats{color:#a8bfd0;font-size:14px}
+.plot{border:1px solid #233e52;border-radius:8px;background:#0b1d2d;padding:14px;margin:12px 0}
+svg{display:block;width:100%;height:auto}svg text{font:14px system-ui;fill:#c1d2df}
+input{accent-color:#76dbc9;width:100%;cursor:pointer}label{color:#c1d2df}output{color:#89ebd5}
+.key{display:flex;gap:20px;flex-wrap:wrap;font-size:14px}.prev{color:#ffc37c}.new{color:#82eed6}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font-size:15px;white-space:nowrap}
+th,td{border-bottom:1px solid #243b4d;padding:9px 10px}th{color:#afc6d9;font-size:13px;font-weight:500}
+th:first-child,td:first-child{text-align:left}tr.winner{color:#8debd5;background:#102f32}
+a{color:#8ddfff}footer{color:#9ab1c3;font-size:14px}code{color:#bcdeef}
+@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.stats strong{font-size:24px}.plot{padding:8px}.scroll svg{min-width:640px}}
+@media print{body{print-color-adjust:exact}section,.plot,table{break-inside:avoid}main{padding:15px}input{display:none}}
+</style>
+<main>
+<header><div class="eyebrow">Meridian &nbsp; / &nbsp; Ground segment &nbsp; / &nbsp; 04 h simulation</div>
+<h1>Earlier contacts recovered every late delivery</h1>
+<p>Moving the simulated Arc 2 terminal to <b>37°S, 175°E</b> opened two earlier downlink windows. With the same five stations, 9 Mbit/s link and 40-minute deadline, the revised network met all eight requirements, all budgets and all engineering checks on every fresh draw.</p>
+<div class="stats"><div><strong>2,048 / 2,048</strong>North site passes</div><div><strong style="color:#ffc37c">1,733 / 2,048</strong>Previous site passes</div><div><strong>50 / 52</strong>On time on every new run</div><div><strong>42 / 52</strong>Minimum to meet 80%</div></div>
+</header>
+<section><div class="eyebrow">01 &nbsp; / &nbsp; Validation</div><h2>How long can ground processing take?</h2>
+<p>The vertical axis counts products delivered on time. The two series are offset slightly where they overlap. Each pair shares the same weather, battery charge, clock bias and clock noise. Move the slider to inspect longer delays.</p>
+<div class="plot"><div class="key"><span class="new">● &nbsp; North site</span><span class="prev">● &nbsp; Previous site</span><span>– – &nbsp; 42-product minimum</span></div>
+<div class="scroll"><svg viewBox="0 0 936 270" role="img" aria-label="On-time counts plotted by processing delay for both sites. North stays at 50. The previous site falls to 34.">
+<g id="axes"></g><g id="scatter"></g><g id="gate"></g></svg></div>
+<label for="delay">Show delays of at least <output id="seconds">15 s</output></label>
+<input type="range" id="delay" min="15" max="895" step="5" value="15">
+<output aria-live="polite" id="readout"></output></div>
+<p>North improved delivery on <b>690</b> pairs, tied on 1,358 and lost none. The two uncaptured requests, 32 and 42 in the failure replays, fell outside the instrument view. Every request stays in the denominator.</p>
+</section>
+<section><div class="eyebrow">02 &nbsp; / &nbsp; Failure analysis</div><h2>Five failures, two contact gaps</h2>
+<div class="scroll"><table><thead><tr><th>Trial</th><th>Weather loss</th><th>Processing</th><th>Late</th><th>Previous on time</th><th>North on time</th><th>North min. slack</th></tr></thead><tbody id="diagnosis"></tbody></table></div>
+<p>The first useful contacts after the gaps moved from +4,510 to +3,460 seconds and from +10,500 to +9,340 seconds. In trial 3, product 10 originally arrived <b>296 s late</b>. With the new station it arrived <b>752 s early</b>. All five replays still captured 50 products.</p>
+<p>Resetting only ground processing to 45 s recovered all five failures. Resetting only weather loss to 5% recovered none. Changing initial charge or clock bias separately also recovered none. The candidate keeps the original processing range of 15 to 900 seconds.</p>
+</section>
+<section><div class="eyebrow">03 &nbsp; / &nbsp; Design selection</div><h2>Seven configurations on the original 32 draws</h2>
+<div class="scroll"><table><thead><tr><th>Design</th><th>Change</th><th>Passes</th><th>Worst on time</th><th>Mean on time</th><th>Mean latency*</th></tr></thead><tbody id="choices"></tbody></table></div>
+<p><small>*Average of the trial means for on-time products. Late and missed products are excluded from latency. Use the pass count and worst delivery first. North and Central tied there, then North won by about 32 s in mean latency.</small></p>
+<p>The scheduled relay adds a 2 Mbit/s service window at +4,000 to +4,500 s. Each site alternative replaces Arc 2 at 48°S, 85°W and keeps its 6° mask. Station locations are hypothetical. Site availability, cost and actual license or link feasibility require separate assessment.</p>
+</section>
+<section><div class="eyebrow">04 &nbsp; / &nbsp; Evidence and limits</div><h2>What the validation establishes</h2>
+<p>The 2,048 independent pairs used a frozen design and a SHA-256 counter stream for input draws and clock noise. Charge spans 65–90%, clock bias is normal with mean 0.015 ppb and standard deviation 0.010 ppb, and weather loss spans 0–35%. Processing and weather share the original ground factor. These runs share the same trajectory, start time and 52 requests.</p>
+<p>Zero observed failures gives a <b>99.85% one-sided 95% lower confidence bound</b> on pass probability under the simulated distribution. Studio also reports the two-sided Wilson interval of 99.81–100%. Other orbits, seasons, station outages and hardware failures may produce different outcomes.</p>
+<p>In a separate stress test at 35% weather loss, 900 s processing, 65% initial charge and 0.045 ppb bias, North delivered 50 and the previous site delivered 34 at steps of 10, 5, 2 and 1 s. Minimum deadline margin for captured products at North was about four minutes.</p>
+</section>
+<footer>Orbital Field Studio &nbsp; · &nbsp; Meridian 01 &nbsp; · &nbsp; 15 Dec 2026, 00:00–04:00 UTC &nbsp; · &nbsp; Synthetic study<br>
+<a href="meridian-selected.json">Selected project</a> &nbsp; · &nbsp; <a href="meridian-site-trade.json">Trade project</a> &nbsp; · &nbsp; <a href="meridian-holdout.json">Validation project</a> &nbsp; · &nbsp; <a href="validation-pairs.csv">Paired trials</a></footer>
+</main>
+<script>
+const {pairs,diagnosis,choices}=__DATA__;
+const $=id=>document.getElementById(id);
+const x=v=>50+v*865/900,y=v=>20+(52-v)*10;
+const line=(x1,y1,x2,y2,stroke,dash='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-dasharray="'+dash+'"/>';
+const label=(a,b,t)=>'<text x="'+a+'" y="'+b+'" text-anchor="middle">'+t+'</text>';
+let axes='';
+for(let i=0;i<=900;i+=150)axes+=label(x(i),240,i)+line(x(i),20,x(i),220,'#243f53');
+for(const i of [34,38,42,46,50])axes+=label(23,y(i)+5,i)+line(50,y(i),915,y(i),i===42?'#b6c4cf':'#243f53',i===42?'5 5':'');
+$('axes').innerHTML=axes+label(480,264,'Ground processing delay (seconds)');
+const dot=(a,b,color)=>'<circle cx="'+x(a).toFixed(2)+'" cy="'+y(b)+'" r="2.4" fill="'+color+'" opacity=".58"/>';
+$('scatter').innerHTML=pairs.map(([d,p,n])=>dot(d,p===n?p-.26:p,'#ffc37c')+dot(d,p===n?n+.26:n,'#82eed6')).join('');
+function show(){
+ const d=Number($('delay').value),a=pairs.filter(r=>r[0]>=d);
+ $('gate').innerHTML='<rect x="49" y="18" width="'+(x(d)-49)+'" height="202" fill="#0b1d2d" opacity=".83"/>'+line(x(d),17,x(d),219,'#8ddfff','3 5');
+ $('seconds').textContent=d+' s';
+ $('readout').textContent=a.length.toLocaleString('en-US')+' pairs · North passed '+a.filter(r=>r[2]>=42).length.toLocaleString('en-US')+' · Previous passed '+a.filter(r=>r[1]>=42).length.toLocaleString('en-US');
+}
+$('delay').oninput=show;show();
+function table(id,rows){$(id).innerHTML=rows.map(row=>'<tr class="'+(row[0]==='North site'?'winner':'')+'">'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}
+table('diagnosis',diagnosis);table('choices',choices);
+</script></html>

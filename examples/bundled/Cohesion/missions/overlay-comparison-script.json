@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "controls": [
+          {
+            "action": "overlay",
+            "key": "overlay-aa79b02d60eb",
+            "reports": [
+              "coarse",
+              "fine"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

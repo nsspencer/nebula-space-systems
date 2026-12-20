@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "field-2c041d67ff2f",
+          "before": null,
+          "after": {
+            "id": "field-2c041d67ff2f",
+            "name": "Station elevation · rad",
+            "op": "convertUnit",
+            "params": {
+              "unit": "rad"
+            },
+            "provider": true,
+            "refs": {
+              "value": "elevation"
+            },
+            "type": "scalar"
+          },
+          "index": 12
+        }
+      ]
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "display": {
+              "textVisible": true
+            },
+            "appendBlocks": [
+              {
+                "text": "Atlantic elevation  {value:field-2c041d67ff2f} {unit:field-2c041d67ff2f}",
+                "anchor": "bottom-left",
+                "precision": 5,
+                "ink": "#e3f6ff"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

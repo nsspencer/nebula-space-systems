@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000770",
+      "spec": {
+        "kind": "ideal",
+        "name": "Solar observatory",
+        "epoch": 1797292800000,
+        "perigeeKm": 590,
+        "inclination": 97.6,
+        "attitude": "solar",
+        "solarReference": "apparent",
+        "attitudeProgram": {
+          "version": 1,
+          "rules": [
+            {
+              "kind": "spinSun",
+              "spin": 1.5,
+              "stop": 600
+            },
+            {
+              "kind": "sunNadir",
+              "solarReference": "precision",
+              "start": 600,
+              "stop": 1200
+            },
+            {
+              "kind": "target",
+              "target": "sun",
+              "access": "always",
+              "start": 1200,
+              "stop": 1800
+            },
+            {
+              "kind": "align",
+              "align": "sun",
+              "constrain": "normal",
+              "start": 1800,
+              "stop": 2400
+            },
+            {
+              "kind": "solar",
+              "solarReference": "geometric",
+              "start": 2400,
+              "stop": 3000
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+import {session} from './cohesion-session.mjs';
+import assert from 'node:assert/strict';
+
+await session(import.meta.url,'recover',async({load,record,l,page,click,fill,preview,snap,button,finish,project})=>{
+  await load('coast-project.json');
+  const sensor=l('#st-list [data-key^="instrument-"]').filter({hasText:'Estuary imager'}).first();
+  await sensor.click();
+  const edit=()=>click('.sd-inspect-edit'),dev='#sd-device',name=l(dev+' [name=name]');
+  await click('#st-save');await l('#st-status').filter({hasText:/Saved/}).waitFor();
+  await edit();await fill(dev,{name:'Recovered multispectral camera',halfCone:5});
+  await l(dev+' [aria-label^="Minimize"]').click();
+  await edit();assert.equal(await name.inputValue(),'Recovered multispectral camera');
+  await l('#st-recovery').filter({hasText:'Draft saved'}).waitFor();
+  await snap('before');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await l('#st-create').waitFor({timeout:25000});await click('#st-drafts');
+  const restore=l('.sr-versions article').first().locator('.sr-continue').filter({hasText:'Recovered multispectral camera'});
+  await restore.waitFor();await snap('library');await restore.click();
+  await name.waitFor();assert.equal(await name.inputValue(),'Recovered multispectral camera');
+  assert.equal(await l(dev+' [name=halfCone]').inputValue(),'5');
+  assert.equal(await sensor.count(),1);
+  const script=await preview(dev,'preview');
+  await l(dev+' [aria-label^="Minimize"]').click();
+  await record();
+  await sensor.click();await edit();
+  await button(dev,'Apply changes');await l(dev).waitFor({state:'hidden'});
+  await snap('committed');
+  const rec=await finish();assert.deepEqual(rec.commands.at(-1),script.commands[0]);
+  const p=await project('project.json');
+  const field=p.lab.nodes.find(n=>n.op==='instrumentField');
+  assert.equal(field.params.halfCone,5);
+  assert.equal(p.coverageDefinitions.length,1);
+  console.log('Recovered the pending sensor edit, recorded the commit and preserved the linked survey');
+});

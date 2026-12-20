@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "scenario",
+      "spec": {
+        "name": "Survey passes"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "high-angle",
+      "spec": {
+        "name": "West above 45 degrees",
+        "op": "threshold",
+        "refs": {
+          "value": "elevation"
+        },
+        "params": {
+          "relation": "gte",
+          "threshold": 45
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "high-pass",
+      "spec": {
+        "name": "High pass at West",
+        "op": "minDuration",
+        "refs": {
+          "source": "high-angle"
+        },
+        "params": {
+          "seconds": 5
+        }
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "display": {
+              "paths": [
+                {
+                  "target": "survey",
+                  "quantity": "survey-light-time",
+                  "memberInput": "sat:3000000403",
+                  "unit": "ms",
+                  "pastColor": "#5deac0",
+                  "futureColor": "#fe9c56",
+                  "low": 1,
+                  "high": 6,
+                  "units": "minutes",
+                  "past": 3,
+                  "future": 3,
+                  "missing": "hide",
+                  "stepSeconds": 10,
+                  "width": 2.4,
+                  "fade": 0,
+                  "highlight": "high-pass",
+                  "highlightInput": "sat:3000000403",
+                  "highlightColor": "#ff64bb"
+                }
+              ]
+            }
+          },
+          {
+            "id": "surface",
+            "display": {
+              "paths": [
+                {
+                  "target": "survey",
+                  "quantity": "survey-light-time",
+                  "memberInput": "sat:3000000403",
+                  "unit": "ms",
+                  "pastColor": "#5deac0",
+                  "futureColor": "#fe9c56",
+                  "low": 1,
+                  "high": 6,
+                  "units": "minutes",
+                  "past": 3,
+                  "future": 3,
+                  "missing": "hide",
+                  "stepSeconds": 10,
+                  "width": 2.4,
+                  "fade": 0,
+                  "highlight": "high-pass",
+                  "highlightInput": "sat:3000000403",
+                  "highlightColor": "#ff64bb"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

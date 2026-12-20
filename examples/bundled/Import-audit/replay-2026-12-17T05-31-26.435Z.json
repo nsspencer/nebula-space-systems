@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Aster-RF",
+    "input": "2e3e7f85f96e0949068d72e4eb596f2a3bca0864f398a52e8c7649c3d8833e87",
+    "public": "e55b8a8d2f12c84f418c9f40e37ce5b87e7dc3173cc32943ef8d12b9493bf93d",
+    "full": "2e3e7f85f96e0949068d72e4eb596f2a3bca0864f398a52e8c7649c3d8833e87"
+  },
+  {
+    "name": "Atlantic-scenario",
+    "input": "ae0a43996b80b9388291006796e4de105f98ead6d37716c1c374ffcd9a94d4e3",
+    "public": "0df4cadd04654c19864400ef81c5e1526b17dfa9b8fcdfdad777327fe4eb929d",
+    "full": "4b71cda293bb4630e2a0316d0ed4e1aaa94f6ef0d6cd71423fe7182f56a8a139"
+  },
+  {
+    "name": "Aurora-scenario",
+    "input": "d520419441da9eaee3a5fce17daa6a5a3d609158b67cfbf5082dec01c8174f10",
+    "public": "97724e6fd8051dbe8f7cf46181d97d6a04ecfb39c3401b55d70a35ad0a5ba325",
+    "full": "3a0892d362c811b6c1bbdbca09d130b852590f34786d08af5c3410a8ee98db69"
+  },
+  {
+    "name": "Sable/Sable-selected",
+    "input": "ac296bb066c7b513fbe08f87d3617cac5891018575d1d82bd5223c6d33e3c9b8",
+    "public": "88613a448e5640037004700bb172a628a7b03a7981567559ba125053d09a2d03",
+    "full": "fe6d08f592d9f988b06c06ca8108ed59520a2e459b366fcf904264f6064f3fea"
+  },
+  {
+    "name": "Sable-system",
+    "input": "3d617b8bc9e1e626776ab268bdc727bf7c64f06a782cff3c1fedc029bcf18dd1",
+    "public": "855d6aa2a7c51436c2310fa0ea13024e4887ada442248e9805b6c4fba4591c39",
+    "full": "9f8554083a28c3b6af3c1315d4087b44a7fff32558138795635c96424836d238"
+  },
+  {
+    "name": "Tidewatch-advanced",
+    "input": "1b3d4294fbb8868bc645d691f753dbf6e62eefb6b1a10ffdf4ce532557815112",
+    "public": "8f4ca80f2a6e0a69defceb96a63380f60f30a4df522e7f6ddd68eb55fcf16efd",
+    "full": "16b5f493d5f4b1f3bc415fa6b8f0d56d0e42186ac13424920978dca26addeae0"
+  },
+  {
+    "name": "Tidewatch-fleet",
+    "input": "5b20c684d94f2551350ef121b45b47f4e0ed3390b5240041b89f82516ca05edb",
+    "public": "ef8ba8ae68cb5590153abae7fd9b3ee2fda50bca0d90cac2897a65bf999d0eaa",
+    "full": "4991dfdc5d8a33a3af7612d0fddea56d38e1bf661ac23c7dac174959e65a557b"
+  },
+  {
+    "name": "Tidewatch-selected",
+    "input": "9c28e875ff020e1630a512b5e1759aa6cd8218af1ea05764421dbe0e18af76b2",
+    "public": "39042372610f8035453c27acf676fd892765ab3ce1ba52d31f2f7f384305e805",
+    "full": "5513b6c682ae0556eebd428de8b9083fe4ea8d69ea8e24d45f770f3404f510e6"
+  },
+  {
+    "name": "Orbit-forecast/Scenarios/G03-2024-03-10",
+    "input": "8af769b8206eeed0b30c161f00d122702670d92ac0bc410fe306417b8616e723",
+    "public": "b1d6775db2a6dcd33dbc54dd089f00c6d6f3ab906eea4e4f6cfa45db3251d281",
+    "full": "c807f7d06d96457af0660a9add051bff29a2a1737ba7978a4fdc37c579e62a17"
+  },
+  {
+    "name": "Orbit-forecast/Scenarios/C38-2024-03-17-fit",
+    "input": "aea96ca8d55307390d7f67c5f9c535fb0f0d4c90c97c0d3f3437c821a24f801c",
+    "public": "f0ff47723e64828436edd160ccfae89fff462945be9513f53792215507c2b5eb",
+    "full": "9135f7f8b9548d31d73b7c410ecbf08be537f3cbf7291c8b3ad02833aa770cec"
+  }
+]

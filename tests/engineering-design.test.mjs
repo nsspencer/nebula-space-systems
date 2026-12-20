@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as lib from 'satellite.js';
+import {formulas,assembledVehicle,fillDefinition} from '../public/engineering-design.mjs';
+import {meridianStudy} from '../public/engineering-meridian.mjs';
+import {runMission} from '../public/engineering-mission.mjs';
+
+const power={id:'power',formula:'solarW - powerW',enabled:true,checked:true,units:'kW',reducer:'time mean'};
+const loss={id:'loss',formula:'calc_power < 0',enabled:true,checked:true,units:'1',reducer:'true duration'};
+test('derived channels use dimensional conversions, elapsed time and previous channels through checkpoints',()=>{
+  const c={calculations:[power,loss]};
+  const f=formulas(c),row={solarW:125,powerW:25,tS:0,dtS:2};
+  f.step(row);
+  assert.equal(row.calc_power,.1);
+  const g=formulas(c,structuredClone(f.totals));
+  g.step({solarW:15,powerW:25,tS:2,dtS:8});
+  const m={},report=g.finish(m);
+  assert.ok(Math.abs(m.calc_power-.012)<1e-12);
+  assert.equal(m.calc_loss,8);
+  assert.equal(report[1].summaryUnit,'s');
+  assert.throws(()=>formulas({calculations:[{...power,units:'kg'}]}).step(row));
+  assert.throws(()=>formulas({calculations:[loss,power]}).step({solarW:1,powerW:1,tS:0,dtS:1}));
+  assert.throws(()=>formulas({calculations:[power,power]}).step({solarW:1,powerW:1,tS:0,dtS:1}));
+  g.step({solarW:null,powerW:12,dtS:10,tS:10});
+  assert.equal(g.finish(m)[0].validPct,50);
+  assert.equal(m.calc_power,null);
+  assert.equal(m.calc_loss,null);
+});
+test('installing a second antenna adds physical hardware exactly once and preserves the definition',()=>{
+  const c=meridianStudy('meridian-flight').workspace.engineering;
+  const orig=structuredClone(c);
+  const a=assembledVehicle(c.vehicle,c.signals),b=assembledVehicle(c.vehicle,c.signals);
+  assert.deepEqual(a,b);assert.deepEqual(c,orig);
+  assert.equal(a.components.length,c.vehicle.components.length+1);
+  const patch=a.components.at(-1);
+  assert.equal(patch.massKg,c.vehicle.patch.massKg);
+  assert.equal(patch.activeW,c.vehicle.patch.activeW);
+  c.signals.navigation.layout='zenith';
+  assert.deepEqual(assembledVehicle(c.vehicle,c.signals).components,c.vehicle.components);
+});
+test('older designs gain missing options without replacing saved hardware or clearing explicit choices',()=>{
+  const defaults=meridianStudy('integrated').workspace.engineering;
+  const old={vehicle:{components:[{id:'test',type:'auxiliary',massKg:4}]},calculations:[],study:{draws:7}};
+  const filled=fillDefinition(old,defaults);
+  assert.equal(filled.vehicle.components.length,1);assert.equal(filled.vehicle.components[0].massKg,4);
+  assert.deepEqual(filled.calculations,[]);assert.equal(filled.study.draws,7);
+  assert.equal(filled.vehicle.patch.enabled,false);
+  assert.ok(filled.audit.steps);
+  assert.equal(old.vehicle.patch,undefined);
+});
+test('a secondary vehicle failure blocks a coupled fleet even when the primary passes',()=>{
+  const p=meridianStudy('meridian-network'),c=p.workspace.engineering;
+  Object.assign(c.fleet.settings,{channels:2,groundServers:2});
+  Object.assign(c.fleet.members[0],{downlinkPct:0});
+  const r=runMission(p,c,lib,{compact:true,skipLab:true});
+  assert.equal(r.review.localDecision.status,'pass',r.review.localDecision.reason);
+  assert.equal(r.review.decision.feasible,false);
+  const [a,b]=r.fleet.members;
+  assert.equal(a.status,'pass');assert.equal(b.status,'fail');
+  assert.equal(b.delivered,0);
+  assert.ok(r.fleet.checks.some(x=>x.spacecraft===b.spacecraft&&x.id==='SYS-01'&&x.status==='fail'));
+  assert.equal(r.review.gates.at(-1).status,'fail');
+});

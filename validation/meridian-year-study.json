@@ -1,0 +1,46 @@
+{
+  "policy": "Observe first",
+  "cases": {
+    "Seven documented X-band sites": {
+      "operations.conditions.includeIds": "Clewiston,NorthPole,PuntaArenas,Siracha,SouthPoint,Dongara,Kourou"
+    },
+    "Thirteen hosts": {
+      "operations.conditions.includeIds": "Kourou,SouthPoint,Dongara,Siracha,Maspalomas,Clewiston,PuntaArenas,Katsuura,SantaMaria,Hartebeesthoek,Noumea,Tahiti,Santiago"
+    },
+    "Deadline priority": {
+      "operations.scheduler.policy": "Earliest deadline"
+    },
+    "Rolling scheduler": {
+      "operations.scheduler.policy": "Look ahead"
+    },
+    "Single burn": {
+      "operations.burns.1.enabled": false
+    },
+    "Fast acquisition": {
+      "operations.behavior.startupS": 1,
+      "operations.network.stationSetupS": 4
+    },
+    "Reserved service": {
+      "operations.behavior.startupS": 1,
+      "operations.network.stationSetupS": 4,
+      "operations.conditions.competingPct": 0,
+      "operations.conditions.leaseUsdPerDay": 65,
+      "operations.campaign.stationkeeping": true,
+      "operations.campaign.deadbandM": 8000,
+      "signals.filter.filterGravity": "J2"
+    },
+    "Adverse service": {
+      "operations.behavior.startupS": 1,
+      "operations.network.stationSetupS": 4,
+      "operations.conditions.competingPct": 0,
+      "operations.conditions.leaseUsdPerDay": 65,
+      "operations.campaign.stationkeeping": true,
+      "operations.campaign.deadbandM": 8000,
+      "signals.filter.filterGravity": "J2",
+      "operations.conditions.outageSeed": 92716,
+      "operations.conditions.meanUptimeDays": 10,
+      "operations.conditions.meanRepairHours": 8,
+      "operations.conditions.windStowMps": 12
+    }
+  }
+}

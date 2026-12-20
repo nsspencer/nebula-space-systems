@@ -1,0 +1,8 @@
+{
+  "inputSha256": "d752500365ae8274de2053f171d90d739065bc13f9adc5e449a5342154985d69",
+  "intervalEdges": 18,
+  "maxIntervalErrorMs": 0,
+  "checks": 108,
+  "peakError": 0,
+  "guestVsGui": 6.821210263296962e-13
+}

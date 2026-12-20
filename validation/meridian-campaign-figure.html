@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · 365 days of orbit checks</title>
+<style>
+* { box-sizing:border-box }
+body { background:#071721; color:#f6f3e8; margin:auto; max-width:1440px; padding:32px 40px; font:16px/1.42 system-ui,sans-serif }
+header,footer,.wrap { display:flex; align-items:center; gap:28px; justify-content:space-between }
+h1 { font:normal 38px/1.13 Georgia,serif; margin:8px 0 0; letter-spacing:-.02em }
+h2 { font-size:20px; font-weight:500; margin:0 }
+small { color:#91d4c3; display:block; letter-spacing:.14em; font:13px Consolas,monospace; text-transform:uppercase }
+label { color:#c0d7df; font-size:14px; min-width:255px }
+output { display:inline-block; color:#ffca85; min-width:55px; text-align:right; font:18px Consolas,monospace }
+input { display:block; accent-color:#ffca85; margin:12px 0; width:100%; cursor:pointer }
+section { border-top:1px solid #2b454f; padding:21px 0 14px; margin-top:18px }
+.plot { flex:1; min-width:0 }
+p { margin:4px 0 6px; font-size:14px; color:#aec5d1 }
+svg { display:block; width:100%; font:13px Consolas,monospace; fill:#aec5d1; cursor:crosshair }
+aside { width:310px; padding:0 0 6px }
+aside div { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #223e48; padding:11px 0; font-size:15px; gap:12px }
+aside span { display:flex; align-items:center; gap:10px }
+i { display:inline-block; width:14px; height:3px }
+strong { font:17px Consolas,monospace; text-align:right }
+footer { border-top:1px solid #2b454f; padding-top:14px; color:#a7c1ce; font-size:13px }
+footer b { color:#f3efe3; font-weight:500 }
+@media(max-width:850px) {
+  body { padding:22px 18px }
+  header,footer,.wrap { flex-direction:column; align-items:stretch; gap:11px }
+  h1 { font-size:30px }
+  label,aside { min-width:0; width:100% }
+  aside div { padding:8px 0 }
+  svg { font-size:15px }
+}
+</style>
+<header>
+  <div><small>Meridian 01 · Orbital Field · Dec 2026 – Dec 2027</small>
+  <h1>One year of maneuvers and orbit checks</h1></div>
+  <label>Inspect elapsed days <output for="day" id="day-label"></output>
+    <input type="range" min="0" max="6" step="1" id="day" value="6" aria-label="Milestone"></label>
+</header>
+<section class="wrap">
+  <div class="plot"><h2>Distance from the uncommanded orbit</h2>
+  <p>Separation in kilometres. The two cases with errors use the same initial burns and random seed.</p>
+  <svg id="distance" role="img" aria-label="Spacecraft distance from the uncommanded orbit by elapsed day"></svg></div>
+  <aside id="offset" aria-live="polite"></aside>
+</section>
+<section class="wrap">
+  <div class="plot"><h2>Agreement with Orekit</h2>
+  <p>Position difference in metres. Each comparison uses identical commands and zero execution errors.</p>
+  <svg id="agreement" role="img" aria-label="Absolute position vector error compared to Orekit by elapsed day"></svg></div>
+  <aside id="error" aria-live="polite"></aside>
+</section>
+<footer>
+  <div><b>Both axes use logarithmic scales.</b> Lines connect sampled endpoints. The separation is a straight-line distance.</div>
+  <div>Matched force models · Orekit 13.1.9 · Forecast inputs</div>
+</footer>
+<script>
+const {controlCases,rows}=__COMPARISON__;
+const times=[1,3,7,30,90,180,365];
+const range=document.querySelector('#day');
+const series=(source,mode,field,title,color,k=1)=>({mode,title,color,
+  values:times.map(day=>source.find(d=>d.mode===mode&&d.day===day)[field]*k)});
+const rangeSeries=[series(controlCases,'once','offsetM','One burn','#ffba75',.001),
+  series(controlCases,'trim','offsetM','Two burns','#72d7ec',.001),
+  series(controlCases,'annual','offsetM','With errors','#c5a7fe',.001),
+  series(controlCases,'reserved','offsetM','Errors + feedback','#7ee2b7',.001)];
+const errorSeries=[series(rows,'plan','positionM','No burn','#afc1db'),
+  series(rows,'once','positionM','One burn','#ffba75'),
+  series(rows,'trim','positionM','Two burns','#72d7ec')];
+function graph(id,legend,parts,unit){
+  const svg=document.getElementById(id),axis=document.getElementById(legend);
+  const values=parts.flatMap(s=>s.values);
+  const lo=Math.floor(Math.log10(Math.min(...values))),hi=Math.ceil(Math.log10(Math.max(...values)));
+  const w=svg.clientWidth<500?520:870,h=220,x=t=>66+Math.log(t)/Math.log(365)*(w-90),
+    y=n=>12+Math.log10(10**hi/n)/(hi-lo)*(h-52);
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  let html='';
+  for(let exp=lo;exp<=hi;exp++){
+    const v=10**exp,t=y(v);
+    html+='<path d="M66 '+t+'H'+(w-24)+'" stroke="#243e4b"/><text text-anchor="end" x="59" y="'+(t+4)+'">'+v.toLocaleString('en-US',{maximumFractionDigits:5})+'</text>';
+  }
+  const selected=range.valueAsNumber;
+  for(const d of times){
+    const active=d===times[selected];
+    html+='<path d="M'+x(d)+' 8V'+(h-36)+'" stroke="'+(active?'#edd6b7':'#193542')+'"/>';
+    html+='<text text-anchor="middle" x="'+x(d)+'" y="'+(h-13)+'" fill="'+(active?'#ffd08a':'#acc5ce')+'">'+d+'d</text>';
+  }
+  for(const part of parts){
+    const path=part.values.map((n,i)=>x(times[i])+','+y(n)).join(' ');
+    html+='<polyline points="'+path+'" fill="none" stroke="'+part.color+'" stroke-width="2.2"/>';
+    part.values.forEach((n,i)=>{
+      const on=i===selected;
+      html+='<circle cx="'+x(times[i])+'" cy="'+y(n)+'" r="'+(on?5:3.3)+'" fill="'+part.color+'" stroke="#071721" stroke-width="1.2"/>';
+    });
+  }
+  svg.innerHTML=html;
+  axis.innerHTML='<small>Day '+times[selected]+' · '+unit+'</small>'+parts.map(s=>{
+    const n=s.values[selected];
+    const digits=n<10?3:2;
+    return '<div><span><i style="background:'+s.color+'"></i>'+s.title+'</span><strong>'+n.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})+'</strong></div>';
+  }).join('');
+  svg.onclick=e=>{
+    const t=(e.clientX-svg.getBoundingClientRect().left)*w/svg.clientWidth;
+    range.value=times.reduce((k,d,i)=>Math.abs(t-x(d))<Math.abs(t-x(times[k]))?i:k,0);
+    update();
+  };
+}
+function update(){
+  const day=times[range.valueAsNumber];
+  document.querySelector('#day-label').value=day;
+  range.setAttribute('aria-valuetext',day+' days');
+  graph('distance','offset',rangeSeries,'km');
+  graph('agreement','error',errorSeries,'m');
+}
+range.oninput=update;window.addEventListener('resize',update);update();
+</script>
+</html>

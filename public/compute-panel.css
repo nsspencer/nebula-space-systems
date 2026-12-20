@@ -1,0 +1,24 @@
+#studio #sd-compute .cp-nav{border-bottom:1px solid #abc7de35;padding-bottom:8px;gap:6px;flex-wrap:wrap}
+#studio #sd-compute .cp-nav [aria-pressed=true]{border-color:#8de8dc8c;background:#173647;color:#8ce7da}
+#studio #sd-compute h3{font:400 24px/1.2 var(--serif);color:#ffe4be;margin:15px 0 6px}
+#studio #sd-compute .sd-source{font:12px/1.55 var(--mono);margin:8px 0 14px}
+#studio #sd-compute .sd-pair{margin-top:12px}
+#studio #sd-compute :is(.field,input,select){min-width:0;max-width:100%;box-sizing:border-box}
+#studio #sd-compute .cp-toggle{display:flex;align-items:center;gap:10px;margin:10px 0 15px;font:12px/1.4 var(--mono);color:#cbdfeb;cursor:pointer}
+#studio #sd-compute .cp-toggle input{width:16px;height:16px;min-height:0;flex:none;accent-color:#74e0dc}
+#studio #sd-compute .sd-actions{flex-wrap:wrap;gap:6px}
+#studio #sd-compute details{margin-top:12px;padding:10px;border-radius:5px;background:#0d2031;border:1px solid #98bdd32e}
+#studio #sd-compute summary{cursor:pointer;color:#c5dce7;font:12px/1.5 var(--mono)}
+#studio #sd-compute .cp-record{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:11px 0;border-bottom:1px solid #8299b53b;font:12px/1.45 var(--mono)}
+#studio #sd-compute .cp-record strong{color:#87dace}
+#studio #sd-compute .cp-record span{grid-column:1}
+#studio #sd-compute .cp-record button{grid-column:2;grid-row:1 / span 2}
+#studio #sd-compute .cp-warn{color:#ffce8a}
+#studio #sd-compute dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:6px 12px;font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+#studio #sd-compute dd{margin:0;color:#a5e4eb}
+#studio #sd-compute svg{width:100%;background:#071422;border-radius:5px;display:block;margin-top:13px}
+@container(max-width:460px){#studio #sd-compute .sd-pair{grid-template-columns:1fr}
+#studio #sd-compute .cp-record{grid-template-columns:minmax(0,1fr)}
+#studio #sd-compute .cp-record button{grid-column:1;grid-row:auto}
+#studio #sd-compute .cp-nav button{padding:7px;font-size:11px}}
+@media(max-width:540px){#studio #sd-compute .sd-head strong{font-size:18px;line-height:1.08;white-space:normal}}

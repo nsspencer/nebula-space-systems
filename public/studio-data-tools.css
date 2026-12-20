@@ -1,0 +1,24 @@
+#studio #sd-data-tools .dt-layout{display:grid;grid-template-columns:minmax(155px,29%) 1fr;gap:1.25rem;min-height:285px}
+#studio #sd-data-tools .dt-nav{display:flex;flex-direction:column;gap:5px;border-right:1px solid #92bfd62b;padding-right:12px}
+#studio #sd-data-tools .dt-nav button{text-align:left;padding:9px 12px;line-height:1.4}
+#studio #sd-data-tools .dt-nav button[aria-pressed=true]{color:#8de7e5;background:#183444;border-color:#77cece87}
+#studio #sd-data-tools .dt-content{min-width:0}
+#studio #sd-data-tools h3{font:400 23px var(--serif);color:#fff0db;margin:4px 0 14px}
+#studio #sd-data-tools .dt-content p{font:12px/1.5 var(--mono);margin:8px 0 15px}
+#studio #sd-data-tools .dt-period{display:grid;gap:0 10px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+#studio #sd-data-tools .dt-period label,#studio #sd-data-tools .dt-period input{min-width:0;max-width:100%;box-sizing:border-box}
+#studio #sd-data-tools .dt-list{background:#061321;border:1px solid #395367;border-radius:6px;max-height:180px;overflow:auto}
+#studio #sd-data-tools .dt-list label{display:flex;align-items:center;gap:10px;color:#d5e7f5;margin:0;padding:9px 10px;cursor:pointer}
+#studio #sd-data-tools .dt-list label+label{border-top:1px solid #a2c5da24}
+#studio #sd-data-tools .dt-list input{width:16px;min-height:0;flex:none;margin:0;accent-color:#82e4e1}
+#studio #sd-data-tools .dt-foot{border-top:1px solid #8aa6bd42;padding:11px 16px;justify-content:flex-end;flex-shrink:0}
+#studio #sd-data-tools .dt-foot span{margin-right:auto;color:#8de7e5;font-size:11px}
+#studio #st-inspect .dt-property{color:#8cdcdc;padding:4px 7px;margin-bottom:5px}
+#studio #st-list .sd-object button[data-rf][data-icon]::before{font-size:10px;letter-spacing:0;min-width:16px;margin-right:6px}
+@media(max-width:650px){
+  #studio #sd-data-tools .dt-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+  #studio #sd-data-tools .dt-nav{display:grid;grid-template-columns:1fr 1fr;border:0;padding:0}
+  #studio #sd-data-tools .dt-nav button{font-size:11px;padding:6px}
+  #studio #sd-data-tools .dt-foot{padding:7px;gap:5px}
+  #studio #sd-data-tools .dt-foot button{font-size:11px;padding:6px}
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "controls": [
+          {
+            "action": "seek",
+            "time": 1793491200000
+          },
+          {
+            "action": "playback",
+            "rate": 120,
+            "stepSeconds": 5,
+            "transport": "pause"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "OF-GMAT-1",
+  "eopDigest": "8bd47a3b5851454a74318cf3331c842387b571e78837e51e7a0667ce066e7cb2",
+  "fixture": "Stanford NavLab LuPNT GMAT R2022a",
+  "source": "https://raw.githubusercontent.com/Stanford-NavLab/LuPNT/main/cpp/test/gmat/data/gmat_reference.json",
+  "sha256": "731db59066e218b44e8d03a794357cc6d039ae004297aeb24668eb0dfe6d794c",
+  "scope": "All six two-body cases at epoch and all 24 propagated Cartesian states with fixture GM. Six matched TAI-UTC and TT-TAI offsets. Each test must meet its absolute budget.",
+  "limits": {"positionM":0.02,"velocityMps":0.00002,"offsetS":0.000002},
+  "orekitFrameLimits": {"rotationMas":0.1,"velocityMps":0.0001},
+  "descriptive": ["Default gravity parameters differ", "Different ICRF and EME conventions", "Different Earth orientation series", "J2 axis and force constants differ", "Different lunar ephemerides and pole definitions"],
+  "untested": ["TDB time conversion", "Lunar principal axes velocity", "Full-force GMAT propagation"]
+}

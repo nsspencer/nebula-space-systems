@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "commands": [
+    { "action": "scenario", "spec": { "name": "Survey fleet" } },
+    {
+      "action": "insert",
+      "id": "sat:3000000491",
+      "kind": "vehicle",
+      "spec": {
+        "name": "Marlin",
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "propagator": "two-body",
+        "inclination": 30,
+        "raan": 0,
+        "perigeeKm": 360,
+        "anomaly": 357
+      }
+    },
+    {
+      "action": "insert",
+      "id": "sat:3000000492",
+      "kind": "vehicle",
+      "spec": {
+        "name": "Cinder",
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "propagator": "two-body",
+        "inclination": 30,
+        "raan": 0,
+        "perigeeKm": 880,
+        "anomaly": 3
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "group",
+      "id": "survey",
+      "spec": {
+        "name": "Survey fleet",
+        "members": [
+          "sat:3000000403",
+          "sat:3000000491",
+          "sat:3000000492"
+        ]
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "bindings": {
+              "@satellites": {
+                "id": "@speed",
+                "effect": "size",
+                "low": 7.3,
+                "high": 7.8,
+                "min": 6,
+                "max": 14
+              },
+              "survey": {
+                "id": "@altitude",
+                "effect": "color",
+                "from": "#3dd2fb",
+                "to": "#ffd395",
+                "low": 350,
+                "high": 900,
+                "unit": "km",
+                "ramp": "smooth",
+                "also": [
+                  {
+                    "id": "@altitude",
+                    "effect": "label",
+                    "digits": 4
+                  }
+                ]
+              },
+              "sat:3000000403": {
+                "id": "@altitude",
+                "effect": "opacity",
+                "low": 350,
+                "high": 900,
+                "min": 35,
+                "max": 60,
+                "when": "west-pass",
+                "invert": true
+              }
+            }
+          },
+          {
+            "id": "surface",
+            "bindings": {
+              "@satellites": {
+                "id": "@speed",
+                "effect": "size",
+                "low": 7.3,
+                "high": 7.8,
+                "min": 6,
+                "max": 14
+              },
+              "survey": {
+                "id": "@altitude",
+                "effect": "color",
+                "from": "#3dd2fb",
+                "to": "#ffd395",
+                "low": 350,
+                "high": 900,
+                "unit": "km",
+                "ramp": "smooth",
+                "also": [
+                  {
+                    "id": "@latitude",
+                    "effect": "label",
+                    "digits": 4
+                  }
+                ]
+              },
+              "sat:3000000403": {
+                "id": "@altitude",
+                "effect": "opacity",
+                "low": 350,
+                "high": 900,
+                "min": 35,
+                "max": 60,
+                "when": "west-pass",
+                "invert": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+/* The same navy instrument surfaces as the globe and timeline. */
+#mission:has(#mission-home:not([hidden]) #mission-study-options:not([hidden])) { width:min(1240px,96vw) }
+#mission:has(#mission-study-options:not([hidden])) .mission-layout { grid-template-columns:202px minmax(0,1fr) }
+#mission #mission-status:not(:empty) { position:sticky; bottom:0; z-index:1; padding:9px; background:#122639; border-radius:6px }
+.def-toolbar,.figure-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.def-toolbar { position:sticky; top:0; background:#0b1c2c; z-index:2; padding-block:7px }
+#study-trade-options { scroll-margin-top:100px }
+#mission #study-definitions { flex:1; min-width:130px; color:var(--pale) }
+#mission #study-run,#mission #study-trade { color:#061926; background:#99e2eb; padding-inline:17px }
+#mission #study-run:hover,#mission #study-trade:hover { background:#b7f4fe }
+#mission #study-run:disabled,#mission #study-trade:disabled { opacity:.55 }
+.def-body { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); margin-top:15px; border-top:1px solid var(--line); gap:20px }
+.def-body>section { padding-top:15px; min-width:0 }
+.def-body>section+section { border-left:1px solid var(--line); padding-left:20px }
+#mission .def-body h3 { margin:0 }
+#mission .def-body details { padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#05142488 }
+#mission .def-body summary { color:#86dced; cursor:pointer; font-size:11px; line-height:1.8 }
+#mission .def-body details[open] summary { margin-bottom:9px }
+#mission .def-body details:last-child { margin-top:12px }
+#mission .def-body .study-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#mission .def-body :is(select,input:not([type=checkbox])) { font-size:11px; padding:7px; min-height:34px }
+#mission .def-body label { margin-bottom:10px }
+#mission .def-body label:has(input[type=checkbox]) { margin-bottom:6px }
+#mission #study-grid { border-top:1px solid var(--line); padding-top:10px }
+#mission #study-resolutions {display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:1px 0 11px}
+#study-resolutions span {font-size:11px;color:var(--soft);margin-right:5px}
+#mission #study-resolutions button {flex:auto;padding:4px 7px;min-height:29px;font-size:11px}
+#mission #study-resolutions button[aria-pressed=true] {background:#153948;color:#acfbff;border-color:#6ac6d3}
+#study-estimate {display:grid;gap:4px;font-size:11px;line-height:1.5;color:#abc2d8;padding:11px 12px;margin-bottom:10px;border:1px solid #88cee13b;border-radius:6px;background:#081827}
+#study-estimate strong {font-weight:500;color:#a0e7ee}
+#study-estimate span:last-child {font-size:10px}
+#study-estimate[data-large=true] {border-color:#dfb26e80}
+#study-estimate[data-large=true] span:last-child {color:#ffd79d}
+#mission #study-delivery {margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+#mission #study-grid #study-clear-tiles {margin:6px 0 0 auto;background:transparent;border-color:transparent;color:#a8bed4;font-size:10px}
+#mission #study-grid #study-clear-tiles:hover {text-decoration:underline}
+.coverage-cost {width:min(460px,93vw);padding:22px;background:#0b1c2d;color:#e1ecf6;font:12px/1.6 var(--mono);border:1px solid #476278;border-radius:10px;box-shadow:0 20px 72px #0009}
+.coverage-cost::backdrop {background:#020811a8}
+.coverage-cost h2 {margin:0 0 12px;font:26px var(--serif)}
+.coverage-cost strong {color:#f8cf91;font-weight:500}
+.coverage-cost p {color:#bad0e5;overflow-wrap:anywhere}
+.coverage-cost footer {display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.coverage-cost button[value=run] {background:#a6e6ee;color:#082234}
+.def-assets,.figure-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#mission .def-assets>div>div { max-height:115px; overflow:auto; padding:4px; overflow-wrap:anywhere; scrollbar-width:thin }
+#mission .def-assets>div>label { color:var(--pale) }
+#mission .def-assets:has(>div[hidden]) { grid-template-columns:minmax(0,1fr) }
+#study-combined { padding:10px; border:1px solid var(--line); border-radius:7px; background:#05142488 }
+#study-members { max-height:244px; overflow:auto; scrollbar-width:thin; margin:6px 0 }
+#study-members .member { padding:7px 2px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+#study-members .member:last-child { border-bottom:none }
+#study-members small { color:var(--soft); line-height:1.5 }
+#study-combined .member-bar { display:flex; align-items:center; gap:10px; min-width:0 }
+#study-combined .member-bar>:first-child { flex:1; min-width:0; font-size:11px; line-height:1.5 }
+#mission #study-combined .member-bar label { margin:0 }
+#mission #study-combined .member-bar button { min-height:30px; padding:4px 10px; color:#a9dcea }
+#mission #study-members select { margin-top:5px }
+#mission #study-member-status[data-error="true"] { color:#ffda9c }
+#study-interval { margin:12px 0 0 }
+.def-figure { padding:10px 11px 0; border:1px solid var(--line); background:#538daf09; border-radius:7px; margin-top:8px }
+#mission .figure-bar { margin-bottom:8px }
+#mission .figure-bar input { flex:1; color:#ffdda4; font-size:13px!important; background:none; border-color:transparent; border-bottom-color:var(--line); border-radius:0 }
+#mission .figure-bar input:focus { background:var(--deep) }
+#mission .figure-bar button { font-size:17px; padding:3px 9px; min-height:30px }
+#study-figures:has(.def-figure:only-child) button,#study-figures .def-figure:first-child button:first-of-type { display:none }
+#mission .figure-expression { margin:4px 0 12px }
+#mission .figure-expression textarea { resize:vertical }
+#mission .def-body .mission-help { margin-top:7px; font-size:10px; overflow-wrap:anywhere }
+#mission .def-body .mission-row button { min-height:30px; padding-block:4px }
+#mission #study-trade-options { padding:12px }
+#mission #study-trade-options summary { color:#ffda9c }
+.design-editor { min-width:0; margin-bottom:12px }
+#mission .design-editor button { padding:5px 9px; min-height:30px; color:#a9dcea }
+.trade-method { display:flex; justify-content:space-between; align-items:center; gap:7px; margin:10px 0 6px; flex-wrap:wrap }
+.trade-method label { flex:1; min-width:115px!important }
+.trade-method strong { font:11px var(--mono); color:#ffda9c }
+.trade-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 9px }
+.trade-axis,.trade-rule { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 30px; gap:6px; margin-bottom:6px }
+.trade-rule { grid-template-columns:minmax(0,1fr) 98px 30px }
+.trade-limit { grid-template-columns:minmax(0,1fr) 50px minmax(60px,22%) 30px }
+#mission #study-opt-toggle { border:0; background:none; text-align:left; padding:7px 0; color:var(--pale); margin-top:4px }
+#study-opt-toggle:after { content:"  ＋" }
+#study-opt-toggle[aria-expanded=true]:after { content:"  −" }
+#study-shell-note { margin-block:0 8px }
+#study-optimization { padding-bottom:6px }
+#study-optimization .trade-method:first-child { margin-top:0 }
+#report-figures:empty { display:none }
+#report-figures { display:flex; gap:8px; overflow:auto; align-items:stretch; padding-top:10px; scrollbar-width:thin }
+#study #report-figures button { display:grid; gap:5px; text-align:left; min-width:165px; max-width:355px; flex:1 0 auto; overflow-wrap:anywhere }
+#study #report-figures button[aria-pressed=true] { border-color:#75cfda88; background:#17455570 }
+#study #report-figures button strong { font-size:15px; color:#a6f2e9 }
+#study #report-figures small { text-transform:none; letter-spacing:0; color:#b3d1e4 }
+#study #report-figures span { font-size:10px; color:#fed6a0 }
+#study #report-figures code { font:10px var(--mono); white-space:normal; color:var(--soft) }
+.figure-caption { color:var(--pale); align-self:center; width:155px; flex:none; font:22px/1.05 var(--serif); overflow-wrap:anywhere }
+#report-trades { margin:15px 0; padding:13px 15px 0; border-radius:7px; background:#030f1e7d; border:1px solid var(--line) }
+#report-trades .trade-heading { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap }
+#report-trades .trade-heading strong { margin-right:auto }
+#study #trade-activate { color:#081c29; background:#a4ebdd }
+.trade-plots { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:18px; margin:15px 0; align-items:start }
+.trade-plots>div { min-width:0 }
+.trade-chart-axes { display:grid; grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr); gap:7px; align-items:center; color:#adcadb }
+#study .trade-chart-axes select { min-width:0; text-overflow:ellipsis; font-size:11px; width:100% }
+.trade-plots svg { display:block; width:100%; overflow:visible }
+.trade-scatter svg { margin:8px 0; background:#05101e; border-radius:6px }
+.trade-scatter text { fill:#a6bfce; font:10px var(--mono) }
+.trade-scatter path { stroke:#90bee62c; fill:none }
+.trade-plots polyline { stroke:#ffcb7d; fill:none; stroke-width:1.5 }
+.trade-plots circle { fill:#7be5f3; stroke:#05101e; stroke-width:1.5 }
+.trade-scatter circle { cursor:pointer; transition:stroke .12s }
+.trade-scatter circle.pareto { fill:#ffcc83 }
+.trade-scatter circle.excluded { fill:#e68977 }
+.trade-scatter circle:is([aria-pressed=true],:hover,:focus-visible) { stroke:white; stroke-width:2; outline:none }
+.trade-plots output { display:block; color:var(--soft); font-size:11px; overflow-wrap:anywhere }
+.trade-effects { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)); gap:10px; margin-top:12px }
+.trade-effects>div { padding:10px; background:#13293b8a; border-radius:6px; font-size:10px; overflow-wrap:anywhere }
+.trade-effects svg { margin:5px auto; max-width:180px }
+.trade-effects span { color:#f6d29c }
+.trade-grid .pareto td:nth-child(2) { color:#ffcb7d }
+.trade-grid .excluded td:nth-child(2) { color:#e68977 }
+@media(max-width:760px){ .trade-plots { grid-template-columns:minmax(0,1fr) } }
+@media(max-width:520px){
+  .trade-axis { grid-template-columns:minmax(0,1fr) 32px }
+  .trade-axis input { grid-column:1 }
+  .trade-axis button { grid-column:2; grid-row:1/3 }
+  .trade-limit { grid-template-columns:56px minmax(0,1fr) 32px }
+  .trade-limit select:first-child { grid-column:1/3 }
+  .trade-limit button { grid-column:3; grid-row:1/3 }
+}
+#study #report-trades strong { color:var(--pale); font-size:13px; overflow-wrap:anywhere }
+.trade-grid { overflow:auto; max-height:260px; scrollbar-width:thin }
+.trade-grid table { border-collapse:collapse; min-width:100%; font-size:11px; white-space:nowrap; text-align:right }
+.trade-grid th { position:sticky; top:0; background:#0e2236; font-weight:400; color:var(--soft); z-index:1 }
+.trade-grid :is(td,th) { padding:5px 12px; border-bottom:1px solid var(--line) }
+.trade-grid :is(td,th):first-child { text-align:left }
+.trade-grid td div { height:2px; background:#67cdd6; margin-top:3px }
+#study .trade-grid td small { display:block; letter-spacing:0; text-transform:none; color:#d2b087 }
+#study .trade-grid button { padding:4px 10px; min-height:29px; color:#afdce8 }
+#study .trade-grid tr:has(button[aria-pressed=true]) { background:#89d5ef19 }
+#study .trade-grid button[aria-pressed=true] { color:#ffd699; border-color:#e6bf8366 }
+#study .study-export label { margin-right:auto }
+#study #report-metric { max-width:47%; text-overflow:ellipsis }
+@media(max-width:650px) {
+  .figure-caption { font-size:19px; width:106px }
+  #study #report-trades { padding:10px 9px 0 }
+  .trade-grid :is(td,th) { padding:4px 8px }
+}
+@media(max-width:980px) {
+  #mission:has(#mission-study-options:not([hidden])) .mission-layout { grid-template-columns:1fr }
+  #mission:has(#mission-study-options:not([hidden])) aside { flex-direction:row; overflow:auto; padding:10px 15px }
+  #mission:has(#mission-study-options:not([hidden])) aside h3 { display:none }
+  #mission:has(#mission-study-options:not([hidden])) aside button { white-space:nowrap; flex:none }
+  #mission:has(#mission-study-options:not([hidden])) #mission-saved { display:contents; font-size:0 }
+  #mission:has(#mission-study-options:not([hidden])) #mission-saved button small { display:none }
+}
+@media(max-width:745px) {
+  .def-body { grid-template-columns:1fr; gap:0 }
+  .def-body>section+section { margin-top:10px; border:0; padding-left:0; border-top:1px solid var(--line) }
+  #mission .def-toolbar button { min-height:35px; padding:5px 8px; font-size:10px }
+  #mission #study-definitions { flex-basis:100% }
+  #mission #study-run { flex:1; padding-inline:6px }
+  #mission .def-body input:not([type=checkbox]),#mission .def-body textarea { font-size:16px }
+}
+@media(max-width:390px){
+  #mission .def-toolbar { gap:4px }
+  #mission .def-toolbar button { padding-inline:5px }
+  #mission .def-body .figure-fields { grid-template-columns:1fr }
+}

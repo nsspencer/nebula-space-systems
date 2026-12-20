@@ -1,0 +1,79 @@
+/* One set of controls serves both the live overlay and the workspace inspector. */
+#live-link[hidden],.link-panel [hidden],.link-plot[hidden],.clear-view #live-link,.picking #live-link,
+.orbit-view:not(.globe-mode) #live-link,.link-panel.folded .link-body {display:none!important}
+.orbit-hud :is(#globe-link,#analysis-link) {color:#95eafa}
+.orbit-hud #globe-link[aria-expanded=true] {box-shadow:inset 0 -2px #79dfed}
+#live-link {
+  position:absolute;top:max(76px,10vh);right:var(--edge);z-index:4;width:min(354px,30vw);
+  background:linear-gradient(140deg,#0a192bf7,#05101ef7);border:1px solid #b0d7ee38;
+  border-radius:11px;box-shadow:0 15px 48px #0005;padding:12px 16px 14px;pointer-events:auto;
+  max-height:calc(100dvh - max(76px,10vh) - var(--timeline-space,95px) - 16px);overflow:auto;
+  text-shadow:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#425c75 transparent
+}
+.orbit-hud:has(#live-link:not([hidden],.folded)) :is(#globe-tools,#globe-legend) {visibility:hidden}
+.link-panel,.link-plot {font:11px/1.5 var(--mono);color:#c0d4e4;font-variant-numeric:tabular-nums;min-width:0}
+.link-panel *,.link-plot * {box-sizing:border-box}
+.link-head,.link-toolbar {display:flex;align-items:center;gap:7px;min-width:0}
+.link-head strong,.link-toolbar strong {margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd299;font-weight:500}
+#live-link .link-head strong {font:500 23px/1.15 var(--serif);letter-spacing:.01em}
+#live-link button,#live-link select,#live-link input,.link-plot button,.link-plot select {
+  font:11px/1.3 var(--mono);color:#e7f5ff;background:#102339;border:1px solid #abcbe33b;
+  border-radius:5px;padding:6px 8px;min-height:28px;min-width:0;letter-spacing:normal
+}
+#live-link button:hover,.link-plot button:hover {background:#16314b;color:#ffd49d;cursor:pointer}
+#live-link [data-follow][aria-pressed=true],#studio [data-follow][aria-pressed=true] {color:#86ede3;background:#72def112;border-color:#80e0ed55}
+#live-link .link-head :is([data-minimize],[data-close]),#studio .link-head [data-close] {font:17px/1 var(--mono);padding:5px 8px}
+.link-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+.link-grid label {display:grid;gap:5px;font:10px/1.4 var(--mono);color:#a8bcd0;min-width:0}
+.link-panel .link-grid :is(input,select),.link-station select {width:100%;color-scheme:dark}
+.link-panel .link-toolbar {justify-content:space-between;gap:4px;margin:8px 0;font-size:10px}
+.link-panel .link-toolbar label {display:flex;align-items:center;gap:5px;color:#f4e2c4;white-space:nowrap;cursor:pointer}
+#studio .link-panel input[type=checkbox],#live-link input[type=checkbox] {appearance:auto;width:14px;height:14px;min-height:14px;margin:0;accent-color:#ffd29a}
+.link-scale {margin:10px 0 13px}
+.link-scale i {display:block;height:5px;border-radius:4px}
+.link-scale div {display:flex;justify-content:space-between;font-size:10px;padding-top:4px}
+.link-station {border-top:1px solid #a5c6e12b;margin-top:9px}
+#studio .link-station button,#live-link .link-station button {color:#90e8f5;max-width:60%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.link-toolbar [data-access] {color:#ffc98f;font-weight:400}
+.link-toolbar [data-access].covered {color:#8ee9cd}
+.link-values {display:grid;gap:3px}
+#studio .link-values button,#live-link .link-values button {display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;padding:7px 8px;color:#b1c6da;background:transparent;border-color:#afcee61c}
+#studio .link-values button[aria-pressed=true],#live-link .link-values button[aria-pressed=true] {border-color:#80e0ed55;background:#72def112;color:#91ecf3}
+.link-values strong {font-weight:500;font-size:12px;color:#ebf7ff;white-space:nowrap}
+.link-plot {display:flex;flex-direction:column;gap:6px;position:relative}
+#live-link .link-plot {margin-top:12px}
+#st-plot .link-plot {height:100%;padding:8px 12px}
+#st-plot .link-plot .link-toolbar {border-bottom:1px solid #a5c6e12b;padding-bottom:6px}
+.link-plot canvas {width:100%;display:block;height:clamp(145px,19vh,206px);min-height:0;touch-action:none}
+#st-plot .link-plot canvas {flex:auto;height:0}
+.link-plot [role=status]:not(:empty) {position:absolute;inset:40px 0 0;background:#081625da;color:#fccb93;display:grid;place-content:center}
+#studio .link-panel .link-note,.link-panel .link-note {font:10px/1.55 var(--mono);color:#9db3c9;margin:8px 0 0}
+#studio #st-link-panel [data-report] {margin-top:13px;width:100%;color:#ffd49b;white-space:normal}
+#studio #st-active-link {color:#83e8ef}
+@media(max-height:790px) and (min-width:821px) {
+  #live-link {top:66px;max-height:calc(100dvh - 80px - var(--timeline-space,0px));padding:10px 13px}
+  #live-link .link-grid {margin-top:7px}
+}
+@media(max-width:1050px) and (min-width:821px) {
+  #live-link {width:300px;right:12px}
+}
+@media(max-width:820px),(max-height:540px){
+  #live-link {top:auto;bottom:calc(var(--timeline-space,9px) + 5px);left:50%;transform:translateX(-50%);width:min(96vw,440px);padding:10px 13px;max-height:min(56dvh,calc(100dvh - 150px - var(--timeline-space,0px)))}
+  .orbit-hud:has(#live-link:not([hidden])) .orbit-bottom {visibility:hidden}
+  .orbit-hud:has(#live-link:not([hidden])) #globe-tools {display:none}
+  #live-link .link-grid {margin-top:8px}
+  #live-link .link-values button {min-height:30px}
+  #live-link .link-head {position:sticky;top:-10px;background:#091829;z-index:2;padding-block:5px}
+  #live-link .link-head strong {font-size:21px}
+  #live-link.folded {width:min(94vw,380px)}
+  #studio #st-tabs #st-active-link {order:-1}
+}
+@media(max-width:820px) and (min-height:600px){
+  .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],.folded)) .orbit-window {
+    top:134px;bottom:calc(56dvh + 10px)
+  }
+  body:has(#timeline:not([hidden])) .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],.folded)) .orbit-window {
+    bottom:calc(38dvh + var(--timeline-space) + 6px)
+  }
+  body:has(#timeline:not([hidden])) #live-link {max-height:38dvh}
+}

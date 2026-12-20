@@ -1,0 +1,140 @@
+{
+  "format": "orbital-field-extension",
+  "version": 2,
+  "source": "Power reserve demonstration",
+  "revision": "1.0",
+  "from": 1797292800000,
+  "until": 1797293400000,
+  "parameters": [
+    {
+      "id": "primary",
+      "name": "Array power",
+      "unit": "W",
+      "value": 120
+    },
+    {
+      "id": "auxiliary",
+      "name": "Backup power",
+      "unit": "W",
+      "value": 30
+    },
+    {
+      "id": "efficiency",
+      "unit": "1",
+      "value": 0.8
+    }
+  ],
+  "models": [
+    {
+      "id": "regulator",
+      "ports": {
+        "p": "W",
+        "k": "1"
+      },
+      "formula": "p * k",
+      "unit": "W"
+    }
+  ],
+  "instances": [
+    {
+      "id": "mainBus",
+      "model": "regulator",
+      "refs": {
+        "p": "primary",
+        "k": "efficiency"
+      }
+    },
+    {
+      "id": "auxBus",
+      "model": "regulator",
+      "refs": {
+        "p": "auxiliary",
+        "k": "efficiency"
+      }
+    }
+  ],
+  "providers": [
+    {
+      "id": "load",
+      "kind": "series",
+      "unit": "W",
+      "samples": [
+        [
+          1797292800000,
+          60
+        ],
+        [
+          1797293100000,
+          150
+        ],
+        [
+          1797293400000,
+          60
+        ]
+      ]
+    },
+    {
+      "id": "reserve",
+      "kind": "formula",
+      "name": "Power reserve",
+      "formula": "p + q - load",
+      "refs": {
+        "p": "mainBus",
+        "q": "auxBus",
+        "load": "load"
+      },
+      "unit": "W"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "sufficient",
+      "value": "reserve",
+      "relation": "gte",
+      "threshold": 0,
+      "unit": "W"
+    }
+  ],
+  "objectives": [
+    {
+      "node": "reserve",
+      "stat": "min",
+      "direction": "max",
+      "relation": "gte",
+      "threshold": 0
+    },
+    {
+      "node": "sufficient",
+      "stat": "coverage",
+      "direction": "max"
+    }
+  ],
+  "visualizations": [
+    {
+      "id": "reserveChart",
+      "name": "Power reserve",
+      "channels": [
+        "mainBus",
+        "auxBus",
+        "load",
+        "reserve"
+      ],
+      "stepSeconds": 10,
+      "display": "line",
+      "overlay": true,
+      "threshold": 0,
+      "styles": {
+        "load": {
+          "color": "#d4b272",
+          "stroke": "dash"
+        },
+        "reserve": {
+          "color": "#5bcdc0",
+          "weight": 2,
+          "notation": "fixed",
+          "digits": 2
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "activeView": "main",
+        "views": [
+          {
+            "id": "main",
+            "name": "Fleet orbit review",
+            "camera": {
+              "view": "globe",
+              "yaw": 0.7033268407800791,
+              "pitch": 0.24999999999999997,
+              "rotation": [
+                -0.05239613268075837,
+                0.9003226523913592,
+                0.1131301658479204,
+                0.4169836117239027
+              ],
+              "zoom": 0.12,
+              "band": 0,
+              "inertial": true
+            },
+            "display": {
+              "gridColor": "#bde3ff",
+              "gridWidth": 0.6,
+              "gridOpacity": 21,
+              "coastsColor": "#b8edff",
+              "coastsWidth": 0.65,
+              "coastsOpacity": 42,
+              "bordersColor": "#f6f6e4",
+              "bordersWidth": 0.8,
+              "bordersOpacity": 68,
+              "statesColor": "#d9ecff",
+              "statesWidth": 0.55,
+              "statesOpacity": 49,
+              "gridSpacing": 30,
+              "gridLabels": false,
+              "gridLabelSize": 10,
+              "gridLabelColor": "#d4e9fa",
+              "gridLabelOpacity": 85,
+              "trailSeconds": 32,
+              "trailPixels": 50,
+              "trailOpacity": 34,
+              "trailFade": 2,
+              "markerScale": 1,
+              "avoidLabels": true,
+              "labelGap": 5,
+              "labelReach": 90,
+              "maskColor": "#f3bc74",
+              "maskWidth": 1,
+              "maskOpacity": 100,
+              "pastMinutes": null,
+              "futureMinutes": null,
+              "pathWidth": 1,
+              "pathOpacity": 100,
+              "pastColor": null,
+              "futureColor": null,
+              "textVisible": true,
+              "legendVisible": true,
+              "legendAnchor": "top-left",
+              "legendWidth": 420,
+              "legendBackground": 93,
+              "legendInk": "#d5e9f8",
+              "avoidPanels": true,
+              "clearPanelCenter": true,
+              "panelGap": 6,
+              "panelCenterReserve": 0,
+              "blocks": []
+            },
+            "layers": {
+              "satellites": true,
+              "locations": true,
+              "labels": true,
+              "track": true,
+              "trails": true,
+              "borders": true,
+              "grid": true,
+              "coasts": true,
+              "states": true,
+              "moon": true,
+              "stars": true,
+              "night": true,
+              "clouds": true,
+              "shadows": true,
+              "lightning": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "activeView": "7a952d9cff639bf0d65d0581b07e3793",
+        "views": [
+          {
+            "id": "7a952d9cff639bf0d65d0581b07e3793",
+            "name": "Operations map",
+            "camera": {
+              "view": "map",
+              "yaw": 0.7033268407800786,
+              "pitch": 0.25,
+              "rotation": [
+                -0.05239613268075836,
+                0.900322652391359,
+                0.11313016584792038,
+                0.4169836117239026
+              ],
+              "zoom": 0.12,
+              "band": 0,
+              "inertial": false,
+              "map": {
+                "x": 0.5,
+                "y": 0.5,
+                "zoom": 1
+              }
+            },
+            "display": {
+              "gridColor": "#bde3ff",
+              "gridWidth": 0.6,
+              "gridOpacity": 21,
+              "coastsColor": "#b8edff",
+              "coastsWidth": 0.65,
+              "coastsOpacity": 42,
+              "bordersColor": "#f6f6e4",
+              "bordersWidth": 0.8,
+              "bordersOpacity": 68,
+              "statesColor": "#d9ecff",
+              "statesWidth": 0.55,
+              "statesOpacity": 49,
+              "gridSpacing": 30,
+              "gridLabels": false,
+              "gridLabelSize": 10,
+              "gridLabelColor": "#d4e9fa",
+              "gridLabelOpacity": 85,
+              "trailSeconds": 32,
+              "trailPixels": 50,
+              "trailOpacity": 34,
+              "trailFade": 2,
+              "markerScale": 1,
+              "avoidLabels": true,
+              "labelGap": 5,
+              "labelReach": 90,
+              "maskColor": "#f3bc74",
+              "maskWidth": 1,
+              "maskOpacity": 100,
+              "pastMinutes": null,
+              "futureMinutes": null,
+              "pathWidth": 1,
+              "pathOpacity": 100,
+              "pastColor": null,
+              "futureColor": null,
+              "textVisible": true,
+              "legendVisible": true,
+              "legendAnchor": "top-left",
+              "legendWidth": 420,
+              "legendBackground": 93,
+              "legendInk": "#d5e9f8",
+              "avoidPanels": true,
+              "clearPanelCenter": true,
+              "panelGap": 6,
+              "panelCenterReserve": 0,
+              "blocks": []
+            },
+            "layers": {
+              "satellites": true,
+              "locations": true,
+              "labels": true,
+              "track": true,
+              "trails": true,
+              "borders": true,
+              "grid": true,
+              "coasts": true,
+              "states": true,
+              "moon": true,
+              "stars": true,
+              "night": true,
+              "clouds": true,
+              "shadows": true,
+              "lightning": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

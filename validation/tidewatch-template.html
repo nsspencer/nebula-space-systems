@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewatch · Studio and Orekit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071321;color:#e6eff6;font:15px/1.56 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:32px 5vw 60px}header,.row,.key{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+header{border-bottom:1px solid #2c3e50;padding-bottom:20px}a{color:#ffcf93;text-decoration:none}button,a.action{border:1px solid #375068;padding:8px 13px;border-radius:5px;font:inherit;color:#d9f3ff;background:#102236;cursor:pointer}
+button[aria-pressed=true],a.action{background:#f5cb93;color:#14202e;border-color:#f5cb93}
+h1,h2{font:normal clamp(31px,3.9vw,55px)/1.1 Georgia,serif;margin:12px 0;color:#fff4de}h2{font-size:29px}h3{font-size:18px}
+small,.label,.utc{font:12px/1.4 ui-monospace,Consolas,monospace;color:#a2b8c9}.label{text-transform:uppercase;letter-spacing:1.45px;color:#77dcd4}
+p{max-width:83ch;color:#bbcfdf}b,strong{font-weight:600;color:#fff3e5}.hero{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center;padding-top:36px}
+img{display:block;width:100%;border-radius:5px}figure{margin:0}figcaption{margin-top:8px;font-size:13px;color:#b3c9db}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0}
+.stats div{border-top:1px solid #415366;padding-top:12px}.stats strong{display:block;font:31px Georgia;color:#89e6dd;margin:7px 0}.stats span{font-size:13px;color:#bed1e2}
+section{border-top:1px solid #2c3e50;margin-top:26px;padding-top:23px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #25374a;padding:10px 8px}th{font-size:12px;color:#9eb7cb;font-weight:500}
+td:first-child,th:first-child{text-align:left}th:first-child,td:first-child{padding-left:0}
+.box{padding:16px;background:#0a1b2d;border:1px solid #263c50;border-radius:6px}
+#grid{display:grid;gap:2px;aspect-ratio:1.42}#grid button{min-width:0;border:0;padding:0;border-radius:1px;background:#253e56}
+#grid button[data-hits="1"]{background:#247773}#grid button[data-hits="2"]{background:#42b7a4}#grid button[data-hits="3"]{background:#92ead1}
+#grid button:focus,#grid button.active{outline:2px solid #ffcd8c;z-index:1}#grid button:hover{outline:2px solid white}
+.key{margin-top:11px;font-size:12px;color:#bbcfdf}.key i{display:inline-block;width:11px;height:11px;margin-right:5px}
+#plot{display:block;width:100%;height:175px;margin-top:12px}#time{width:100%;accent-color:#6bd6c6}
+.mint{color:#76dfd5}.gold{color:#face91}.two{display:grid;grid-template-columns:.9fr 1.1fr;gap:26px;align-items:start;margin:16px 0}
+#inspect{font-size:14px}#inspect h3{margin:0 0 10px}.summary{color:#fff3e5}
+@media(max-width:820px){.hero,.two{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats strong{font-size:25px}main{padding:20px 5vw 45px}section{margin-top:20px}.hero{padding-top:20px}table{font-size:13px}button,a.action{font-size:14px}}
+@media(max-width:700px){
+table,tbody,tr{display:block}thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+tr{padding:12px 0;border-bottom:1px solid #375068}td,td:first-child{display:flex;justify-content:space-between;gap:6px;padding:3px 0;border:0}
+td:before{content:attr(data-column);font-size:12px;color:#9eb7cb}td:first-child{font-weight:600;color:#ffcf93}
+}
+</style>
+</head>
+<body><main>
+<header><span class="label">Orbital Field &nbsp; / &nbsp; Mission validation</span><a class="action" id="open" href="http://127.0.0.1:4173/?studio=tidewatch-advanced">Open in Studio ↗</a></header>
+<div class="hero"><div>
+<div class="label">15–17 December 2026 &nbsp; · &nbsp; 48 hours UTC</div>
+<h1>Tidewatch</h1><h2>Chesapeake Bay</h2>
+<p>Two independent flight solutions for a 145 kg coastal imager. Studio and Orekit 13.1.9 agree on every covered grid cell and all six Wallops passes.</p>
+<small>475 km insertion &nbsp; / &nbsp; 530 km target &nbsp; / &nbsp; 97.55° inclination</small>
+</div><figure><a href="FOOTPRINT_PREVIEW" id="preview" target="_blank" rel="noopener"><img id="photo" alt="Tidewatch camera looking across the Chesapeake Bay in Studio"></a>
+<figcaption>15 Dec · 18:04:44 UTC. The cyan rectangle is the projected camera field over Wallops.</figcaption></figure></div>
+<div class="stats" id="stats"></div>
+<section>
+<div class="label">01 &nbsp; Trajectory</div>
+<h2>Where the solutions diverge</h2>
+<p>Move the time slider to compare position differences in inertial and Earth-fixed coordinates. Each point compares the same UTC instant. Small differences reflect matched force assumptions and shared environmental inputs.</p>
+<div class="box">
+<div class="row"><span class="label" id="instant"></span><span id="sample"></span></div>
+<svg id="plot" aria-label="Trajectory difference in millimeters at five minute intervals" viewBox="0 0 900 180" preserveAspectRatio="none"></svg>
+<input type="range" id="time" min="0" max="576" step="1" aria-label="Time from epoch in five minute steps">
+<div class="key"><span>15 Dec · 00h</span><span>12h</span><span>16 Dec · 00h</span><span>12h</span><span>17 Dec · 00h</span></div>
+</div>
+<p>The numerical orbit comparison includes 577 paired states. The maximum on each 30-minute footprint sample and on additional passes uses 33 WGS84 intersections per epoch. These are physical intercepts before GPU rounding.</p>
+</section>
+<section><div class="label">02 &nbsp; Transfer</div><h2>Raise and circularize</h2>
+<div class="scroll"><table><thead><tr><th>Segment</th><th>Studio stop UTC · 15 Dec</th><th>Orekit stop UTC</th><th>Studio Δv · m/s</th><th>Orekit Δv · m/s</th><th>Fuel left · kg</th></tr></thead><tbody id="burns"></tbody></table></div>
+<p id="cost"></p>
+</section>
+<section><div class="row"><div><div class="label">03 &nbsp; Daylight coverage</div><h2>Explore each cell</h2></div><div><button id="coarse">120 cells</button> <button id="fine">480 cells</button></div></div>
+<div class="two"><div><div class="key"><span>41° N</span><span>North ↑</span></div><div id="grid" aria-label="Contact count at each grid center"></div>
+<div class="key"><span>79° W · 36° N</span><span>73° W</span></div>
+<div class="key"><span><i style="background:#253e56"></i>None</span><span><i style="background:#247773"></i>1 contact</span><span><i style="background:#42b7a4"></i>2 contacts</span><span><i style="background:#92ead1"></i>3+</span></div>
+</div><div><p id="coverage" class="summary"></p><div id="inspect" class="box" aria-live="polite"></div>
+<p>Choose a square to see the contact intervals. Differences are Studio minus Orekit. Times in the contact lists use the first qualifying millisecond at each crossing.</p></div></div>
+<p>The requirement is one or more imaging opportunities in daylight with at least 10° elevation. Coverage is weighted by cell area. One location can have multiple passes. The two grids sample the same region independently.</p></section>
+<section><div class="label">04 &nbsp; Wallops</div><h2>Station access</h2><p id="station"></p>
+<div class="scroll"><table><thead><tr><th>UTC date</th><th>Studio rise</th><th>Studio set</th><th>Duration · s</th><th>Rise Δ · ms</th><th>Set Δ · ms</th></tr></thead><tbody id="contacts"></tbody></table></div></section>
+<section><div class="label">05 &nbsp; Interpretation</div><h2>What this check establishes</h2>
+<p><b>Shared inputs.</b> The flight uses EGM96 through degree and order 48, Sun and Moon gravity, NRLMSISE-00 drag, solar radiation pressure, relativity and an elastic degree-two solid Earth tide. Both solutions use predicted orientation and space-weather inputs. Orekit integrates independently in GCRF and solves the two impulses without Studio burn times or velocities.</p>
+<p><b>Sensitivity.</b> Halving the Orekit step ceiling from 8 to 4 seconds and refining the camera search to 0.25 seconds shifted the trajectory by at most 0.79 mm. Against Orekit with its fuller IERS 2010 solid tide model, Studio differed by up to 0.76 m in sampled position and 0.68 m at the camera footprint. Imaging and station boundaries agreed within 1.08 ms. Every grid cell retained its contact count.</p>
+<p><b>Scope.</b> The comparison measures agreement between calculations. It cannot predict actual tracking accuracy, cloud-free imaging, link performance or execution error. The projected rectangle uses ±3° along track and ±20° across track, with nadir pointing and a WGS84 surface.</p>
+</section>
+</main><script>
+const data=/*MEASUREMENTS*/;
+const $=id=>document.getElementById(id),s=data.summary;
+if(location.protocol.startsWith('http'))$('open').href='/?studio=tidewatch-advanced';
+$('photo').src=$('preview').href;
+$('preview').onclick=e=>{e.preventDefault();const w=window.open('','_blank');if(w){w.opener=null;w.document.body.style='margin:0;background:#061221';const im=w.document.createElement('img');im.src=$('photo').src;im.style='width:100%';w.document.body.append(im)}};
+const fmt=(v,n=3)=>v.toFixed(n), stamp=t=>new Date(Date.UTC(2026,11,15)+Math.round(t*1000)).toISOString();
+const clock=t=>stamp(t).slice(11,23),date=t=>stamp(t).slice(8,10)+' Dec';
+const precise=t=>clock(Math.floor(t)).slice(0,8)+fmt(t%1,6).slice(1);
+$('stats').innerHTML=[['Position',fmt(s.maxM*1000,2)+' mm','Largest sampled GCRF difference'],['Camera edges',fmt(s.footprintMaxM*1000,2)+' mm','3,564 rays at 108 epochs'],['Imaging',s.grids.reduce((a,g)=>a+g.count,0),'Intervals matched on two grids'],['Access',fmt(s.maxAccessMs,3)+' ms','Largest station boundary difference']].map(([k,v,d])=>'<div><small>'+k+'</small><strong>'+v+'</strong><span>'+d+'</span></div>').join('');
+const y=v=>165-v*35000,x=t=>t/192;
+let svg='';
+for(let j=0;j<=4;j++)svg+='<path d="M0 '+y(j/1000)+'H900" stroke="#293e53"/><text x="6" y="'+(y(j/1000)-4)+'" font-size="12" fill="#94aabe">'+j+' mm</text>';
+svg+='<polyline points="'+data.states.map(p=>x(p.t)+','+y(p.inertialM)).join(' ')+'" stroke="#69d9cd" fill="none" stroke-width="1.8"/>';
+svg+=data.footprint.map(p=>'<circle cx="'+x(p.t)+'" cy="'+y(p.peakM)+'" r="2.8" fill="#facb8d"/>').join('');
+$('plot').innerHTML=svg+'<path id="cursor" stroke="white" opacity=".8"/>';
+const cursor=()=>{
+ const p=data.states[+$('time').value];
+ $('instant').textContent=date(p.t)+' · '+clock(p.t).slice(0,5)+' UTC';
+ $('sample').innerHTML='<span class="mint">GCRF '+fmt(p.inertialM*1000)+' mm</span>　ITRF '+fmt(p.fixedM*1000)+' mm　<span class="gold">● Footprint maximum</span>';
+ $('cursor').setAttribute('d','M'+x(p.t)+' 5V165');
+};
+$('time').value=data.states.findIndex(p=>p.inertialM===s.maxM);
+$('time').oninput=cursor;cursor();
+const tr=cols=>'<tr>'+cols.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
+$('burns').innerHTML=data.burns.map(p=>tr([p.segment,precise(p.t),precise(p.refT),fmt(p.dv,8),fmt(p.refDv,8),fmt(p.fuel,6)])).join('');
+$('cost').textContent='Total Δv '+fmt(data.burns.reduce((sum,p)=>sum+p.dv,0),6)+' m/s. The two solutions put circularization within '+fmt(s.maxTimeUs,2)+' µs of one another before timestamps are rounded for display.';
+$('station').textContent=s.passes+' passes at 10° minimum elevation and 60 s minimum duration. Total geometric contact time was '+fmt(s.visibleS,3)+' s in Studio and '+fmt(s.refVisibleS,6)+' s in Orekit.';
+$('contacts').innerHTML=data.access.map(p=>tr([date(p.a),clock(p.a),clock(p.b),fmt(p.b-p.a),fmt(p.entryMs,4),fmt(p.exitMs,4)])).join('');
+for(const table of document.querySelectorAll('table')){
+ const headings=table.querySelectorAll('th');
+ for(const row of table.tBodies[0].rows)Array.from(row.cells).forEach((cell,i)=>cell.dataset.column=headings[i].textContent);
+}
+function render(index){
+ const g=data.grids[index],grid=$('grid');
+ $('coarse').setAttribute('aria-pressed',index===0);$('fine').setAttribute('aria-pressed',index===1);
+ $('coverage').textContent=fmt(g.areaPct,4)+'% of area reached in both solutions. '+g.hits+' of '+g.cells.length+' cell centers qualified across '+g.count+' daylight intervals.';
+ grid.replaceChildren();grid.style.gridTemplateColumns='repeat('+(6/g.spacing)+',1fr)';
+ let focus,nearest=Infinity;
+ for(const c of g.cells.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)){
+   const b=document.createElement('button');
+   b.dataset.hits=Math.min(c.windows.length,3);
+   const title=c.lat+'° N · '+(-c.lon)+'° W';
+   b.title=title+' · '+c.windows.length+' contacts';b.setAttribute('aria-label',b.title);
+   b.onclick=()=>{
+    grid.querySelector('.active')?.classList.remove('active');b.classList.add('active');
+    const signed=x=>(x>=0?'+':'')+fmt(x,5);
+    $('inspect').innerHTML='<h3>'+title+'</h3>'+(c.windows.length?c.windows.map(w=>'<p>'+date(w.a)+' · '+clock(w.a)+' – '+clock(w.b)+'<br><span class="mint">Entry '+signed(w.entryMs)+' ms　Exit '+signed(w.exitMs)+' ms</span></p>').join(''):'Neither calculation found daylight access here.');
+   };
+   grid.append(b);
+   const distance=Math.hypot(c.lat-37.93,c.lon+75.47);
+   if(c.windows.length&&distance<nearest){focus=b;nearest=distance}
+ }
+ focus?.click();
+}
+$('coarse').onclick=()=>render(0);$('fine').onclick=()=>render(1);render(0);
+</script></body></html>

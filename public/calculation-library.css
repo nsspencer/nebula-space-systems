@@ -1,0 +1,52 @@
+/* Shared by the draft builder and the object inspector. */
+.ct-tools {
+  --ct-dim:#a8bdce;--ct-line:#9fc5eb29;--ct-gold:#f3c587;--ct-ice:#8ce5e9;
+  container-type:inline-size;display:flex;flex-direction:column;gap:14px;
+  color:#e1effb;font:12px/1.5 var(--mono,monospace);min-width:0;
+}
+.ct-tools * {box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.ct-tools [hidden],.ct-tools :is(.ct-status,.ct-actions):empty {display:none}
+.ct-tools :is(.ct-head,.ct-row,.ct-actions,.ct-chips) {display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.ct-tools .ct-head strong {margin-right:auto;font:500 24px/1.2 var(--serif,serif)}
+.ct-tools :is(.ct-body,.ct-steps,.ct-bind) {display:grid;gap:12px}
+.ct-tools :is(.ct-fields,.ct-cards) {display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ct-tools .ct-fields label {display:grid;align-content:start;gap:5px;color:var(--ct-dim)}
+.ct-tools .ct-fields label:only-child,.ct-tools .ct-fields p {grid-column:1/-1}
+.ct-tools :is(input,button,select) {
+  font:inherit;line-height:1.4;letter-spacing:0;padding:8px 10px;color:#e6f0fa;border-radius:6px;
+  border:1px solid var(--ct-line);background:#102138
+}
+.ct-tools :is(input,select) {width:100%;color-scheme:dark}
+.ct-tools :is(button,summary,select) {cursor:pointer}
+.ct-tools button:hover,.ct-tools summary:hover {color:var(--ct-gold)}
+.ct-tools button:disabled {opacity:.5;cursor:default}
+.ct-tools :focus-visible {outline:2px solid var(--ct-ice);outline-offset:2px}
+.ct-tools :is(small,p) {font:11px/1.65 var(--mono,monospace);margin:0;color:var(--ct-dim)}
+.ct-tools .ct-chips {gap:6px;margin-bottom:12px}
+.ct-tools .ct-chips span {color:var(--ct-ice);background:#83dbea12;padding:4px 8px;border-radius:4px}
+.ct-tools details {border-top:1px solid var(--ct-line)}
+.ct-tools summary {color:var(--ct-ice);padding:10px 0 6px}
+.ct-tools details>div {padding:9px 0 4px}
+.ct-tools .ct-bind label {display:flex;align-items:center;gap:9px;cursor:pointer}
+.ct-tools .ct-bind label small {margin-left:auto;text-align:right}
+.ct-tools .ct-bind input {width:15px;height:15px;accent-color:var(--ct-gold);appearance:auto;flex:none}
+.ct-tools .ct-steps span {display:block;color:var(--ct-dim);font-size:11px;margin-top:3px}
+.ct-tools .ct-actions {justify-content:flex-end;border-top:1px solid var(--ct-line);padding-top:12px}
+.ct-tools .ct-actions button:last-child {background:var(--ct-gold);color:#0c1929;font-weight:600}
+.ct-tools .ct-actions button:last-child:hover {background:#ffe1b5}
+.ct-tools .ct-card {border-radius:7px;border:1px solid var(--ct-line);background:#0b1b2f;display:flex;flex-direction:column}
+.ct-tools .ct-card:has([data-tool="choose"]:hover) {border-color:#81d9dc89}
+.ct-tools .ct-card [data-tool="choose"] {
+  width:100%;text-align:left;white-space:normal;flex:1;display:grid;align-content:start;gap:8px;
+  border:none;background:none;padding:14px;
+}
+.ct-tools .ct-card strong {color:var(--ct-ice);font-weight:500;font-size:14px}
+.ct-tools .ct-card .ct-row {padding:8px 12px;border-top:1px solid var(--ct-line)}
+.ct-tools .ct-row button {background:none;padding:3px;border:none;color:var(--ct-dim);font-size:11px}
+.ct-tools .ct-row button:last-child {margin-left:auto}
+.ct-tools .ct-row button:hover {color:var(--ct-gold)}
+.ct-tools .ct-status,.ct-tools .ct-fields label small,.ct-tools [data-tool="confirm"] {color:#ffb799}
+@container (max-width:480px) {
+  .ct-tools :is(.ct-fields,.ct-cards) {grid-template-columns:minmax(0,1fr)}
+  .ct-tools .ct-head strong {font-size:20px}
+}

@@ -1,0 +1,959 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:8902aaa4f68dcb9c0c986cf4fa1f1744",
+      "spec": {
+        "label": "Wallops · ground terminal",
+        "latitude": 37.93,
+        "longitude": -75.47,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:inuvik",
+      "spec": {
+        "label": "Inuvik · ground terminal",
+        "latitude": 68.36,
+        "longitude": -133.72,
+        "heightKm": 0.05
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3496317367",
+      "spec": {
+        "name": "Tidewatch 1",
+        "epoch": 1797292800000,
+        "kind": "ideal",
+        "model": "sentinel-2",
+        "color": "#6ff2da",
+        "attitude": "lvlh",
+        "propagator": "advanced",
+        "forces": {
+          "gravity": 48,
+          "sun": true,
+          "moon": true,
+          "drag": true,
+          "extrapolateDrag": false,
+          "srp": true,
+          "massKg": 145,
+          "inertialAxes": true,
+          "iau": true,
+          "solidTides": true,
+          "relativity": true,
+          "antennaPowerW": 0,
+          "dragAreaM2": 1,
+          "srpAreaM2": 1,
+          "cd": 2.2,
+          "cr": 1.3,
+          "densityScale": 1,
+          "f107": 150,
+          "f107a": 150,
+          "ap": 4,
+          "dut1Seconds": 0,
+          "xpArcsec": 0,
+          "ypArcsec": 0,
+          "rtol": 1e-10,
+          "maxStepSeconds": 90,
+          "sigmaPositionM": 10,
+          "sigmaVelocityMps": 0.01,
+          "eop": [
+            [
+              1797120000000,
+              -0.1025067,
+              0.10037599999999999,
+              0.347376,
+              "PRD",
+              -0.11589100000000002,
+              -0.008133,
+              0.00043700000000000005,
+              0.00015600000000000002
+            ],
+            [
+              1797206400000,
+              -0.1034631,
+              0.099729,
+              0.348143,
+              "PRD",
+              -0.115736,
+              -0.008021000000000002,
+              0.00043900000000000005,
+              0.000145
+            ],
+            [
+              1797292800000,
+              -0.1045876,
+              0.09908900000000001,
+              0.34892,
+              "PRD",
+              -0.11571200000000001,
+              -0.007896,
+              0.000438,
+              0.000135
+            ],
+            [
+              1797379200000,
+              -0.1058405,
+              0.09845700000000002,
+              0.349701,
+              "PRD",
+              -0.115756,
+              -0.007766000000000001,
+              0.000436,
+              0.000124
+            ],
+            [
+              1797465600000,
+              -0.1071797,
+              0.097833,
+              0.350489,
+              "PRD",
+              -0.11589100000000002,
+              -0.0077800000000000005,
+              0.000433,
+              0.00011400000000000002
+            ],
+            [
+              1797552000000,
+              -0.1085553,
+              0.097215,
+              0.351282,
+              "PRD",
+              -0.11613200000000001,
+              -0.008011,
+              0.00042899999999999997,
+              0.000104
+            ],
+            [
+              1797638400000,
+              -0.1098906,
+              0.096607,
+              0.352081,
+              "PRD",
+              -0.11638800000000002,
+              -0.008279,
+              0.000424,
+              0.00009600000000000002
+            ],
+            [
+              1797724800000,
+              -0.1110997,
+              0.096006,
+              0.352888,
+              "PRD",
+              -0.116586,
+              -0.008333,
+              0.000419,
+              0.000089
+            ]
+          ],
+          "weather": [
+            [
+              1797120000000,
+              118.6,
+              108.7,
+              5,
+              "PRD"
+            ],
+            [
+              1797206400000,
+              113.5,
+              108.9,
+              5,
+              "PRD"
+            ],
+            [
+              1797292800000,
+              108.4,
+              108.9,
+              10,
+              "PRD"
+            ],
+            [
+              1797379200000,
+              103.2,
+              108.8,
+              15,
+              "PRD"
+            ],
+            [
+              1797465600000,
+              108.4,
+              108.6,
+              5,
+              "PRD"
+            ],
+            [
+              1797552000000,
+              103.3,
+              108.5,
+              5,
+              "PRD"
+            ],
+            [
+              1797638400000,
+              98.1,
+              108.4,
+              5,
+              "PRD"
+            ],
+            [
+              1797724800000,
+              98.1,
+              108.3,
+              5,
+              "PRD"
+            ]
+          ]
+        },
+        "sequence": {
+          "massKg": 145,
+          "propellantKg": 18,
+          "ispSeconds": 230,
+          "segments": [
+            {
+              "type": "transfer",
+              "name": "Raise apogee",
+              "uid": 4074145133,
+              "altitudeKm": 530,
+              "targeting": "propagated"
+            },
+            {
+              "type": "coast",
+              "name": "Coast to apogee",
+              "uid": 4140050414,
+              "stop": "apogee"
+            },
+            {
+              "type": "circularize",
+              "name": "Match circular speed",
+              "uid": 3343204107
+            }
+          ]
+        },
+        "definition": {
+          "sourceType": "circular",
+          "perigeeKm": 475,
+          "apogeeKm": 475,
+          "inclination": 97.55,
+          "raan": 285,
+          "argument": 0,
+          "anomaly": 270,
+          "anomalyType": "mean"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3496317368",
+      "spec": {
+        "name": "Tidewatch 2",
+        "epoch": 1797292800000,
+        "kind": "ideal",
+        "model": "sentinel-2",
+        "color": "#f7bd77",
+        "attitude": "lvlh",
+        "propagator": "advanced",
+        "forces": {
+          "gravity": 48,
+          "sun": true,
+          "moon": true,
+          "drag": true,
+          "extrapolateDrag": false,
+          "srp": true,
+          "massKg": 145,
+          "inertialAxes": true,
+          "iau": true,
+          "solidTides": true,
+          "relativity": true,
+          "antennaPowerW": 0,
+          "dragAreaM2": 1,
+          "srpAreaM2": 1,
+          "cd": 2.2,
+          "cr": 1.3,
+          "densityScale": 1,
+          "f107": 150,
+          "f107a": 150,
+          "ap": 4,
+          "dut1Seconds": 0,
+          "xpArcsec": 0,
+          "ypArcsec": 0,
+          "rtol": 1e-10,
+          "maxStepSeconds": 90,
+          "sigmaPositionM": 10,
+          "sigmaVelocityMps": 0.01,
+          "eop": [
+            [
+              1797120000000,
+              -0.1025067,
+              0.10037599999999999,
+              0.347376,
+              "PRD",
+              -0.11589100000000002,
+              -0.008133,
+              0.00043700000000000005,
+              0.00015600000000000002
+            ],
+            [
+              1797206400000,
+              -0.1034631,
+              0.099729,
+              0.348143,
+              "PRD",
+              -0.115736,
+              -0.008021000000000002,
+              0.00043900000000000005,
+              0.000145
+            ],
+            [
+              1797292800000,
+              -0.1045876,
+              0.09908900000000001,
+              0.34892,
+              "PRD",
+              -0.11571200000000001,
+              -0.007896,
+              0.000438,
+              0.000135
+            ],
+            [
+              1797379200000,
+              -0.1058405,
+              0.09845700000000002,
+              0.349701,
+              "PRD",
+              -0.115756,
+              -0.007766000000000001,
+              0.000436,
+              0.000124
+            ],
+            [
+              1797465600000,
+              -0.1071797,
+              0.097833,
+              0.350489,
+              "PRD",
+              -0.11589100000000002,
+              -0.0077800000000000005,
+              0.000433,
+              0.00011400000000000002
+            ],
+            [
+              1797552000000,
+              -0.1085553,
+              0.097215,
+              0.351282,
+              "PRD",
+              -0.11613200000000001,
+              -0.008011,
+              0.00042899999999999997,
+              0.000104
+            ],
+            [
+              1797638400000,
+              -0.1098906,
+              0.096607,
+              0.352081,
+              "PRD",
+              -0.11638800000000002,
+              -0.008279,
+              0.000424,
+              0.00009600000000000002
+            ],
+            [
+              1797724800000,
+              -0.1110997,
+              0.096006,
+              0.352888,
+              "PRD",
+              -0.116586,
+              -0.008333,
+              0.000419,
+              0.000089
+            ]
+          ],
+          "weather": [
+            [
+              1797120000000,
+              118.6,
+              108.7,
+              5,
+              "PRD"
+            ],
+            [
+              1797206400000,
+              113.5,
+              108.9,
+              5,
+              "PRD"
+            ],
+            [
+              1797292800000,
+              108.4,
+              108.9,
+              10,
+              "PRD"
+            ],
+            [
+              1797379200000,
+              103.2,
+              108.8,
+              15,
+              "PRD"
+            ],
+            [
+              1797465600000,
+              108.4,
+              108.6,
+              5,
+              "PRD"
+            ],
+            [
+              1797552000000,
+              103.3,
+              108.5,
+              5,
+              "PRD"
+            ],
+            [
+              1797638400000,
+              98.1,
+              108.4,
+              5,
+              "PRD"
+            ],
+            [
+              1797724800000,
+              98.1,
+              108.3,
+              5,
+              "PRD"
+            ]
+          ]
+        },
+        "sequence": {
+          "massKg": 145,
+          "propellantKg": 18,
+          "ispSeconds": 230,
+          "segments": [
+            {
+              "type": "transfer",
+              "name": "Raise apogee",
+              "uid": 4074145133,
+              "altitudeKm": 530,
+              "targeting": "propagated"
+            },
+            {
+              "type": "coast",
+              "name": "Coast to apogee",
+              "uid": 4140050414,
+              "stop": "apogee"
+            },
+            {
+              "type": "circularize",
+              "name": "Match circular speed",
+              "uid": 3343204107
+            }
+          ]
+        },
+        "definition": {
+          "sourceType": "circular",
+          "perigeeKm": 475,
+          "apogeeKm": 475,
+          "inclination": 97.55,
+          "raan": 281,
+          "argument": 0,
+          "anomaly": 30,
+          "anomalyType": "mean"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3496317369",
+      "spec": {
+        "name": "Tidewatch 3",
+        "epoch": 1797292800000,
+        "kind": "ideal",
+        "model": "sentinel-2",
+        "color": "#ad98ef",
+        "attitude": "lvlh",
+        "propagator": "advanced",
+        "forces": {
+          "gravity": 48,
+          "sun": true,
+          "moon": true,
+          "drag": true,
+          "extrapolateDrag": false,
+          "srp": true,
+          "massKg": 145,
+          "inertialAxes": true,
+          "iau": true,
+          "solidTides": true,
+          "relativity": true,
+          "antennaPowerW": 0,
+          "dragAreaM2": 1,
+          "srpAreaM2": 1,
+          "cd": 2.2,
+          "cr": 1.3,
+          "densityScale": 1,
+          "f107": 150,
+          "f107a": 150,
+          "ap": 4,
+          "dut1Seconds": 0,
+          "xpArcsec": 0,
+          "ypArcsec": 0,
+          "rtol": 1e-10,
+          "maxStepSeconds": 90,
+          "sigmaPositionM": 10,
+          "sigmaVelocityMps": 0.01,
+          "eop": [
+            [
+              1797120000000,
+              -0.1025067,
+              0.10037599999999999,
+              0.347376,
+              "PRD",
+              -0.11589100000000002,
+              -0.008133,
+              0.00043700000000000005,
+              0.00015600000000000002
+            ],
+            [
+              1797206400000,
+              -0.1034631,
+              0.099729,
+              0.348143,
+              "PRD",
+              -0.115736,
+              -0.008021000000000002,
+              0.00043900000000000005,
+              0.000145
+            ],
+            [
+              1797292800000,
+              -0.1045876,
+              0.09908900000000001,
+              0.34892,
+              "PRD",
+              -0.11571200000000001,
+              -0.007896,
+              0.000438,
+              0.000135
+            ],
+            [
+              1797379200000,
+              -0.1058405,
+              0.09845700000000002,
+              0.349701,
+              "PRD",
+              -0.115756,
+              -0.007766000000000001,
+              0.000436,
+              0.000124
+            ],
+            [
+              1797465600000,
+              -0.1071797,
+              0.097833,
+              0.350489,
+              "PRD",
+              -0.11589100000000002,
+              -0.0077800000000000005,
+              0.000433,
+              0.00011400000000000002
+            ],
+            [
+              1797552000000,
+              -0.1085553,
+              0.097215,
+              0.351282,
+              "PRD",
+              -0.11613200000000001,
+              -0.008011,
+              0.00042899999999999997,
+              0.000104
+            ],
+            [
+              1797638400000,
+              -0.1098906,
+              0.096607,
+              0.352081,
+              "PRD",
+              -0.11638800000000002,
+              -0.008279,
+              0.000424,
+              0.00009600000000000002
+            ],
+            [
+              1797724800000,
+              -0.1110997,
+              0.096006,
+              0.352888,
+              "PRD",
+              -0.116586,
+              -0.008333,
+              0.000419,
+              0.000089
+            ]
+          ],
+          "weather": [
+            [
+              1797120000000,
+              118.6,
+              108.7,
+              5,
+              "PRD"
+            ],
+            [
+              1797206400000,
+              113.5,
+              108.9,
+              5,
+              "PRD"
+            ],
+            [
+              1797292800000,
+              108.4,
+              108.9,
+              10,
+              "PRD"
+            ],
+            [
+              1797379200000,
+              103.2,
+              108.8,
+              15,
+              "PRD"
+            ],
+            [
+              1797465600000,
+              108.4,
+              108.6,
+              5,
+              "PRD"
+            ],
+            [
+              1797552000000,
+              103.3,
+              108.5,
+              5,
+              "PRD"
+            ],
+            [
+              1797638400000,
+              98.1,
+              108.4,
+              5,
+              "PRD"
+            ],
+            [
+              1797724800000,
+              98.1,
+              108.3,
+              5,
+              "PRD"
+            ]
+          ]
+        },
+        "sequence": {
+          "massKg": 145,
+          "propellantKg": 18,
+          "ispSeconds": 230,
+          "segments": [
+            {
+              "type": "transfer",
+              "name": "Raise apogee",
+              "uid": 4074145133,
+              "altitudeKm": 530,
+              "targeting": "propagated"
+            },
+            {
+              "type": "coast",
+              "name": "Coast to apogee",
+              "uid": 4140050414,
+              "stop": "apogee"
+            },
+            {
+              "type": "circularize",
+              "name": "Match circular speed",
+              "uid": 3343204107
+            }
+          ]
+        },
+        "definition": {
+          "sourceType": "circular",
+          "perigeeKm": 475,
+          "apogeeKm": 475,
+          "inclination": 97.55,
+          "raan": 289,
+          "argument": 0,
+          "anomaly": 150,
+          "anomalyType": "mean"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "instrument-0d7e860dde4e",
+      "spec": {
+        "parent": "sat:3496317367",
+        "target": "earth",
+        "kind": "sensor",
+        "law": "nadir",
+        "availability": "",
+        "command": "",
+        "reference": "",
+        "name": "Coastal multispectral camera",
+        "mask": 0,
+        "maxRangeKm": 0,
+        "tiltDeg": 0,
+        "clockDeg": 0,
+        "rollDeg": 0,
+        "gimbalDeg": 0,
+        "shape": "rectangle",
+        "halfHeight": 20,
+        "fieldProfile": "0,20; 90,10; 180,20; 270,10",
+        "pattern": "flat",
+        "halfCone": 3
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "access",
+      "id": "access-48fc0985271b",
+      "spec": {
+        "name": "Wallops · downlink opportunity",
+        "from": "point:8902aaa4f68dcb9c0c986cf4fa1f1744",
+        "to": "sat:3496317367",
+        "light": "any",
+        "extra": "",
+        "period": null,
+        "seconds": 60,
+        "mask": 10,
+        "maxRangeKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "field-124a1b1ecafd",
+      "spec": {
+        "op": "missionFuel",
+        "name": "Remaining propellant · Tidewatch 1",
+        "params": {},
+        "refs": {
+          "satellite": "sat:3496317367"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "coastal-camera-2",
+      "spec": {
+        "parent": "sat:3496317368",
+        "target": "earth",
+        "kind": "sensor",
+        "law": "nadir",
+        "availability": "",
+        "command": "",
+        "reference": "",
+        "name": "Coastal camera 2",
+        "mask": 0,
+        "maxRangeKm": 0,
+        "tiltDeg": 0,
+        "clockDeg": 0,
+        "rollDeg": 0,
+        "gimbalDeg": 0,
+        "shape": "rectangle",
+        "halfHeight": 20,
+        "fieldProfile": "0,20; 90,10; 180,20; 270,10",
+        "pattern": "flat",
+        "halfCone": 3
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "coastal-camera-3",
+      "spec": {
+        "parent": "sat:3496317369",
+        "target": "earth",
+        "kind": "sensor",
+        "law": "nadir",
+        "availability": "",
+        "command": "",
+        "reference": "",
+        "name": "Coastal camera 3",
+        "mask": 0,
+        "maxRangeKm": 0,
+        "tiltDeg": 0,
+        "clockDeg": 0,
+        "rollDeg": 0,
+        "gimbalDeg": 0,
+        "shape": "rectangle",
+        "halfHeight": 20,
+        "fieldProfile": "0,20; 90,10; 180,20; 270,10",
+        "pattern": "flat",
+        "halfCone": 3
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "group",
+      "id": "coastal-cameras",
+      "spec": {
+        "name": "Coastal cameras",
+        "members": [
+          "instrument-0d7e860dde4e",
+          "coastal-camera-2",
+          "coastal-camera-3"
+        ]
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "coverage",
+      "id": "coverage:97613ceb01f6854bf9400d4ae4c76b6e",
+      "spec": {
+        "name": "Daylight to ground",
+        "assetIds": null,
+        "targetIds": [],
+        "window": null,
+        "settings": {
+          "mask": 10,
+          "halfCone": 90,
+          "attitude": "nadir",
+          "daylight": "day",
+          "lighting": "any",
+          "stepSeconds": 60,
+          "requiredCount": 1,
+          "sensitivity": false,
+          "grid": {
+            "spacing": 1,
+            "mode": "refined",
+            "polygon": [
+              [
+                -79,
+                36
+              ],
+              [
+                -73,
+                36
+              ],
+              [
+                -73,
+                41
+              ],
+              [
+                -79,
+                41
+              ]
+            ]
+          },
+          "delivery": {
+            "stations": [
+              "8902aaa4f68dcb9c0c986cf4fa1f1744",
+              "inuvik"
+            ],
+            "deadlineS": 1800,
+            "exposureS": 1,
+            "imageMB": 120,
+            "storageMB": 4096,
+            "minElevation": 10,
+            "minPassS": 0,
+            "rateMbps": 16,
+            "slewS": 3,
+            "settleS": 1,
+            "capacityWh": 500,
+            "initialWh": 350,
+            "reserveWh": 40,
+            "chargeW": 6,
+            "collectW": 40,
+            "transmitW": 100,
+            "blackouts": [
+              {
+                "station": "8902aaa4f68dcb9c0c986cf4fa1f1744",
+                "start": 1797357600000,
+                "end": 1797358500000
+              }
+            ]
+          },
+          "assets": [
+            {
+              "id": "coastal-cameras"
+            }
+          ],
+          "countBy": "spacecraft"
+        },
+        "figures": [
+          {
+            "id": "figure-1",
+            "name": "Delivered by deadline",
+            "metric": "deliveredPct",
+            "statistic": "mean",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "%"
+          },
+          {
+            "id": "figure-2",
+            "name": "Geometric opportunity",
+            "metric": "geometricPct",
+            "statistic": "mean",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "%"
+          },
+          {
+            "id": "figure-3",
+            "name": "Sensor visibility",
+            "metric": "visiblePct",
+            "statistic": "mean",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "%"
+          },
+          {
+            "id": "figure-4",
+            "name": "Scheduled collection",
+            "metric": "capturedPct",
+            "statistic": "mean",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "%"
+          },
+          {
+            "id": "figure-5",
+            "name": "First delivery latency",
+            "metric": "latencyS",
+            "statistic": "max",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "s"
+          },
+          {
+            "id": "figure-6",
+            "name": "Contact count",
+            "metric": "passes",
+            "statistic": "mean",
+            "threshold": null,
+            "relation": "gte",
+            "unit": "count"
+          }
+        ],
+        "sweep": null
+      }
+    }
+  ]
+}

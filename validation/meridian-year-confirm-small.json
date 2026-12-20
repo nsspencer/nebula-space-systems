@@ -1,0 +1,18 @@
+{
+  "source": "array-small",
+  "base": {
+    "lifetime.years": 1,
+    "lifetime.draws": 16384,
+    "lifetime.seed": 51008431,
+    "lifetime.runSensitivity": false,
+    "lifetime.recoveryPct": 95,
+    "lifetime.recoveryHours": 1,
+    "lifetime.commonCausePerYear": 0.025,
+    "lifetime.commonRecoveryHours": 6,
+    "lifetime.spareOptions": "1",
+    "lifetime.spareParts": "downlink,cpu,clock,wheel",
+    "lifetime.spareMassKg": 0.465,
+    "lifetime.spareCostUsd": 17125,
+    "lifetime.fuelOptions": "0.2"
+  }
+}

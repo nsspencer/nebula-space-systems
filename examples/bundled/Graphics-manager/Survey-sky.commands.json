@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "scenario",
+      "spec": {
+        "name": "Survey sky"
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "cameras": {
+          "scenes": [
+            {
+              "rate": 8,
+              "view": {
+                "name": "West sky",
+                "camera": {
+                  "view": "sky",
+                  "observer": "point:west",
+                  "minElevation": 30
+                },
+                "layers": {
+                  "track": true,
+                  "labels": true,
+                  "moon": true,
+                  "grid": true,
+                  "locations": false
+                },
+                "display": {
+                  "paths": [
+                    {
+                      "target": "survey",
+                      "quantity": "survey-light-time",
+                      "memberInput": "sat:3000000403",
+                      "unit": "ms",
+                      "pastColor": "#5deac0",
+                      "futureColor": "#fe9c56",
+                      "low": 1,
+                      "high": 6,
+                      "units": "minutes",
+                      "past": 3,
+                      "future": 3,
+                      "missing": "hide",
+                      "stepSeconds": 10,
+                      "width": 2.4,
+                      "fade": 0,
+                      "highlight": "high-pass",
+                      "highlightInput": "sat:3000000403",
+                      "highlightColor": "#ff64bb"
+                    }
+                  ],
+                  "blocks": [
+                    {
+                      "text": "{observer}  {minElevation|0}°+\n{name}  {clock} UTC\nAz {azimuth|1} deg    El {elevation|1} deg\n{range|1} km    {rangeRate|3} km/s",
+                      "anchor": "bottom-left",
+                      "size": 13,
+                      "ink": "#e3f6ff",
+                      "background": 55,
+                      "precision": 2,
+                      "visible": true
+                    }
+                  ]
+                },
+                "bindings": {
+                  "survey": {
+                    "id": "survey-light-time",
+                    "effect": "color",
+                    "memberInput": "sat:3000000403",
+                    "unit": "ms",
+                    "low": 1,
+                    "high": 6,
+                    "from": "#5deac0",
+                    "to": "#fe9c56",
+                    "also": [
+                      {
+                        "id": "survey-light-time",
+                        "effect": "label",
+                        "memberInput": "sat:3000000403",
+                        "unit": "ms",
+                        "digits": 5
+                      },
+                      {
+                        "id": "elevation",
+                        "effect": "size",
+                        "memberInput": "sat:3000000403",
+                        "low": 0,
+                        "high": 90,
+                        "min": 6,
+                        "max": 19
+                      },
+                      {
+                        "id": "elevation",
+                        "effect": "opacity",
+                        "memberInput": "sat:3000000403",
+                        "when": "west-pass",
+                        "invert": true,
+                        "low": 0,
+                        "high": 90,
+                        "min": 27,
+                        "max": 42
+                      }
+                    ]
+                  },
+                  "@locations": {
+                    "id": "survey-light-time",
+                    "effect": "color",
+                    "memberInput": "point:west",
+                    "unit": "ms",
+                    "low": 1,
+                    "high": 6,
+                    "from": "#5deac0",
+                    "to": "#fe9c56",
+                    "also": [
+                      {
+                        "id": "survey-light-time",
+                        "effect": "label",
+                        "memberInput": "point:west",
+                        "unit": "ms",
+                        "digits": 5
+                      },
+                      {
+                        "id": "elevation",
+                        "effect": "size",
+                        "memberInput": "point:west",
+                        "low": 0,
+                        "high": 90,
+                        "min": 6,
+                        "max": 19
+                      },
+                      {
+                        "id": "elevation",
+                        "effect": "opacity",
+                        "memberInput": "point:west",
+                        "when": "west-pass",
+                        "invert": true,
+                        "low": 0,
+                        "high": 90,
+                        "min": 27,
+                        "max": 42
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

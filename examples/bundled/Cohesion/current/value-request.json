@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "inspect",
+      "id": "panel-watts"
+    }
+  ],
+  "request": {
+    "id": "panel-watts",
+    "mode": "explain",
+    "time": 1797292800000
+  }
+}

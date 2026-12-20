@@ -1,0 +1,117 @@
+#globe-path-key span:nth-child(2)::before { border-color:var(--satellite-color,#ffc463) }
+#analysis-panel #analysis-coverage { color:#91dee8; display:block; padding:7px 0; font-size:10px }
+#mission #study-run { color:#9adef1; border-color:#99d8f04d }
+#mission #mission-example { color:#9adef1 }
+#study-scope { font-size:11px; color:var(--soft) }
+#mission .scope-filter {display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0}
+#mission .scope-filter[hidden] {display:none}
+#mission .scope-filter input {width:100%;margin:0}
+#mission .scope-filter small {width:100%;color:var(--soft)}
+#mission .scope-filter button {font-size:10px;padding:4px 6px}
+.study-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 12px; margin-top:12px }
+#study-delivery .delivery-stations {display:flex;flex-wrap:wrap;gap:8px 18px}
+#study-delivery .delivery-block {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#study-delivery .delivery-block label {flex:1;min-width:140px}
+#study-delivery summary {cursor:pointer;color:#96dce9;padding:10px 0}
+#study-delivery input[type=checkbox] {margin-right:7px}
+#study-delivery .study-fields {grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#mission #study-grid .study-fields { margin-top:0 }
+#mission #study-grid {container-type:inline-size}
+@container (min-width:485px) {
+  #mission #study-grid .study-fields {grid-template-columns:minmax(132px,1.4fr) minmax(90px,1fr) minmax(90px,1fr) auto}
+}
+#mission #study-timing {padding:8px 10px;margin-bottom:10px;border-left:2px solid #8cdcea;background:#72cee70b;font-size:10px;line-height:1.5}
+#mission #study-timing[data-mode=sampled] {border-color:#ebc086;color:#ffe4bd;background:#ecaa420c}
+#study-timing-note {flex:1 1 195px}
+#mission #study-timing #study-refine {white-space:nowrap;font-size:10px;color:#a4e5f0;border-color:#99d8f04d}
+#mission .study-fields label:has(input[type=checkbox]) { align-self:center }
+#study-polygon { resize:vertical }
+#study {
+  --soft:#a5bed3; --cool:#8edfec; --pale:#ffe4b4;
+  width:min(1190px,96vw); max-width:none; max-height:94dvh; padding:0; overscroll-behavior:contain;
+  background:linear-gradient(142deg,#10263a,#081625 45%,#061322); border:1px solid #9ec6e54d;
+  border-radius:14px; color:#d9e7ef; box-shadow:0 16px 90px #000a;
+  font:11px/1.6 var(--mono); scrollbar-width:thin; scrollbar-color:#375670 transparent
+}
+#study::backdrop { background:#000914cf }
+#study [hidden], #mission [hidden] { display:none!important }
+#study header { display:flex; align-items:center; justify-content:space-between; padding:18px 25px 13px; border-bottom:1px solid var(--line); gap:14px }
+#study small, #study h4 { font:10px var(--mono); letter-spacing:.13em; color:var(--gold); text-transform:uppercase }
+#study h2,#study h3 { font:400 35px/1.12 var(--serif); margin:3px 0 0; color:#fff0da; overflow-wrap:anywhere }
+#study h3 { font-size:26px }
+#study h4 { margin:0 0 10px }
+#study p { margin:6px 0 12px; font-size:11px; line-height:1.6; color:var(--soft); overflow-wrap:anywhere }
+#study strong { color:#deeffc; font-weight:400 }
+#study :is(button,select) { font:11px var(--mono); background:#0a1a2c; color:#c3dbee; border:1px solid #82b7cf4a;
+  padding:7px 11px; min-height:34px; max-width:100%; border-radius:6px }
+#study button:hover, #study summary:hover, #study button:hover strong { color:#ffe0af; border-color:#ffd0896b }
+#study button:disabled, #study select:disabled { opacity:.55; cursor:default }
+#study #report-close { font-size:26px; background:none; border:0 }
+#study #report-pin, #study #report-metric { color:var(--cool) }
+#study #report-metric { width:auto; flex:none }
+#study #report-compare { color:var(--pale); margin-left:auto }
+.report-body { padding:15px 25px 24px }
+#report-actions, .study-export, #report-busy { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+#report-actions select { max-width:min(100%,245px); text-overflow:ellipsis }
+#report-busy progress { flex:1; accent-color:var(--cool) }
+#study #report-status,#study #report-warnings { color:var(--pale); margin:12px 0 }
+#report-status:empty,#report-warnings:empty { display:none }
+#report-setup { white-space:pre-line; color:var(--soft); margin-top:12px }
+#report-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-block:1px solid var(--line); padding:12px 0; margin:12px 0 15px; gap:12px }
+#study #report-numbers .study-pair { display:grid; gap:4px; justify-content:normal }
+#study #report-numbers strong { text-align:left; font-size:20px; line-height:1.2; color:var(--pale) }
+#study #report-numbers :first-child strong { color:var(--cool) }
+.study-pair { display:flex; align-items:center; justify-content:space-between; color:var(--soft); gap:10px; overflow-wrap:anywhere }
+.study-pair strong { text-align:right }
+.report-grid { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(340px,1fr); gap:22px }
+.report-geography { min-width:0 }
+#report-window { text-align:left }
+#report-map { width:100%; height:clamp(290px,39dvh,445px); display:block; margin:9px 0 15px; border-radius:7px; background:#07131e }
+#report-series { width:100%; display:block; height:75px; cursor:crosshair }
+#report-cursor { width:100%; margin:0; min-height:15px; padding:0; accent-color:#f8ca85; cursor:ew-resize }
+#report-time { display:block; text-align:center; color:var(--pale); margin-top:5px }
+#report-point { border:1px solid var(--line); background:#091524ad; border-radius:9px; padding:16px; overflow:auto;
+  max-height:calc(clamp(290px,39dvh,445px) + 194px); scrollbar-width:thin; font-size:11px }
+#study details { padding:5px 0; border-top:1px solid #aecfee21; margin-top:7px }
+#study summary { cursor:pointer; padding:4px 0; color:var(--cool); overflow-wrap:anywhere }
+#study details details { padding-left:8px; margin:1px 0; border-top:none }
+#study details details summary { color:#ffdca2 }
+#report-point .study-pair, #report-fleet .study-pair { padding:2px 0 }
+.study-intervals { font-size:10px; max-height:150px; overflow:auto; scrollbar-width:thin; padding-right:5px }
+#study button.inspect-interval { font:inherit; width:100%; border:0; padding:2px 0; min-height:22px; background:none }
+#study button.inspect-interval:hover { background:#89d7ff17 }
+#study .inspect-interval span { color:#94dcec; text-align:left }
+#report-event { position:sticky; bottom:0; background:#122a3d; box-shadow:0 -6px 24px #03122296; border-top:1px solid #93d5ec5c; display:flex; align-items:center; padding:12px 16px; gap:12px }
+#report-event span { margin-right:auto; color:var(--pale); overflow-wrap:anywhere }
+#report-event button { flex:none }
+#mission #mission-return { order:-2; color:#8ae6f6 }
+#report-sites, #report-active, #report-fleet { max-height:270px; overflow:auto; scrollbar-width:thin }
+#study :is(#report-sites,#report-active) button { display:block; width:100%; border:0; background:none; padding:3px 7px; min-height:27px }
+#study :is(#report-sites,#report-active) button:hover { background:#e5cf9221 }
+.report-directory { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin:20px 0 12px; padding:18px 0 12px; border-block:1px solid var(--line) }
+#report-details { margin-top:6px }
+.study-export { margin-top:14px; justify-content:space-between }
+#study .study-export label { display:flex; align-items:center; gap:8px; color:var(--soft); font:11px var(--mono); margin:0 }
+.study-export input { width:16px; height:16px; min-height:0; accent-color:#f5c792; flex:none }
+@media(max-width:880px){
+  .report-grid { grid-template-columns:minmax(0,1fr) }
+  #report-point { max-height:470px }
+  .report-body { padding:14px 16px }
+  #study header { padding:14px 16px }
+  #study #report-compare { margin:0 }
+}
+@media(max-width:600px){
+  .study-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #mission .study-fields select { padding-inline:6px }
+  #study h2 { font-size:28px }
+  #study :is(select,button) { padding:6px 8px; font-size:10px }
+  #report-actions select { max-width:100%; width:100% }
+  #report-numbers { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #study #report-numbers strong { font-size:16px }
+  #report-window { font-size:10px }
+  #study #report-metric { max-width:53%; padding-inline:4px }
+  #report-map { height:250px }
+  #report-point { padding:12px }
+  .report-directory { grid-template-columns:minmax(0,1fr) }
+  .study-intervals { font-size:9px }
+}

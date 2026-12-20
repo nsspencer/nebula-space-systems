@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Field • Product and engineering audit</title>
+<style>
+:root{--paper:#f6f5f0;--navy:#112837;--muted:#48606d;--rule:#cfdbd9;--accent:#036854;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:16px/1.57 system-ui,sans-serif;background:var(--paper);color:var(--navy)}
+main,.wrap{max-width:1220px;padding:0 5%;margin:auto}header{background:linear-gradient(113deg,#102535 35%,#153948);color:#f1f5f3}
+header .wrap{padding-top:34px;padding-bottom:33px;position:relative;overflow:hidden}
+svg{position:absolute;right:-7%;top:-30%;width:51%;opacity:.7;pointer-events:none}
+h1,h2{font-family:Georgia,serif;line-height:1.08;font-weight:400;margin:15px 0;letter-spacing:-.03em}
+h1{font-size:clamp(38px,5vw,64px);max-width:770px;margin-top:42px;position:relative}
+h2{font-size:clamp(31px,3.6vw,44px)}
+h3{font-size:19px;margin:12px 0 6px;line-height:1.35}
+p{max-width:89ch;margin:8px 0 15px}
+header p{font-size:18px;color:#d4e4e8;max-width:65ch;position:relative}
+small,.label,th,.rank,.tag,.topic{font:12px/1.4 var(--mono);letter-spacing:.055em;text-transform:uppercase;color:var(--accent)}
+.label{color:#a4e2d3}nav{background:#0c1f2a;position:sticky;top:0;z-index:2}nav .wrap{display:flex;gap:24px;overflow:auto;padding-block:14px;align-items:center}
+nav a{color:#dce9ea;text-decoration:none;white-space:nowrap;font-size:14px}a{color:var(--accent);text-underline-offset:3px}a:hover{text-decoration:underline}nav a:last-child{margin-left:auto;color:#f8cc8d}
+section{padding:44px 0;border-bottom:1px solid var(--rule);scroll-margin-top:54px}
+.flex,.gallery,.grid,.metrics{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:36px;padding-top:18px;border-top:1px solid #62838c88;position:relative}
+.metrics b{font:30px var(--mono);display:block;color:#a4e2d3}.metrics span{font-size:13px;color:#cbdbdf}
+.flex{margin-top:22px}.flex article{border-top:3px solid var(--accent);padding-top:12px}article p,.sub,.fine{font-size:14px;color:var(--muted)}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:24px 0}.grid article{padding:18px;background:white;border:1px solid var(--rule);border-radius:6px}
+.grid p,.flex p{margin-bottom:5px}.call{border-left:3px solid #b06a21;background:#f2e9d8;padding:15px 19px;margin:22px 0}
+button,select,input,.download{background:white;color:var(--navy);border:1px solid #aabbbf;padding:10px 12px;font:14px system-ui;border-radius:5px;min-width:0;cursor:pointer}
+input{cursor:text;flex:1}button:hover,.download:hover{border-color:var(--accent)}:focus-visible{outline:3px solid #d99a46;outline-offset:3px}
+.capture{text-align:left;padding:0;overflow:hidden;line-height:1.25}.capture span{display:block;padding:10px}
+img{width:100%;display:block}.capture img{aspect-ratio:1.68;object-fit:cover;object-position:top}
+dialog{width:min(96vw,1570px);padding:14px;background:#0b1f2c;color:white;border:0;border-radius:6px}dialog::backdrop{background:#071824dd}
+dialog img{object-fit:contain;max-height:82vh}dialog form,.filters{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+th,td{vertical-align:top;padding:14px 10px;border-bottom:1px solid var(--rule)}td a{display:block;font-size:13px;margin-top:7px}
+#compare table{min-width:780px}td:first-child{width:21%}tbody tr:hover{background:white}
+.filters{margin:20px 0 9px}.download{background:var(--navy);color:white;text-decoration:none}
+summary{cursor:pointer;font-weight:600}.issue{border-top:1px solid var(--rule)}
+.issue summary{display:grid;gap:14px;grid-template-columns:30px 45px 1fr auto 22px;align-items:center;list-style:none;padding:15px 5px}
+.issue summary:hover{background:#fff}.issue summary:after{content:'+';font-size:20px;text-align:center}.issue[open] summary:after{content:'−'}
+.issue[open]{background:white}.issue[open] summary{background:#e8eeec}.tag{padding:4px;text-align:center;border-radius:3px;background:#e2ebe9}
+.P0{background:#f8dfd4;color:#8c2c18}.P1{background:#f2e6c8;color:#775219}.P3{color:#405667;background:#e0e6ed}
+.rank,.topic{color:var(--muted)}.info{padding:12px 9% 18px}.info p{font-size:15px}.info code{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.ok{color:var(--accent)}.warn{color:#a4371c}footer{padding:32px 0 50px}#evidence td:first-child{width:50%}
+@media(max-width:760px){.grid,.flex{grid-template-columns:1fr}.gallery,.metrics{grid-template-columns:1fr 1fr}svg{opacity:.22}nav .wrap{gap:18px}section{padding:28px 0}.issue summary{grid-template-columns:24px 34px 1fr 16px;gap:8px;font-size:14px}.topic{display:none}.filters>*{max-width:100%}.filters input{flex-basis:100%}.info{padding:12px}.gallery{gap:8px}.capture span{font-size:12px}.metrics b{font-size:24px}}
+@media print{nav,.filters,dialog,svg{display:none}body,header,.metrics b,.metrics span,header p,.label{background:white;color:black}.issue,.grid article{break-inside:avoid}main,.wrap{padding:0}section{padding:15px 0}.scroll{overflow:visible}#compare table{min-width:0}td,th{padding:6px}}
+h1{text-wrap:balance}
+@media screen and (max-width:760px){nav .wrap{flex-wrap:wrap;gap:6px 16px;padding-block:9px;justify-content:center}nav a{font-size:12px}nav a:last-child{margin:0}section{scroll-margin-top:90px}}
+</style></head>
+<body>
+<header><div class="wrap">
+<svg viewBox="0 0 500 510" aria-hidden="true" fill="none" stroke="#68b3b6" stroke-width=".8"><g transform="rotate(-38 260 250)"><circle cx="260" cy="250" r="144" opacity=".5"/><ellipse cx="260" cy="250" rx="238" ry="79"/><ellipse cx="260" cy="250" rx="238" ry="126" opacity=".5"/><ellipse cx="260" cy="250" rx="238" ry="192" stroke-dasharray="4 8"/><circle cx="452" cy="203" r="5" stroke="none" fill="#f8ce84"/><circle cx="260" cy="376" r="4" fill="#a4e2d3"/></g></svg>
+<div class="label">Orbital Field &nbsp; / &nbsp; Product audit &nbsp; / &nbsp; 16 Dec 2026</div>
+<h1>One mission across every tool</h1>
+<p>The strongest next release would carry the same spacecraft, stations, maneuvers and assumptions from design to decision. Today an analyst can get credible-looking answers to a different question after switching tools.</p>
+<div class="metrics"><div><b>4</b><span>Fresh mission designs</span></div><div><b>21</b><span>Existing GUI workflows run</span></div><div><b>933</b><span>Passing automated tests</span></div><div><b>30</b><span>Ranked improvements</span></div></div></div></header>
+<nav><div class="wrap"><a href="#decision">Decision</a><a href="#missions">Missions</a><a href="#architecture">Architecture</a><a href="#compare">STK comparison</a><a href="#backlog">Backlog</a><a href="#evidence">Evidence</a><a download="Orbital-Field-backlog.csv" href="data:text/csv;base64,@@csv@@">↓ CSV</a></div></nav>
+<main>
+<section id="decision"><small>01 &nbsp; Recommendation</small>
+<h2>Fix the handoffs first</h2>
+<p>Keep the live globe, the dependency graph, the browser workers and the specialist solvers. Make the active scenario authoritative. A user should be able to change an antenna, clock, orbit or station once and see which results change, which remain frozen, and why.</p>
+<div class="flex"><article><small>First · setup</small><h3>Separate examples from new work</h3><p>A fresh GEO mission defaulted to four hours, five fictional stations and a survey payload. Give example data a deliberate entry point and show unresolved inputs on the object tree.</p></article>
+<article><small>Second · results</small><h3>Make every number traceable</h3><p>The access CSV preserved a previous run after a mask edit. It also labeled scenario limits as physical crossings. Correct the cause labels and attach the computed inputs to every export.</p></article>
+<article><small>Third · integration</small><h3>Share commands and resources</h3><p>A working orbit raise could not be consumed directly in Campaign. Preserve event timing, reference frame, initial mass and commanded versus achieved maneuvers when moving between analyses.</p></article></div>
+<div class="call"><b>Release test</b> &nbsp; Start a blank mission, assign existing objects, change a maneuver once, compare coverage and delivered data, export the decision and replay it in a clean profile. No hand-copied burns, invented sites or unlabeled stale results.</div>
+<p class="sub">Backlog priorities are engineering judgments based on consequence, frequency of reuse and dependency order. No parity percentage is assigned. A working example establishes a capability within its tested scope.</p></section>
+<section id="missions"><small>02 &nbsp; Field notes</small><h2>Four missions built through the GUI</h2>
+<p>Each started in an empty analysis scenario. Chrome automation operated the visible controls and read their results. The first three used 15 December 2026 UTC, a 24-hour window and 60 seconds minimum contact. I reopened each spacecraft editor and checked the entered elements, then changed the elevation mask to 89° and recomputed. All three returned zero qualifying contacts at that mask.</p>
+<div class="grid">
+<article><small>01 / Pacific relay · GEO</small><h3>One contact lasting all 86,400 seconds</h3><p>35,786 km, equatorial, two-body, mean anomaly 300°. Honolulu at 10° had continuous contact. A CSV exported while the 89° edit was pending contained the prior pass. The on-screen warning was correct. The file lacked the applied mask and revision, and attributed both ends to line of sight and elevation instead of the window.</p><p>Opening Mission engineering on the same asset disclosed an example template. Its four-hour run used Arc stations and survey requirements, including an 80% delivery goal. The reported failure cannot answer whether the Honolulu relay meets its mission.</p></article>
+<article><small>02 / Arctic telemetry · HEO</small><h3>Two long windows totaling 1,168.22 minutes</h3><p>600 × 39,700 km, inclination 63.435°, argument of perigee 270°, RAAN 20°, J2. Longyearbyen at 15° saw 35,448.6 s and 34,644.3 s. The two passes are easy to inspect. Acquisition time, obstructions and terminal availability are separate questions.</p><p>Keep the constraint-removal preview. Extend it with a breakdown of what the physical station, relationship and downstream analysis each apply or ignore.</p></article>
+<article><small>03 / Polar survey · LEO</small><h3>13 McMurdo contacts and a dateline grid</h3><p>450 km, 97.2°, RAAN 190°, anomaly 120°, J2. At 5° the total was 91.55 minutes. The 10 s and 1,800 s event-search settings returned the same count and displayed total in this case. That agreement does not establish completeness for arbitrary short events.</p><p>The polygon from 175° E to 175° W, 72° S to 67° S produced the expected 50 one-degree cells. I verified the definition and estimate. I did not validate every cell against an external solver.</p></article>
+<article><small>04 / Chesapeake imaging · maneuvering LEO</small><h3>From zero daylight contacts to 87.34% area</h3><p>Starting at 475 km and 97.55°, geometry reached 30 grid points, field of view retained 25, and daylight retained none. A phase sweep selected 270°. A second study compared three camera half-angles and five target apogees with a fuel constraint and Wallops access.</p><p>Case 12 used 20° and 530 km. Area with at least one opportunity was 87.335%, with 16.065 kg remaining and 2,257.23 s of Wallops access. The finer grid gave 87.558%. Opportunity is distinct from receipt of an image.</p></article>
+</div>
+<h3>Evidence from the browser</h3><p class="sub">Select a capture to enlarge it. The transfer rejection was reproduced in a separate fresh spacecraft setup.</p>
+<div class="gallery">@@photos@@</div>
+<h3>Further specialist workflows</h3>
+<div class="scroll"><table><thead><tr><th>Workflow</th><th>Observed</th><th>What this establishes</th></tr></thead><tbody>
+<tr><td>RF and communications</td><td>A clear link carried 1,337.578 MB in 694.291 usable seconds of 849.85. The interference case yielded zero service. Aster exercised a five-case study, uncertainty, coverage, cancellation and array changes.</td><td>Adaptive link workflow and replay. Absolute link accuracy still depends on hardware and environment assumptions.</td></tr>
+<tr><td>Time and navigation</td><td>The displayed PNT summaries had 87.53% and 100% fix availability. Joint compliance was 83.37% and 75.92%. Clock error p95 was 16.43 and 229.5 ns respectively.</td><td>Better fix availability alone does not demonstrate a better overall design. Preserve the individual constraints and their intersection.</td></tr>
+<tr><td>Radiation</td><td>Seven-orbit refinement and a separate disconnected exercise passed. The offline example displayed 3.237 krad(Si) at 2.54 mm and 0.8779 at 5 mm. Zero solver requests after disconnection.</td><td>A client-side shielding workflow. IRENE environment generation is external. Paired-file import tests include synthetic data.</td></tr>
+<tr><td>Orbit determination</td><td>Replayed a synthetic state fit and held-out comparison, trajectory insertion, attitude, real ESA G03 reference import and batch forecast comparison.</td><td>Confirms the workflow. The near-zero synthetic fit is not operational orbit prediction accuracy.</td></tr>
+<tr><td>General Workbench</td><td>Built a range-rate expression, threshold and access intersection, producing six approach intervals and 171 gated samples. Replayed a separate custom provider and edited its expression.</td><td>A foundation for unanticipated analysis already exists. Extend the set of domain outputs that can enter this flow.</td></tr>
+</tbody></table></div></section>
+<section id="architecture"><small>03 &nbsp; Code review</small><h2>Keep the graph. Make its boundaries explicit.</h2>
+<div class="grid">
+<article><small>01 / Scenario and identity</small><h3>One project, several sources of state</h3><p><code>scenarios.mjs</code> normalizes records and targets. The workspace, graph definitions and coverage objects travel alongside them. The registry projects relationships and validity. Specialist tools also store configurations, results and sample series. IDs should survive translation between these representations.</p></article>
+<article><small>02 / Calculation and revision</small><h3>Give every solver the same input contract</h3><p>Use an immutable run description containing scenario revision, object IDs, epoch, time scale, frames, units, model and data versions, settings, dependencies and random seed. Results add interval validity, warnings, convergence and input hash. Distinguish authorship, simulation and plotting cadence.</p></article>
+<article><small>03 / Execution and storage</small><h3>One resource budget across client jobs</h3><p>The inventory found 28 modules constructing workers, 15 worker-named modules and seven modules opening IndexedDB. These are source counts, not simultaneous threads. Keep the solvers independent. Coordinate concurrency, cancellation, recovery, quotas and cache eviction across tabs.</p></article>
+<article><small>04 / Presentation and automation</small><h3>Use the same result everywhere</h3><p>Property pages, commands, graph channels, reports, maps and exports should consume the same typed quantity and run revision. Start with access. Then connect engineering, timing, RF and exposure through adapters, preserving the existing files and browser workers.</p></article>
+</div>
+<h3>What the import graph shows</h3><p>The static scan covered 239 public JavaScript modules and 960 unique direct local import edges. It counted 44 modules referencing <code>scenarios.mjs</code> and 33 referencing <code>trajectory.mjs</code>. A mutually reachable group spans 23 files when literal dynamic imports are included. Separate schema and identity utilities first. The scan cannot establish actual startup cost or a runtime circular-initialization bug.</p>
+<h3>What scaled in this browser</h3>
+<div class="scroll"><table><thead><tr><th>Test</th><th>Measurement</th><th>Boundary</th></tr></thead><tbody>
+<tr><td>4,480 spacecraft</td><td>567 ms import to first tree entry. At 360×, about 59 fps in Earth-fixed and inertial views and 57 on the map.</td><td>Two-body fixture. Short draw samples and a bounded label pool. No GPU power measurement or real phone.</td></tr>
+<tr><td>Wide report</td><td>72 satellites × 121 epochs. Compare action 119 ms, graph and computation 456 ms. Export, sorting and edits passed.</td><td>Separate from the 4,480-spacecraft rendering test. No claim of a full-fleet wide-report throughput.</td></tr>
+<tr><td>Coverage reuse</td><td>Resumed 6,144 of 64,800 entries. A warm run reused all 64,800. Changing the vote count reused the geometry and changed the result.</td><td>Four assets × 16,200 locations for the sampled case. Refined fixture used 2,592 locations. These runs exercise recovery and correctness, not hardware limits.</td></tr>
+<tr><td>Long duration</td><td>Created 365 days, extended into 2028, navigated the timeline and recovered subsecond UTC after reload.</td><td>Scenario and timeline behavior only. This exercise did not solve every subsystem over that period.</td></tr>
+</tbody></table></div><p class="fine">Single-session measurements on this host. Browser runs overlapped other checks. Use them as examples, not performance guarantees.</p>
+<div class="call"><b>Numerical confidence</b> &nbsp; The existing deterministic two-burn Orekit comparison showed 2.16 m of separation at 30 days and 1.064 km at one year. This is a prior benchmark for one trajectory, not a new comparison or a universal error estimate. Keep the unresolved drift visible and establish model-specific acceptance ranges.</div>
+</section>
+<section id="compare"><small>04 &nbsp; External benchmark</small><h2>Where STK is a useful reference</h2>
+<p>The comparison uses Ansys documentation linked in each row. No licensed STK session was available for a numerical or timed head-to-head comparison. Some capabilities are separately licensed or belong to other products. A gap here means the reviewed Orbital Field workflow did not establish equivalent behavior.</p>
+<div class="scroll"><table><thead><tr><th>Area and reference</th><th>Orbital Field today</th><th>Remaining work</th><th>Ranks</th></tr></thead><tbody>@@matrix@@</tbody></table></div>
+<p class="sub">Preserve the browser-native live viewer, local calculations, recovery and integrated hardware experiments. A desktop menu replica would not resolve the model and revision issues.</p></section>
+<section id="backlog"><small>05 &nbsp; Priorities</small><h2>What to build next</h2>
+<p><b>P0</b> protects decisions made with the current application. <b>P1</b> builds shared foundations. <b>P2</b> extends general workflows. <b>P3</b> is conditional on mission demand. Effort is relative. S is localized, M spans components, L crosses subsystem boundaries. Dependencies identify sequencing, not mandatory approval gates.</p>
+<div class="filters"><input id="find" type="search" placeholder="Search findings and code" aria-label="Search backlog"><select id="priority" aria-label="Priority"><option value="">All priorities</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select><select id="area" aria-label="Area"><option value="">All areas</option></select><select id="order" aria-label="Order"><option value="rank">Priority order</option><option value="size">Smaller effort first</option><option value="area">Group by area</option></select><button id="expand">Expand shown</button><button id="reset">Reset</button></div>
+<p class="sub" id="count" role="status"></p>
+<div id="board">@@board@@</div>
+<h3>Suggested delivery sequence</h3>
+<ol><li><b>Protect current decisions.</b> Fix 01–03. Add the relay CSV and blank scenario regressions to 13 immediately.</li><li><b>Connect the models.</b> Introduce reference and revision adapters in 05. Bridge maneuver replay in 04 and reconcile effective constraints in 06. Start the independent error investigation in 12 in parallel.</li><li><b>Make decisions repeatable.</b> Use 07–11 to expose uncertainty, improve the workspace, coordinate resources and package complete projects. Repeat all four missions from a clean profile.</li><li><b>Extend the shared tools.</b> Connect providers and experiment definitions before expanding discipline-specific models. Choose new platform families only after a concrete mission establishes a need.</li></ol>
+</section>
+<section id="evidence"><small>06 &nbsp; Method</small><h2>What was verified</h2>
+<p>Headless Chrome with Playwright on Windows, fresh profiles and isolated local servers. The custom mission probes used the GUI for creation, editing, solving and downloading. Existing scripts also used controlled inputs, imported projects and direct numerical checks. Catalog, weather and observer fixtures do not test live feed freshness. This was an expert workflow review. No human usability panel, physical multi-monitor study, accessibility certification or security audit was performed.</p>
+<p>The fresh Node suite passed 933 of 933 tests. Of 21 existing browser workflows, 19 passed on their first run. Live navigation passed on isolated retry after a reload timeout. The coastal script’s label matcher failed on “Mean anomaly”. An audit-only copy selected the actual control and completed the study. The original test still needs maintenance. The long-duration workflow was run separately.</p>
+<details><summary>Inspect the 21 original browser results</summary><div class="scroll"><table><thead><tr><th>Script in tests/</th><th>First run</th><th>Wall time</th></tr></thead><tbody>@@runs@@</tbody></table></div></details>
+<p class="fine">GUI = directly observed workflow. Code = reviewed implementation or limitation. Archive = prior project evidence. Proposals and effort labels are recommendations, not measured defects. The evidence package contains original run logs, screenshots, scenario and CSV exports, input definitions, audit scripts and a module inventory with hashes. Re-execution requires the full project.</p></section>
+<footer>Orbital Field &nbsp; · &nbsp; 2026-12-16 &nbsp; · &nbsp; Local audit &nbsp; · &nbsp; <a href="#decision">Return to overview</a></footer>
+</main>
+<dialog id="photo"><form method="dialog"><span id="caption"></span><button>Close</button></form><img alt="Expanded Studio screenshot"></dialog>
+<script>
+const $=id=>document.getElementById(id),items=[...document.querySelectorAll('.issue')];
+for(const a of [...new Set(items.map(x=>x.dataset.area))].sort())$('area').add(new Option(a,a));
+function refresh(){
+ const priority=$('priority').value,area=$('area').value,words=$('find').value.toLowerCase().trim().split(/\s+/);
+ const order=$('order').value;
+ items.sort((a,b)=>{const f=x=>order==='size'?'SML'.indexOf(x.dataset.size).toString():x.dataset[order];return f(a).localeCompare(f(b))||a.dataset.rank.localeCompare(b.dataset.rank);});
+ for(const x of items){
+   x.hidden=!!((priority&&x.dataset.tier!==priority)||(area&&x.dataset.area!==area)||!words.every(w=>x.textContent.toLowerCase().includes(w)));
+   $('board').append(x);
+ }
+ const visible=items.filter(x=>!x.hidden);
+ $('count').textContent=visible.length+' of '+items.length+' improvements. Select a row for evidence, implementation notes and the acceptance test.';
+ $('expand').textContent=visible.length&&visible.every(x=>x.open)?'Collapse shown':'Expand shown';
+}
+for(const k of ['priority','area','order','find'])$(k).oninput=refresh;
+$('expand').onclick=()=>{const open=$('expand').textContent==='Expand shown';for(const item of items)if(!item.hidden)item.open=open;refresh()};
+$('reset').onclick=()=>{for(const k of ['area','priority','find'])$(k).value='';$('order').value='rank';for(const x of items)x.open=false;refresh()};
+for(const x of items)x.ontoggle=()=>{$('expand').textContent=items.filter(x=>!x.hidden).every(x=>x.open)?'Collapse shown':'Expand shown'};
+refresh();
+for(const b of document.querySelectorAll('.capture'))b.onclick=()=>{$('caption').textContent=b.dataset.caption;$('photo').querySelector('img').src=b.querySelector('img').src;$('photo').showModal()};
+let before=[];window.onbeforeprint=()=>{before=items.map(x=>x.open);items.forEach(x=>x.open=true)};window.onafterprint=()=>items.forEach((x,i)=>x.open=before[i]);
+</script></body></html>

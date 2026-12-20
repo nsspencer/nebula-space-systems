@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian · Thirty days of delivery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07131f;color:#eef5fb;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:36px clamp(14px,4vw,46px)}
+header,section{padding:0 0 23px;margin:0 0 25px;border-bottom:1px solid #284258}h1,h2{font:400 clamp(36px,5vw,56px)/1.07 Georgia,serif;letter-spacing:-.025em;margin:12px 0}
+h2{font-size:30px}p{color:#b9cfdf;max-width:95ch}a,output{color:#9fe2ff}b{color:#fff}.cap{font:13px/1.6 monospace;color:#ffcd87;text-transform:uppercase;letter-spacing:.12em}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(183px,1fr));gap:17px;margin:25px 0 0;color:#b6cddd;font-size:14px}
+.stats strong{font:33px Georgia;display:block;color:#85e4d0;margin-bottom:4px}
+.blue{color:#8bcbff}.gold{color:#ffcc88}.green{color:#85e4d0}.small,small{font-size:14px;color:#b5cad9}
+select,button{font:inherit;color:#eff6fb;background:#102639;border:1px solid #36536c;border-radius:5px;padding:7px 12px;cursor:pointer}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:15px;margin:15px 0}
+.scroll{overflow-x:auto}svg{display:block;width:100%;min-width:680px;background:#0a1b2a;border-radius:6px}svg text{font:14px monospace;fill:#bad2e5}
+input{width:100%;accent-color:#85e4d0;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:15px;text-align:right;white-space:nowrap}
+th{color:#9dbace;font-size:13px}td,th{padding:8px 10px;border-bottom:1px solid #1e364a}td:first-child,th:first-child{text-align:left}
+.pass{color:#83e9cf}.fail{color:#ffab84}.selected{background:#103232}summary{cursor:pointer;color:#91dcff}
+@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.stats strong{font-size:25px}}
+</style>
+<main>
+<header><div class="cap">Orbital Field &nbsp; / &nbsp; Meridian 01 &nbsp; / &nbsp; Ground service</div>
+<h1>Thirty days, 3,876 requests</h1>
+<p>15 December 2026 through 13 January 2027 UTC. All cases keep the same request schedule and a 40-minute delivery deadline. After requests stop, the simulation continues for 40 minutes so the final deadlines can be scored. The mission target is <b>80% on time</b>, with all engineering checks enforced.</p>
+<div class="stats" id="stats"></div></header>
+<section><div class="cap">Service by request day</div><h2>When does the network keep up?</h2>
+<div class="tools"><select id="metric" aria-label="Daily metric"><option value="onTimePct">On-time delivery (%)</option><option value="capturePct">Captured (%)</option></select><span class="gold">● Five hosts</span><span class="blue">● Thirteen + trim</span><span class="green">● Twenty-two + trim</span></div>
+<div class="scroll"><svg viewBox="0 0 966 270" id="plot" role="img" aria-label="Service percentage on each of 30 days. Use the day selector below for exact values."></svg></div>
+<label for="day" class="small">Inspect a day by request time</label><input id="day" type="range" min="1" max="30" value="30"><output id="detail"></output>
+<p id="days"></p><p class="small">The monthly decision uses all requests together. The daily comparison uses the same 80% threshold as a diagnostic. A product received after midnight stays with its request day.</p>
+<div class="tools"><button id="daily">Download daily CSV</button><button id="cases">Download trade CSV</button></div></section>
+<section><div class="cap">Design trades</div><h2>Which changes helped?</h2>
+<p>Ground contact took priority even when the recorder was empty. Survey first lets an active observation take priority. Concurrent requires simultaneous receiver and downlink operation. Trim adds a 30-second retrograde burn at +8,229 s to limit the drift after the original forward burn. Hinge restricts travel to 55°. The deployment check disqualified the hinge designs.</p>
+<div class="scroll" id="designs"></div>
+<p class="small">Clear link disables weather and outages at the five nearby hosts. RF five uses five different communications facilities. Radio 13 and Equatorial 16 use different host subsets. Each site assumes a compatible terminal, access rights and available capacity. These costs are absent from the program budget.</p></section>
+<section><div class="cap">Follow-up tests</div><h2>How sensitive is the revised design?</h2>
+<div class="scroll" id="stress"></div>
+<p>Each comparison repeats the same 30 days with the 22-host design. Draws B and C change the timing of maintenance and repairs. Repair stress uses a 10-day mean time to failure, eight-hour mean repair and 12 m/s wind stow. Slow delivery raises processing to 900 seconds. Five second step checks sensitivity to numerical resolution. These are scenario tests with shared weather.</p></section>
+<section><div class="cap">Ground conditions</div><h2>Outages during modeled access windows</h2>
+<p id="ground"></p><details><summary>Inspect the 22 hosts</summary><div class="scroll" id="sites"></div></details>
+<p>Hourly rain and wind come from the <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo historical archive</a> for 15 November through 14 December 2026 UTC plus one hour for final receipts. The replay is shifted forward 30 days. Data © <a href="https://open-meteo.com/en/licence">Open-Meteo and contributors, CC BY 4.0</a>. Rain attenuation uses <a href="https://www.itu.int/rec/R-REC-P.838">ITU-R P.838-3</a> with a 3 km uniform layer at 8.2 GHz. The illustrative link derates with received power and closes at 4 dB fade or 18 m/s wind.</p>
+<p>Each terminal has a staggered three-hour maintenance interval every 30 days and independent exponential operating and repair times averaging 21 days and four hours. These outages are synthetic. Some hosts are geodetic stations. This models colocated antennas, without claims of operator availability or compatibility.</p>
+</section>
+<section><div class="cap">What was checked</div><p id="audit">Checking product ledgers…</p>
+<p>The orbit retains Meridian’s two-body reference with differential central gravity and commanded thrust. This isolates the service changes. Real mission prediction also needs realistic ephemerides, operator schedules, calibrated link margins, antenna restrictions and confirmation that a return maneuver is compatible with the intended orbit.</p>
+<a href="chosen-scenario.json">22-host scenario</a> · <a href="regional13-scenario.json">13-host scenario</a> · <a href="phase-study.json">Design study</a> · <a href="stress-study.json">Follow-up study</a> · <a href="station-inputs.csv">Site register</a></section>
+</main>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id),percent=x=>x.toFixed(2)+'%',f=x=>x.toLocaleString('en-US');
+const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0),check=(ok,text)=>{if(!ok)throw Error(text)};
+const {legacy,base,regional13,chosen,access,phase,stress}=data;
+const keys=['base','regional13','chosen'],colors=['#ffcc88','#8bcbff','#85e4d0'];
+const req=base.products;
+const ledgers=[legacy,base,regional13,chosen];
+for(const series of ledgers){
+ check(series.daily.length===30&&series.products.length===3876,'Request count');
+ const cohorts=Array.from({length:30},()=>({requested:0,delivered:0,captured:0}));
+ for(const [i,p] of series.products.entries()){
+   check(['id','requestedS','source','deadlineS'].every(k=>p[k]===req[i][k]),'Changed request');
+   check(p.deadlineS-p.requestedS===2400,'Changed deadline');
+   const r=cohorts[Math.floor(p.requestedS/86400)];
+   r.requested++;r.captured+=Number(p.captureS!==null);
+   const ok=p.receiptS!==null&&p.receiptS<=p.deadlineS;
+   check(ok===(p.status==='delivered'),'Receipt disagreement');r.delivered+=Number(ok);
+ }
+ for(const [i,r] of series.daily.entries()){
+   check(!r.unfinished&&Object.entries(cohorts[i]).every(([k,v])=>r[k]===v),'Incomplete daily evidence');
+   r.capturePct=r.captured/r.requested*100;
+ }
+}
+for(const [scenario,row] of [[base,access[0]],[regional13,phase.find(t=>t.design==='Radio 13 trim')],[chosen,phase.find(t=>t.design==='All trim')]]){
+ check(sum(scenario.daily,'delivered')===row.delivered,'GUI replay disagreement');
+ check(row.requested===3876,'Trial denominator');
+}
+const pass=chosen.daily.filter(x=>x.onTimePct>=80).length;
+el('audit').textContent='Verified all '+f(req.length)+' request IDs, sources, times and deadlines across the original, five-host, 13-host and 22-host runs. Recomputed each delivery from its receipt time and checked the daily totals against the GUI exports. There were no unresolved requests.';
+el('stats').innerHTML=ledgers.map((s,i)=>'<div><strong>'+percent(100*sum(s.daily,'delivered')/req.length)+'</strong>'+['Original coordinates','Five nearby hosts','Thirteen + trim','Twenty-two + trim'][i]+' · '+f(sum(s.daily,'delivered'))+'</div>').join('');
+const X=i=>55+i*30.5,Y=p=>235-p*2.14;
+function plot(){
+ const k=el('metric').value,i=Number(el('day').value)-1;
+ let s='';
+ for(let a=0;a<=100;a+=20)s+='<text x="9" y="'+(Y(a)+5)+'">'+a+'%</text><path d="M51 '+Y(a)+'h894" stroke="'+(a===80?'#a2aeb6':'#264159')+'" stroke-dasharray="'+(a===80?'6 6':'0')+'"/>';
+ for(let j=0;j<30;j++)if(j===0||(j+1)%5===0)s+='<text x="'+X(j)+'" y="258" text-anchor="middle">'+(j+1)+'</text>';
+ s+='<path d="M'+X(i)+' 13v220" stroke="#a0bdcc"/>';
+ keys.forEach((key,j)=>{
+   const a=data[key].daily;
+   s+='<polyline fill="none" stroke="'+colors[j]+'" stroke-width="2" points="'+a.map((r,n)=>X(n)+','+Y(r[k])).join(' ')+'"/>';
+   s+=a.map((r,n)=>'<circle cx="'+X(n)+'" cy="'+Y(r[k])+'" r="'+(n===i?5:2.5)+'" fill="'+colors[j]+'"/>').join('');
+ });
+ el('plot').innerHTML=s;
+ const r=chosen.daily[i];el('detail').textContent='Day '+(i+1)+' · '+r.startUtc.slice(0,10)+' · '+r.requested+' requests · '+keys.map((key,j)=>[5,13,22][j]+' sites '+percent(data[key].daily[i][k])).join(' · ');
+}
+el('metric').onchange=plot;el('day').oninput=plot;plot();
+el('days').textContent='The revised 22-host network met the 80% target on '+pass+' of 30 days. Its worst day reached '+percent(Math.min(...chosen.daily.map(x=>x.onTimePct)))+'. The 13-host option met the daily target on '+regional13.daily.filter(x=>x.onTimePct>=80).length+' days.';
+function render(id,cols,rows){
+ el(id).innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r[0]==='All trim'?'selected':'')+'">'+r.map(x=>'<td class="'+(x==='pass'?'pass':x==='fail'?'fail':'')+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+const choices=[...access,...phase.slice(1)];
+function display(id,arr){
+ render(id,['Design','Hosts','Captured','On time','Monthly','Worst day','Decision'],arr.map(t=>[t.design==='Reference'?(id==='stress'?'All trim':'Five nearby'):t.design,t.activeStations,f(t.captured),f(t.delivered),percent(t.onTimePct),percent(t.worstDayPct),t.status]));
+}
+display('designs',choices);display('stress',stress);
+const g=Object.fromEntries(chosen.ground.map(x=>[x.quantity,x.value]));
+el('ground').textContent=g.stationOutages+' maintenance and repair intervals were generated. Unavailability left the spacecraft without an otherwise visible terminal for '+(g.outageBlockedS/3600).toFixed(2)+' hours. Weather alone closed access for '+(g.weatherBlockedS/60).toFixed(1)+' minutes. The link was active in rain for '+(g.wetLinkS/3600).toFixed(1)+' hours.';
+render('sites',['Host','Contact hours','Outage overlap (h)','Wet use (h)','Peak fade (dB)','Sent (MB)'],chosen.stations.map(s=>[s.station,(s.visibleS/3600).toFixed(2),(s.outageOverlapS/3600).toFixed(2),(s.wetS/3600).toFixed(2),s.peakFadeDb.toFixed(2),s.sentMB.toFixed(1)]));
+function csv(name,rows){
+ const head=Object.keys(rows[0]),quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+ const body=[head,...rows.map(r=>head.map(k=>r[k]))].map(r=>r.map(quote).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/csv'}));a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+el('daily').onclick=()=>csv('daily',Object.keys(data).filter(k=>data[k].daily).flatMap(k=>data[k].daily.map(r=>({case:k,...r}))));
+el('cases').onclick=()=>csv('trades',[...choices.map(x=>({set:'design',...x})),...stress.map(x=>({set:'stress',...x}))].map(({set,design,requested,captured,delivered,onTimePct,worstDayPct,minBatteryPct,peakCpuPct,clockP95Ns,activeStations,stationOutages,weatherBlockedS,outageBlockedS,deltaVMps,offsetM,status,reason})=>({set,design,requested,captured,delivered,onTimePct,worstDayPct,minBatteryPct,peakCpuPct,clockP95Ns,activeStations,stationOutages,weatherBlockedS,outageBlockedS,deltaVMps,offsetM,status,reason})));
+</script></html>

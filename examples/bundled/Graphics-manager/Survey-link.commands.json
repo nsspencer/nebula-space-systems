@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "activeView": "surface",
+        "views": [{
+          "id": "surface",
+          "display": {
+            "legendVisible": true,
+            "geometry": [{
+              "kind": "distance", "origin": "sat:3000000403", "source": "point:east",
+              "effects": [
+                {
+                  "id": "survey-light-time", "effect": "color", "unit": "ms",
+                  "low": 2, "high": 4, "from": "#45efff", "to": "#ff6da9",
+                  "inputMap": {"sat:3000000403": "@member", "point:west": "point:east"}
+                },
+                {
+                  "id": "survey-light-time", "effect": "width", "unit": "ms",
+                  "low": 2, "high": 4, "min": 8, "max": 2,
+                  "inputMap": {"sat:3000000403": "@member", "point:west": "point:east"}
+                },
+                {
+                  "id": "survey-light-time", "effect": "label", "unit": "ms", "digits": 6,
+                  "inputMap": {"sat:3000000403": "@member", "point:west": "point:east"}
+                },
+                {
+                  "id": "high-pass", "effect": "pulse", "period": 4,
+                  "inputMap": {"sat:3000000403": "@member", "point:west": "point:east"}
+                }
+              ]
+            }]
+          }
+        }]
+      }
+    }
+  ]
+}

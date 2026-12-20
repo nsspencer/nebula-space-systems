@@ -1,0 +1,34 @@
+{
+  "epoch": "2024-03-20T00:00:00Z",
+  "sampleSeconds": 900,
+  "spacecraft": {"massKg": 200, "dragAreaM2": 3.6, "cd": 2.2, "srpAreaM2": 6, "cr": 1.35},
+  "orbits": {
+    "leo":   {"semiMajorAxisKm": 6788.137, "eccentricity": 0.001, "inclination": 51.6, "raan": 32, "argument": 60, "anomaly": 15},
+    "polar": {"semiMajorAxisKm": 6928.137, "eccentricity": 0.003, "inclination": 97.6, "raan": 153, "argument": 45, "anomaly": 135},
+    "upper": {"semiMajorAxisKm": 7353.137, "eccentricity": 0.0003, "inclination": 25, "raan": 75, "argument": 10, "anomaly": 22},
+    "meo":   {"semiMajorAxisKm": 26560, "eccentricity": 0.011, "inclination": 55, "raan": 24, "argument": 45, "anomaly": 103},
+    "geo":   {"semiMajorAxisKm": 42164, "eccentricity": 0.001, "inclination": 1.4, "raan": 76, "argument": 13, "anomaly": 146},
+    "heo":   {"semiMajorAxisKm": 24480, "eccentricity": 0.718, "inclination": 63.4, "raan": 35, "argument": 270, "anomaly": 4}
+  },
+  "runs": [
+    {"id":"control",    "orbit":"leo",   "hours":24, "gravity":0,  "forces":[]},
+    {"id":"field-2",    "orbit":"leo",   "hours":24, "gravity":2,  "forces":[]},
+    {"id":"field-4",    "orbit":"leo",   "hours":24, "gravity":4,  "forces":[]},
+    {"id":"field-8",    "orbit":"leo",   "hours":24, "gravity":8,  "forces":[]},
+    {"id":"field-12",   "orbit":"leo",   "hours":24, "gravity":12, "forces":[]},
+    {"id":"earth-eop",  "orbit":"leo",   "hours":24, "gravity":12, "forces":["eop"]},
+    {"id":"drag",       "orbit":"leo",   "hours":48, "gravity":0,  "forces":["drag"]},
+    {"id":"drag-upper", "orbit":"upper", "hours":24, "gravity":0,  "forces":["drag"]},
+    {"id":"srp-leo",    "orbit":"leo",   "hours":48, "gravity":0,  "forces":["srp"]},
+    {"id":"srp-geo",    "orbit":"geo",   "hours":72, "gravity":0,  "forces":["srp"]},
+    {"id":"sun",        "orbit":"geo",   "hours":72, "gravity":0,  "forces":["sun"]},
+    {"id":"moon",       "orbit":"geo",   "hours":72, "gravity":0,  "forces":["moon"]},
+    {"id":"all-leo",    "orbit":"leo",   "hours":48, "gravity":12, "forces":["eop","drag","sun","moon","srp"]},
+    {"id":"all-polar",  "orbit":"polar", "hours":48, "gravity":12, "forces":["eop","drag","sun","moon","srp"]},
+    {"id":"all-meo",    "orbit":"meo",   "hours":72, "gravity":12, "forces":["eop","sun","moon","srp"]},
+    {"id":"all-geo",    "orbit":"geo",   "hours":72, "gravity":12, "forces":["eop","sun","moon","srp"]},
+    {"id":"heo-no-drag","orbit":"heo",   "hours":48, "gravity":12, "forces":["eop","sun","moon","srp"]},
+    {"id":"all-heo",    "orbit":"heo",   "hours":48, "gravity":12, "forces":["eop","drag","sun","moon","srp"], "extrapolateDrag":true},
+    {"id":"heo-bounded","orbit":"heo",   "hours":48, "gravity":12, "forces":["eop","drag","sun","moon","srp"], "extrapolateDrag":false}
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "activeView": "surface",
+        "views": [
+          {
+            "id": "surface",
+            "bindings": {
+              "survey": {
+                "id": "survey-light-time",
+                "effect": "color",
+                "ramp": "linear",
+                "memberInput": "sat:3000000403",
+                "inputMap": {
+                  "point:west": "point:east"
+                },
+                "unit": "ms",
+                "low": 1,
+                "high": 6,
+                "from": "#5deac0",
+                "to": "#fe9c56",
+                "also": [
+                  {
+                    "id": "survey-light-time",
+                    "effect": "label",
+                    "memberInput": "sat:3000000403",
+                    "inputMap": {
+                      "point:west": "point:east"
+                    },
+                    "unit": "ms",
+                    "digits": 5
+                  },
+                  {
+                    "id": "elevation",
+                    "effect": "size",
+                    "ramp": "linear",
+                    "memberInput": "sat:3000000403",
+                    "inputMap": {
+                      "point:west": "point:east"
+                    },
+                    "low": 0,
+                    "high": 90,
+                    "min": 6,
+                    "max": 19
+                  },
+                  {
+                    "id": "elevation",
+                    "effect": "opacity",
+                    "ramp": "linear",
+                    "memberInput": "sat:3000000403",
+                    "inputMap": {
+                      "point:west": "point:east"
+                    },
+                    "when": "west-pass",
+                    "invert": true,
+                    "low": 0,
+                    "high": 90,
+                    "min": 27,
+                    "max": 42
+                  }
+                ]
+              }
+            },
+            "display": {
+              "legendVisible": false,
+              "capture": {
+                "format": "webm",
+                "width": 960,
+                "height": 540,
+                "fps": 12,
+                "step": 5,
+                "duration": 120,
+                "offset": 0,
+                "quality": 88,
+                "background": "scene",
+                "fit": "map",
+                "annotations": true,
+                "shots": [
+                  {
+                    "name": "Approach",
+                    "offset": 0,
+                    "duration": 120,
+                    "step": 2,
+                    "transition": "smooth",
+                    "from": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.26,
+                        "y": 0.48,
+                        "zoom": 4
+                      }
+                    },
+                    "to": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.28,
+                        "y": 0.482,
+                        "zoom": 12
+                      }
+                    }
+                  },
+                  {
+                    "name": "Reverse detail",
+                    "offset": 120,
+                    "duration": 60,
+                    "step": -1,
+                    "transition": "smooth",
+                    "from": {
+                      "view": "map",
+                      "map": {
+                        "x": 0.28,
+                        "y": 0.482,
+                        "zoom": 12
+                      }
+                    },
+                    "to": null
+                  }
+                ],
+                "panelPlacement": "frame",
+                "panelMargin": 4
+              },
+              "blocks": [
+                {
+                  "text": "West · Arc    {value:elevation|1}°",
+                  "anchor": "top-left",
+                  "ink": "#ffbf84",
+                  "panel": {
+                    "kind": "trend",
+                    "source": "value:survey-light-time",
+                    "unit": "ms",
+                    "width": 206,
+                    "sampling": "scenario",
+                    "low": 1, "high": 5
+                  }
+                },
+                {
+                  "text": "East · Arc    {value:elevation|1}°",
+                  "anchor": "top-right",
+                  "ink": "#72e8df",
+                  "inputMap": {"point:west": "point:east"},
+                  "panel": {
+                    "kind": "trend",
+                    "source": "value:survey-light-time",
+                    "unit": "ms",
+                    "width": 206,
+                    "sampling": "scenario",
+                    "low": 1, "high": 5
+                  }
+                }
+              ],
+              "paths": [
+                {
+                  "target": "survey",
+                  "quantity": "survey-light-time",
+                  "memberInput": "sat:3000000403",
+                  "inputMap": {
+                    "point:west": "point:east"
+                  },
+                  "unit": "ms",
+                  "pastColor": "#5deac0",
+                  "futureColor": "#fe9c56",
+                  "low": 1,
+                  "high": 6,
+                  "units": "minutes",
+                  "past": 3,
+                  "future": 3,
+                  "missing": "hide",
+                  "stepSeconds": 10,
+                  "width": 2.4,
+                  "fade": 0,
+                  "highlight": "high-pass",
+                  "highlightInput": "sat:3000000403",
+                  "highlightMap": {
+                    "point:west": "point:east"
+                  },
+                  "highlightColor": "#ff64bb"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,770 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3900000000",
+          "before": null,
+          "after": [
+            "3900000000",
+            "Crosswind · 1 · 1",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 0,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 0
+        },
+        {
+          "scope": "records",
+          "id": "3900000001",
+          "before": null,
+          "after": [
+            "3900000001",
+            "Crosswind · 1 · 2",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            90,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 90,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 1
+        },
+        {
+          "scope": "records",
+          "id": "3900000002",
+          "before": null,
+          "after": [
+            "3900000002",
+            "Crosswind · 1 · 3",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            180,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 180,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 2
+        },
+        {
+          "scope": "records",
+          "id": "3900000003",
+          "before": null,
+          "after": [
+            "3900000003",
+            "Crosswind · 1 · 4",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            270,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 270,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 3
+        },
+        {
+          "scope": "records",
+          "id": "3900000100",
+          "before": null,
+          "after": [
+            "3900000100",
+            "Crosswind · 2 · 1",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            120,
+            0,
+            10,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 10,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 120,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 4
+        },
+        {
+          "scope": "records",
+          "id": "3900000101",
+          "before": null,
+          "after": [
+            "3900000101",
+            "Crosswind · 2 · 2",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            120,
+            0,
+            100,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 100,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 120,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 5
+        },
+        {
+          "scope": "records",
+          "id": "3900000102",
+          "before": null,
+          "after": [
+            "3900000102",
+            "Crosswind · 2 · 3",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            120,
+            0,
+            190,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 190,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 120,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 6
+        },
+        {
+          "scope": "records",
+          "id": "3900000103",
+          "before": null,
+          "after": [
+            "3900000103",
+            "Crosswind · 2 · 4",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            120,
+            0,
+            280,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 280,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 120,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 7
+        },
+        {
+          "scope": "records",
+          "id": "3900000200",
+          "before": null,
+          "after": [
+            "3900000200",
+            "Crosswind · 3 · 1",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            240,
+            0,
+            20,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 20,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 240,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 8
+        },
+        {
+          "scope": "records",
+          "id": "3900000201",
+          "before": null,
+          "after": [
+            "3900000201",
+            "Crosswind · 3 · 2",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            240,
+            0,
+            110,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 110,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 240,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 9
+        },
+        {
+          "scope": "records",
+          "id": "3900000202",
+          "before": null,
+          "after": [
+            "3900000202",
+            "Crosswind · 3 · 3",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            240,
+            0,
+            200,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 200,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 240,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 10
+        },
+        {
+          "scope": "records",
+          "id": "3900000203",
+          "before": null,
+          "after": [
+            "3900000203",
+            "Crosswind · 3 · 4",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            240,
+            0,
+            290,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 290,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 240,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 11
+        },
+        {
+          "scope": "groups",
+          "id": "shell-7e8beeb5019d1df9d8624d5caf2fb416",
+          "before": null,
+          "after": {
+            "id": "shell-7e8beeb5019d1df9d8624d5caf2fb416",
+            "members": [
+              "sat:3900000000",
+              "sat:3900000001",
+              "sat:3900000002",
+              "sat:3900000003",
+              "sat:3900000100",
+              "sat:3900000101",
+              "sat:3900000102",
+              "sat:3900000103",
+              "sat:3900000200",
+              "sat:3900000201",
+              "sat:3900000202",
+              "sat:3900000203"
+            ],
+            "name": "Crosswind"
+          },
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "graphics": {
+          "sat:3900000000": {
+            "size": 13
+          },
+          "sat:3900000001": {
+            "size": 13
+          },
+          "sat:3900000002": {
+            "size": 13
+          }
+        }
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "graphics": {
+              "sat:3900000000": {
+                "visible": false
+              },
+              "sat:3900000001": {
+                "visible": false
+              },
+              "sat:3900000002": {
+                "visible": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "main",
+            "graphics": {
+              "sat:3900000000": {
+                "visible": true
+              },
+              "sat:3900000001": {
+                "visible": true
+              },
+              "sat:3900000002": {
+                "visible": true
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3775916091",
+          "before": null,
+          "after": [
+            "3775916091",
+            "Crosswind · 1 · 1 copy",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 0,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 12
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3775916091",
+          "before": "2d2a52bf1bdea770a2660bebd34330fe384e1631cb5797326a09b7722359bfe7",
+          "after": [
+            "3775916091",
+            "Reserve 01",
+            1793491200000,
+            14.734738543084227,
+            0,
+            53,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "color": "#54d9ff",
+              "definition": {
+                "anomaly": 0,
+                "anomalyType": "mean",
+                "apogeeKm": 650,
+                "argument": 0,
+                "inclination": 53,
+                "perigeeKm": 650,
+                "raan": 0,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "cubesat-6u-wings",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1",
+              "start": 1793491200000,
+              "timeScale": "UTC"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3775916091",
+          "before": "01c4aecd0dbd9cc4cebbe37ca3e54b60360a83d57591615e331cfac6a2c39d42",
+          "after": null
+        }
+      ]
+    }
+  ]
+}

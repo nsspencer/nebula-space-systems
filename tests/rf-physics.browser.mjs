@@ -1,0 +1,131 @@
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {importScenario} from '../public/scenarios.mjs';
+
+const executablePath=[process.env.CHROME_PATH,
+  process.env.ProgramFiles&&join(process.env.ProgramFiles,'Google/Chrome/Application/chrome.exe'),
+  process.env['ProgramFiles(x86)']&&join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'
+].find(file=>file&&existsSync(file));
+const server=await start({port:0,offline:true,host:'127.0.0.1'});
+const errors=[];
+let browser,page;
+try{
+  browser=await chromium.launch({executablePath,args:process.platform==='win32'?['--enable-gpu','--use-angle=d3d11']:[]});
+  page=await browser.newPage({viewport:{width:1460,height:948},reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(15000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{
+    const req=r.request();
+    if(!['GET','HEAD'].includes(req.method())||req.url().includes('/api/studio-study')){
+      errors.push(req.method()+' '+new URL(req.url()).pathname);return r.abort();
+    }
+    return r.continue();
+  });
+  await page.route('**/api/updates',r=>r.fulfill({status:204}));
+  await page.route('**/api/catalog',r=>r.fulfill({json:{elements:[],objects:{},owners:{},sources:[],offline:true,version:1}}));
+  await page.route('**/api/config',r=>r.fulfill({json:{observer:{label:'Sample',latitude:38,longitude:-77}}}));
+  const l=s=>page.locator(s),chain=n=>l('#sd-chain [name="'+n+'"]'),field=n=>l('#sd-downlink [name="'+n+'"]');
+  const trigger=()=>l('#chain-profile-0').click();
+  const analyze=async()=>{
+    await l('#link-analyze').click();
+    await l('#link-volume').waitFor();
+  };
+  const panel=l('#sd-downlink');
+  const group=key=>panel.locator('summary').filter({hasText:key}).click();
+  await page.goto(server.url+'/?studio=atlantic',{waitUntil:'domcontentloaded'});
+  await l('#st-plot .sd-chart').waitFor({timeout:55000});
+  await l('[data-menu="Insert"]').click();
+  await l('.sd-popup').getByRole('menuitem',{name:/RF link/}).click();
+  await chain('from').selectOption('point:atlantic');
+  await chain('to').selectOption('sat:3000000010');
+  await chain('name').fill('Atlantic test receiver');
+  await trigger();
+  assert.equal(await l('#link-title').innerText(),'Uplink profile');
+  await field('service').selectOption('passive');
+  assert.ok(await field('waveform').isHidden());
+  await field('minSnrDb').fill('-20');
+  await group('Timing and visibility');
+  assert.equal(await field('dopplerModel').inputValue(),'projected');
+  await field('clock').selectOption('simultaneous');
+  assert.equal(await field('dopplerModel').isDisabled(),true);
+  await field('clock').selectOption('transmit');
+  await field('dopplerModel').selectOption('lightTime');
+  await group('Timing and visibility');
+  await group('Receiver and hardware');
+  await field('transmitter').selectOption('amplifier');
+  await field('txGainDb').fill('20');
+  await field('txSatDbw').fill('10');
+  await field('noiseModel').selectOption('figure');
+  await field('noiseFigureDb').fill('2');
+  await field('gainDb').fill('35');
+  await field('rxLossDb').fill('1.5');
+  await group('Weather and interference');
+  await field('atmosphere').fill('5000,1,10\n9000,3,30');
+  await group('Additional signals');
+  await l('#link-add-signal').click();
+  await field('signal-powerDbw').fill('-60');
+  await field('signal-start').fill('2026-12-15T00:12:00');
+  await field('signal-end').fill('2026-12-15T00:12:00.035');
+  await analyze();
+  assert.match(await panel.innerText(),/Saturated output limit reached/);
+  assert.match(await l('#link-volume').innerText(),/above threshold/);
+  const [file]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Save segments CSV'}).click()]);
+  const [head,...rows]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','));
+  const data=rows.map(row=>Object.fromEntries(head.map((key,i)=>[key,row[i]])));
+  const outage=data.find(row=>row.reason==='Interference');
+  assert.ok(outage,JSON.stringify(rows));
+  assert.equal(+outage.start,Date.UTC(2026,11,15,0,12));
+  assert.equal(outage.end-outage.start,35);
+  assert.ok(data.some(r=>r.qualified==='1'));
+  assert.ok(data.every(r=>r.rateMbps==='0'&&Number(r.txDbw)===10&&Number(r.clearDb)>0));
+  await field('overloadDbw').fill('-200');
+  await analyze();
+  assert.match(await panel.innerText(),/Receiver saturation/);
+  assert.match(await l('#link-volume').innerText(),/^0 of/);
+  await field('overloadDbw').fill('-20');
+  await analyze();
+  if(process.env.RF_PHYSICS_SHOT)await page.screenshot({path:'.orbital-cache/rf-physics.jpg',quality:94});
+  await l('#link-apply').click();
+  await l('#sd-chain').getByRole('button',{name:'Save & inspect'}).click();
+  await l('#sd-chain .sd-summary table tr').first().waitFor({timeout:50000});
+  assert.equal(await chain('from').inputValue(),'point:atlantic');
+  await trigger();
+  assert.equal(await field('service').inputValue(),'passive');
+  assert.equal(await field('signal-powerDbw').inputValue(),'-60');
+  assert.equal(await field('noiseFigureDb').inputValue(),'2');
+  assert.equal(await field('dopplerModel').inputValue(),'lightTime');
+  await group('Additional signals');
+  for(let i=1;i<65;i++)await l('#link-add-signal').press('Enter');
+  assert.equal(await field('signal-name').count(),5);
+  await field('signal-name').last().fill('Calibration 65');
+  await field('signal-powerDbw').last().fill('-151');
+  await field('signal-number').fill('1');await field('signal-number').press('Tab');
+  assert.equal(await field('signal-name').count(),12);
+  assert.equal(await field('signal-powerDbw').first().inputValue(),'-60');
+  await analyze();
+  const [multi]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Save segments CSV'}).click()]);
+  const output=await readFile(await multi.path(),'utf8');
+  assert.match(output,/Calibration 65 \[local:64\] filteredDbw/);
+  if(process.env.ORBITAL_TEST_OUTPUT)await multi.saveAs(join(process.env.ORBITAL_TEST_OUTPUT,'signals.csv'));
+  await panel.getByRole('button',{name:'Cancel'}).click();
+  await chain('from').selectOption('sat:3000000010');
+  await chain('to').selectOption('sat:3000000012');
+  await trigger();
+  assert.equal(await l('#link-title').innerText(),'Crosslink profile');
+  await analyze();
+  assert.match(await panel.innerText(),/limb clearance/);
+  assert.ok(await l('#link-pass option').count()>1);
+  await page.setViewportSize({width:390,height:846});
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.deepEqual(errors,[]);
+  console.log('Passive uplink CSV confirmed 35 ms overlap, amplifier limit, receiver saturation, saved settings and visible crosslinks in Chrome.');
+}catch(e){
+  console.error(errors,await page?.locator('body').innerText().then(t=>t.slice(-1200)));
+  await page?.screenshot({path:'.orbital-cache/rf-physics-error.jpg'});
+  throw e;
+}finally{await browser?.close();await server.close();}

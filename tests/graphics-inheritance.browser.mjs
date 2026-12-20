@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import {guardGraphics} from './guard-graphics.mjs';
+guardGraphics(import.meta.url);
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+import {launchOptions,livePage} from './live-navigation-fixture.mjs';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {markerInheritance,markerConflicts} from '../analysis.mjs';
+
+const dir=process.env.ORBITAL_TEST_OUTPUT||'.orbital-cache/graphics-inheritance';
+const reopen=process.env.ORBITAL_EXPORT_GROUP==='reopen';
+await mkdir(dir,{recursive:true});
+const server=await start({port:0,host:'127.0.0.1',offline:true,preloadCatalog:false});
+const errors=[],path=dir+'/Tern-constellation.json';
+let browser,page;
+const shot=name=>page.screenshot({path:dir+'/Tern-'+name+'.png'});
+try{
+  browser=await chromium.launch(launchOptions);page=await livePage(browser);
+  page.setDefaultTimeout(7500);page.on('pageerror',e=>errors.push(e.stack??e.message));
+  await page.setViewportSize({width:1300,height:840});
+  const l=s=>page.locator(s),pane=l('#sd-graphics'),field=n=>pane.locator('[name="'+n+'"]');
+  const click=n=>pane.getByRole('button',{name:n,exact:true}).click();
+  async function menu(top,name){
+    await l('[data-menu="'+top+'"]').click();
+    await l('.sd-popup').getByRole('menuitem',{name}).click();
+  }
+  const open=async()=>{await menu('View',/Graphics manager/);await field('graphicSearch').waitFor();};
+  const finish=async action=>{await click(action);await pane.waitFor({state:'hidden'});};
+  const fill=async(host,values)=>{
+    for(const [k,v] of Object.entries(values))await l(host+' [name="'+k+'"]').fill(String(v));
+  };
+  const rowList=pane.locator('.gm-row');
+  const inspect=id=>page.evaluate(key=>orbitalGraphics.inspectMarker(key),id);
+  const satellites=l('#st-list [data-key^="sat:"]');
+  const property=key=>field('graphicProperty').selectOption(key);
+  const history=pane.locator('.gm-history');
+  await page.goto(server.url+'/?mode=analysis&graphicsApi=1&earthMemory=compact',{waitUntil:'domcontentloaded'});
+  if(!reopen){
+    await fill('#st-create',{name:'Tern survey',epoch:'2026-12-15T00:00',start:'2026-12-15T00:00',end:'2026-12-16T00:00'});
+    await l('#st-create [type=submit]').click();
+    await menu('Insert',/^Constellation/);
+    await fill('#sd-constellation',{name:'Tern',planes:3,perPlane:4,altitudeKm:585,inclination:97.8,phase:30});
+    await l('#sd-constellation').getByRole('button',{name:'Insert group'}).click();
+    await l('#sd-constellation').waitFor({state:'hidden'});
+    await menu('Insert',/^Group/);
+    await fill('#st-form',{label:'Calibration'});
+    const choices=l('#st-form input[type=checkbox]');
+    for(const box of await choices.all())await box.uncheck();
+    const members=l('#st-form input[value^="sat:"]');
+    assert.equal(await members.count(),12);
+    for(const i of [0,4,8])await members.nth(i).check();
+    const id=await members.first().getAttribute('value'),other=await members.nth(1).getAttribute('value');
+    await l('#st-form [type=submit]').click();await l('#st-form').waitFor({state:'hidden'});
+    await open();await click('Clear');await click('Presets');await click('New preset from preview');
+    await field('presetName').fill('Survey cyan');await field('color').fill('#34e2fc');
+    await field('size').fill('11');await click('Rules');
+    await field('graphicTarget').selectOption({label:'Tern'});
+    await click('Add rule');await field('graphicLink').selectOption({label:'Survey cyan'});
+    await field('graphicTarget').selectOption({label:'Calibration'});
+    await click('Add rule');await field('color').fill('#ffc258');
+    await field('graphicFilter').selectOption('*');
+    await click('Select matches');
+    await field('graphicReview').selectOption('conflicts');
+    assert.equal(await rowList.count(),3);
+    assert.match(await pane.locator('.gm-outside').innerText(),/9 checked outside/);
+    await shot('selection');
+    await click('Select only matches');
+    assert.equal(await pane.locator('.gm-outside').isVisible(),false);
+    assert.equal(await pane.locator('.gm-row input:checked').count(),3);
+    for(const b of await pane.locator('.gm-selection button').all())
+      assert.ok(await b.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    const [csv]=await Promise.all([page.waitForEvent('download'),click('Export conflicts CSV')]);
+    await csv.saveAs(dir+'/Tern-conflicts.csv');
+    const lines=(await readFile(dir+'/Tern-conflicts.csv','utf8')).trim().split('\r\n');
+    assert.equal(lines.length,7);assert.equal(lines.filter(s=>s.includes('#34e2fc')).length,3);
+    assert.equal(lines.filter(s=>s.includes('Calibration')).length,6);
+    assert.equal((await page.evaluate(()=>orbitalGraphics.markerConflicts())).length,0);
+    await history.locator('summary').click();await property('color');
+    assert.match(await history.innerText(),/Rules 1, 2 disagree/);
+    await history.locator('.gm-winner').scrollIntoViewIfNeeded();
+    await shot('history');
+    await click('Edit preset');
+    assert.equal(await field('presetName').inputValue(),'Survey cyan');
+    await field('size').fill('12');
+    await click('Edit rule 2');assert.equal(await field('graphicRule').inputValue(),'1');
+    await click('Earlier');assert.match(await history.locator('.gm-winner').innerText(),/Survey cyan/);
+    await click('Later');assert.match(await history.locator('.gm-winner').innerText(),/Calibration/);
+    await click('Objects');await field('graphicReview').selectOption('conflicts');await click('Select matches');
+    await field('graphicScope').selectOption('object');await field('sizeMode').selectOption('set');await field('size').fill('15');
+    await field('graphicScope').selectOption('projection');await field('sizeMode').selectOption('set');await field('size').fill('17');
+    await field('graphicScope').selectOption('object');await click('Reset to inherited');
+    await property('size');assert.equal(await history.locator('.gm-winner b').textContent(),'17 px');
+    await field('sizeMode').selectOption('set');await field('size').fill('14');
+    await property('size');assert.equal(await history.locator('.gm-winner b').textContent(),'17 px');
+    await shot('bulk');
+    assert.equal((await inspect(id)).style.size,7);
+    await finish('Apply graphics');
+    const result=await inspect(id);
+    assert.equal(result.style.color,'#ffc258');assert.equal(result.style.size,17);
+    assert.deepEqual(result.chains.size.map(s=>s.value),[7,12,14,17]);
+    assert.equal(result.conflicts.length,1);
+    assert.equal((await inspect(other)).style.size,12);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(async id=>(await orbitalGraphics.inspectMarker(id)).style.size===7,id);
+    await page.keyboard.press('Control+y');
+    await page.waitForFunction(async id=>(await orbitalGraphics.inspectMarker(id)).style.size===17,id);
+    await open();await field('graphicReview').selectOption('object');assert.equal(await rowList.count(),3);
+    await field('graphicReview').selectOption('projection');assert.equal(await rowList.count(),3);
+    await field('graphicReview').selectOption('window');assert.equal(await rowList.count(),0);
+    await field('graphicReview').selectOption('conflicts');await click('Clear');await click('Select matches');
+    await field('colorMode').selectOption('set');await field('color').fill('#ee2033');
+    await finish('Cancel');assert.deepEqual((await inspect(id)).chains,result.chains);
+    await l('#st-list [data-key="'+id+'"]').first().click();
+    await l('#st-graphics').getByLabel('Show name').uncheck();
+    await l('#st-graphics [type=submit]').click();
+    await page.waitForFunction(async id=>!(await orbitalGraphics.inspectMarker(id)).style.label,id);
+    const labelOnly=await inspect(id);
+    assert.deepEqual(labelOnly.chains.color,result.chains.color);
+    assert.deepEqual(labelOnly.chains.visible,result.chains.visible);
+    await l('#st-graphics').getByRole('button',{name:/Inspect style history/}).click();
+    await property('label');assert.equal(await rowList.count(),1);
+    assert.equal(await history.locator('.gm-winner b').textContent(),'Off');
+    await finish('Cancel');
+    // Re-enter the open tool from Properties without dropping a pending edit.
+    await open();await click('Presets');await field('size').fill('19');
+    await pane.getByRole('button',{name:'Minimize Graphics manager'}).click();
+    await l('#st-graphics').getByRole('button',{name:/Inspect style history/}).click();
+    await property('size');assert.match(await history.innerText(),/19 px/);
+    await finish('Cancel');
+    assert.equal((await inspect(other)).style.size,12);
+    await l('#st-files').click();await l('#st-inspect input[type=checkbox]').check();
+    const [file]=await Promise.all([page.waitForEvent('download'),l('#st-export').click()]);
+    await file.saveAs(path);
+    await writeFile(dir+'/Tern-marker.json',JSON.stringify(labelOnly,null,2));
+    console.log('Created 12 vehicles, 3 competing members. Checked scope reset, source jumps, order, draft, undo/redo, quick edit and cancel.');
+  }else{
+    const saved=JSON.parse(await readFile(path,'utf8')).project;
+    const source=JSON.parse(await readFile(dir+'/Tern-marker.json','utf8'));
+    const [choose]=await Promise.all([page.waitForEvent('filechooser'),l('#st-import').click()]);
+    await choose.setFiles(path);await satellites.first().waitFor();
+    const id=source.id;
+    const restored=await inspect(id);
+    assert.deepEqual(restored.chains,source.chains);
+    const report=await page.evaluate(()=>orbitalGraphics.markerConflicts({view:'main'}));
+    assert.equal(report.length,3);assert.deepEqual(report,Array.from(markerConflicts(saved)));
+    await page.evaluate(()=>orbitalGraphics.openComparison({source:'map',name:'Rule review',fps:3}));
+    const comparison=await page.evaluate(()=>orbitalGraphics.markerConflicts({comparison:0}));
+    assert.equal(comparison.length,3);assert.ok(comparison.every(r=>r.projection==='map'&&r.windowName==='Rule review'));
+    await page.evaluate(()=>orbitalGraphics.closeComparison(0));
+    for(const record of saved.records){
+      const key='sat:'+record[0],node=markerInheritance(saved,key),report=await inspect(key);
+      assert.deepEqual(report.chains,node.chains);
+      assert.deepEqual(report.conflicts,node.conflicts);
+      assert.deepEqual(report.style,node.style);
+    }
+    await open();await field('graphicReview').selectOption('conflicts');assert.equal(await rowList.count(),3);
+    await history.locator('summary').click();await property('size');
+    await history.locator('.gm-winner button').click();
+    assert.equal(await field('graphicScope').inputValue(),'projection');
+    assert.match(await pane.locator('.sd-tools small').first().textContent(),/^1 selected/);
+    await field('sizeMode').selectOption('inherit');
+    await finish('Apply graphics');
+    const picked=saved.lab.groups.find(g=>g.name==='Calibration').members;
+    const sizes=await Promise.all(picked.map(async id=>(await inspect(id)).style.size));
+    assert.deepEqual(sizes.sort(),[14,17,17]);
+    await shot('applied');
+    console.log('Fresh import matched every script history. Single-object inherit preserved the other two overrides.',sizes);
+    // Docking, filtered search, scenario defaults and layer gating must
+    // remain one atomic action even when an object rule wins over a default.
+    await open();await click('Dock');
+    await field('graphicSearch').fill(id);
+    assert.equal(await rowList.count(),1);
+    await field('graphicScope').selectOption('scenario');
+    await field('sizeMode').selectOption('set');await field('size').fill('9');
+    await history.locator('summary').click();await property('size');
+    assert.match(await history.innerText(),/9 px/);
+    await click('Layers');await field('layerSearch').fill('spacecraft');
+    await field('satellites').uncheck();
+    assert.match(await pane.locator('.gm-sample').innerText(),/Layer off/);
+    assert.equal((await inspect(id)).enabled,true);
+    await field('satellites').scrollIntoViewIfNeeded();await shot('dock');
+    await finish('Apply graphics');
+    async function verifyChange(applied){
+      await page.waitForFunction(async({id,applied})=>{
+        const a=await orbitalGraphics.inspectMarker(id);
+        return a.enabled===!applied&&a.chains.size.some(s=>s.scope==='scenario'&&s.value===9)===applied;
+      },{id,applied});
+      assert.equal((await inspect(id)).style.size,14);
+    }
+    await verifyChange(true);
+    await page.keyboard.press('Control+z');await verifyChange(false);
+    await page.keyboard.press('Control+y');await verifyChange(true);
+    await l('#st-files').click();await l('#st-inspect input[type=checkbox]').check();
+    const [file]=await Promise.all([page.waitForEvent('download'),l('#st-export').click()]);
+    await file.saveAs(dir+'/Tern-layer-check.json');
+    const check=JSON.parse(await readFile(dir+'/Tern-layer-check.json','utf8')).project;
+    assert.equal(check.workspace.defaults.globe.size,9);
+    assert.equal(check.workspace.views.find(v=>v.id==='main').layers.satellites,false);
+    assert.equal(markerInheritance(check,id).style.size,14);
+    console.log('Docked search, priority over scenario defaults, layer preview, Apply, Undo, Redo and saved layer state passed.');
+  }
+  assert.deepEqual(errors,[]);
+}catch(e){console.log(errors.slice(0,3));if(page)await shot(reopen?'reopen-error':'error');throw e;}
+finally{await browser?.close();await server.close();}

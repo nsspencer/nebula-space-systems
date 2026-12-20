@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {parse} from 'csv-parse/sync';
+import {session} from './cohesion-session.mjs';
+
+await session(import.meta.url,'ai-replay',async({dir,blank,script,snap,click,l,button,download,save,project,menu})=>{
+  const prior=name=>readFile(dir+'/ai-'+name,'utf8');
+  const original=JSON.parse(await prior('project.json')).project;
+  const doc=JSON.parse(await prior('complete.json'));
+  await blank(original.name,'2026-12-15T00:00','2026-12-16T00:00');
+  await script(doc);
+  await l('#st-log').filter({hasText:/replayEdit/}).waitFor();
+  await l('#st-tree [data-key="relay-range"]').first().click();
+  await click('#st-run');
+  await l('#st-plot .sd-docstatus').filter({hasText:'Current'}).waitFor();
+  const csv=await download('result.csv',()=>button('#st-plot','CSV'));
+  assert.equal(csv,await prior('changed.csv'),'Different numerical results after replay');
+  const samples=csv=>parse(csv,{skip_empty_lines:true}).slice(1);
+  const base=samples(await prior('baseline.csv')),now=samples(csv);
+  const metrics=column=>Math.max(...now.map((r,i)=>Math.abs(r[column]-base[i][column])));
+  const peakRangeChange=metrics(2),peakAngleChange=metrics(1);
+  assert.ok(peakAngleChange>2&&peakRangeChange>100);
+  const p=await project('project.json');
+  for(const k of ['records','lab','targets'])assert.deepEqual(p[k],original[k],k);
+  assert.deepEqual(p.workspace.graphics,original.workspace.graphics);
+  assert.equal(p.records[0][5],3.2);
+  assert.equal(p.workspace.graphics['sat:3000000419'].globe.size,12);
+  await l('#st-tree [data-key="sat:3000000419"]').first().click();
+  await snap('integrated');
+  await menu('Utilities',/Console/i);
+  await l('#st-source').fill(await prior('reviewed.json'));
+  await button('#st-inspect','Check');
+  await l('.se-status').filter({hasText:/Conflict on records/}).waitFor();
+  await snap('conflict');
+  const after=await project('rejected.json');
+  assert.deepEqual(after.records,p.records);
+  assert.deepEqual(after.workspace.graphics,p.workspace.graphics);
+  await save('metrics.json',{count:now.length,peakRangeChangeKm:peakRangeChange,peakElevationChangeDeg:peakAngleChange,
+    matchingInputs:true,matchingCSV:true,repeatRejected:true});
+  console.log('GUI replay matched',now.length,'samples. Peak changes',peakRangeChange,peakAngleChange);
+});

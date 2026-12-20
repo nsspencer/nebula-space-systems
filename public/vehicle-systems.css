@@ -1,0 +1,56 @@
+#sd-vehicle-systems .vs-top,#sd-vehicle-systems .vs-fields {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px;
+}
+#sd-vehicle-systems .vs-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+#sd-vehicle-systems .field {display:flex;flex-direction:column;align-items:stretch;min-width:0;font-size:11px;line-height:1.4}
+#sd-vehicle-systems .field :is(input,select) {margin-top:auto;box-sizing:border-box;max-width:100%;width:100%;min-width:0}
+#sd-vehicle-systems .vs-nav,#sd-vehicle-systems .vs-controls,#sd-vehicle-systems .vs-inline {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#sd-vehicle-systems .vs-controls {padding:9px 16px;background:#122637;border-top:1px solid #96adc436}
+#sd-vehicle-systems .vs-nav {border-bottom:1px solid #96adc439;margin:0 0 10px;gap:1px}
+#sd-vehicle-systems .vs-nav button {background:transparent;border:none;border-bottom:2px solid transparent;padding:8px 11px;border-radius:0}
+#sd-vehicle-systems .vs-nav button[aria-pressed=true]{border-color:#f2c991;color:#ffdeaa;background:#edc88e0c}
+#sd-vehicle-systems .vs-nav button:not(:disabled):hover {background:#75cdf226}
+#sd-vehicle-systems .vs-summary {color:#97ced6;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+#sd-vehicle-systems .vs-page[hidden],#sd-vehicle-systems [hidden]{display:none!important}
+#sd-vehicle-systems .vs-inline {margin:8px 0;align-items:end}
+#sd-vehicle-systems .vs-inline .field {flex:1 0 150px;margin:0}
+#sd-vehicle-systems .vs-block {padding:13px 0 6px}
+#sd-vehicle-systems .vs-block+.vs-block {border-top:1px solid #9dc1da30}
+#sd-vehicle-systems .vs-block h3 {margin:0 0 5px;color:#f9dfb2;font-size:17px}
+#sd-vehicle-systems .vs-block p {line-height:1.6;margin:5px 0 12px;color:#b2c5d3;font-size:11px}
+#sd-vehicle-systems .vs-block details {margin:9px 0;border:1px solid #88c6e32d;border-radius:5px;padding:8px 10px}
+#sd-vehicle-systems .vs-block summary {cursor:pointer;font-size:12px;color:#eed3a7}
+#sd-vehicle-systems .vs-block details[open] summary {margin-bottom:9px}
+#sd-vehicle-systems .vs-table {overflow:auto;max-height:320px}
+#sd-vehicle-systems .vs-table table {width:100%;min-width:370px;border-collapse:collapse;font-size:11px}
+#sd-vehicle-systems .vs-table :is(th,td) {text-align:right;border-bottom:1px solid #aacdef20;padding:7px 5px}
+#sd-vehicle-systems .vs-table :is(th,td):first-child {text-align:left}
+#sd-vehicle-systems .vs-table th {position:sticky;top:0;background:#13293e;font-weight:400}
+#sd-vehicle-systems .vs-checks,#sd-vehicle-systems .vs-cards {display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px}
+#sd-vehicle-systems .vs-cards {grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0}
+#sd-vehicle-systems .vs-vectors {grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+#sd-vehicle-systems .vs-checks {max-height:196px;overflow:auto}
+#sd-vehicle-systems .vs-checks label,#sd-vehicle-systems .vs-cards>div {padding:8px 10px;background:#8dd9f10e;border-radius:4px}
+#sd-vehicle-systems .vs-checks label {cursor:pointer;display:flex;align-items:center;gap:7px;line-height:1.35}
+#sd-vehicle-systems .vs-checks input {margin:0;flex-shrink:0}
+#sd-vehicle-systems .vs-cards span {color:#b3c6d5}
+#sd-vehicle-systems .vs-cards strong {display:block;color:#8edcd6;font-size:15px;margin-top:4px}
+#sd-vehicle-systems .vs-plot svg {width:100%;height:auto;display:block;cursor:crosshair}
+#sd-vehicle-systems .vs-cursor {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px}
+#sd-vehicle-systems .vs-cursor input {flex:1;min-width:105px}
+#sd-vehicle-systems .vs-inline span {font-size:11px;color:#9ababf;padding:9px 4px}
+@container (max-width:570px){
+  #sd-vehicle-systems .vs-top,#sd-vehicle-systems .vs-fields,#sd-vehicle-systems .vs-vectors,#sd-vehicle-systems .vs-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sd-vehicle-systems .vs-top .field:last-child {grid-column:1/-1}
+  #sd-vehicle-systems .vs-nav button {padding:7px 8px}
+  #sd-vehicle-systems .vs-plot {overflow-x:auto}
+  #sd-vehicle-systems .vs-plot svg {min-width:540px}
+}
+@container (max-width:380px){
+  #sd-vehicle-systems .vs-top,#sd-vehicle-systems .vs-pair,#sd-vehicle-systems .vs-checks:not(.vs-vectors){grid-template-columns:minmax(0,1fr)}
+  #sd-vehicle-systems .vs-cursor input {flex-basis:100%}
+}
+@media(max-width:550px){
+  #sd-vehicle-systems .vs-controls {padding:6px}
+  #sd-vehicle-systems .vs-controls button {padding:7px 8px;font-size:10px}
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Field · Seven days ahead</title>
+<style>
+:root{color-scheme:dark;--ink:#eef4fa;--sub:#a9bdcb;--border:#284050;--mint:#66eed3;--amber:#f9c586;--blue:#98c1ff;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:#081421 radial-gradient(ellipse 1100px 640px at 84% 0,#15334a,transparent) no-repeat;color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:28px 4vw 70px}header,.row,.legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{font:12px var(--mono);color:var(--mint);letter-spacing:.11em;border-bottom:1px solid var(--border);padding:8px 0 18px}
+h1,h2{font:normal clamp(37px,5vw,66px)/1.08 Georgia,serif;letter-spacing:-.025em;margin:27px 0 10px}h2{font-size:28px;margin:0}
+p{max-width:89ch;color:#c1d1df;margin:8px 0 20px}b{color:var(--ink)}a{color:var(--mint);text-underline-offset:3px}
+.small,small{color:var(--sub);font-size:13px}.small{margin:8px 0 14px}section{margin:28px 0}
+button,select{font:inherit;color:var(--ink);background:#10283a;border:1px solid #36536a;border-radius:5px;padding:7px 10px;max-width:100%;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--mint)}
+.table{overflow:auto;border-top:1px solid var(--border)}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right;font:14px var(--mono);font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border)}
+th,td:nth-child(2),td:nth-child(3){color:var(--sub);font-weight:400;font-size:13px}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#091623}tr.active td,tbody tr:hover td{background:#163447}
+td button{padding:0;font:14px system-ui;border:0;background:none}td:last-child{color:var(--mint)}
+figure{background:#0b1b2b;border:1px solid var(--border);border-radius:12px;margin:0;padding:20px}
+canvas{width:100%;display:block;height:260px;touch-action:pan-y}
+.legend{font:13px var(--mono);margin:18px 0 4px;justify-content:flex-start}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;background:currentColor}
+input{width:100%;accent-color:var(--mint)}
+#readout{font:14px/1.7 var(--mono)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+footer{border-top:1px solid var(--border);padding-top:16px;font-size:13px;color:var(--sub)}
+@media(max-width:720px){main{padding:15px}.cols{grid-template-columns:1fr}figure{padding:13px}select{width:100%}.row{gap:7px}td,th{padding:9px 7px}table{font-size:13px}td button{font-size:13px}td:first-child,th:first-child{white-space:normal;min-width:110px}canvas{height:212px}}
+</style></head>
+<body><main>
+<header><span>ORBITAL FIELD &nbsp; / &nbsp; PREDICTION VALIDATION</span><span>ESA PRECISE ORBITS &nbsp; · &nbsp; 2019 &amp; 2024</span></header>
+<h1>Seven days ahead</h1>
+<p>Each of the 66 forecasts starts from a precise orbit and runs for a week without position updates. Across 16 satellites, the updated model reduced seven-day position error in 55 cases.</p>
+<section>
+<div class="row"><h2>Position error by orbit</h2><select id="period" aria-label="Campaign"><option value="All">All 66 forecasts</option><option value="March">March · 51 forecasts</option><option value="June">June holdout · 15 forecasts</option></select><select id="mode" aria-label="Model and statistic"><option value="currentMedian">Updated model · median</option><option value="currentWorst">Updated model · worst</option><option value="previousMedian">Previous model · median</option><option value="previousWorst">Previous model · worst</option><option value="fitMedian">With prior tracking · median</option><option value="fitWorst">With prior tracking · worst</option></select></div>
+<p class="small">Select a row to inspect its individual forecasts. Altitude is the mean orbital radius minus Earth’s equatorial radius. Each day shows 3D error at that instant.</p>
+<div class="table"><table><thead><tr><th>Spacecraft</th><th>Altitude</th><th>Starts</th><th>Day 1</th><th>Day 3</th><th>Day 7</th></tr></thead><tbody></tbody></table></div>
+<p class="small" id="notice"></p>
+</section>
+<figure>
+<div class="row"><select aria-label="Spacecraft and starting epoch" id="run"></select><select id="channel" aria-label="Error component"><option>3D position</option><option>Radial</option><option>Along track</option><option>Cross track</option></select></div>
+<div class="legend" id="legend"></div>
+<canvas aria-label="Hourly position error plot. Use the slider for precise values."></canvas>
+<input type="range" aria-label="Elapsed hours" min="0" max="168" value="168" id="slider">
+<div id="readout"></div>
+<p class="small" id="detail"></p>
+<div id="files" class="row small"></div>
+</figure>
+<section><h2>How to read the results</h2>
+<p>Swarm A had the largest miss at 73.8 km, almost entirely along track. Galileo’s seven-day median increased from 229 m to 244 m with fixed spacecraft properties. Estimating solar pressure from a day of earlier tracking brought it down to 24.5 m. Select June to check performance on dates held back during model development.</p>
+<div class="cols">
+<div><p><b>Forecast conditions.</b> The initial state comes from a final, postprocessed orbit. The experiments assume that state was available at the start. GNSS products give positions, so velocity uses a one-sided fit over the previous two hours. Only completed days of space weather and Earth orientation enter the forecasts. A simple persistence assumption replaces a historical weather forecast.</p>
+<p><b>Model change.</b> The comparison holds spacecraft properties and environmental inputs fixed. The previous model uses 12 × 12 EGM96 and treats TEME as inertial. The update freezes the integration axes, adds an elastic Earth tide, relativity, estimated GNSS antenna recoil, and raises gravity to 48 × 48 for low orbits and 24 × 24 for LAGEOS.</p></div>
+<div><p><b>Earlier tracking.</b> A separate trial fits effective drag area for low orbits, seven empirical solar pressure terms for GPS and Galileo, or a single pressure scale for inclined BeiDou orbits. It uses the preceding 24 hours only. A dash means one or more starts lack a fit. Trials were skipped for the laser-ranging spheres and whenever a maneuver flag appeared in the preceding day. Fitting can worsen forecasts.</p>
+<p><b>Limits.</b> The 51 March forecasts informed model development. The June check repeats the calculation with those settings frozen. BeiDou C38 was absent from the June 14 product and excluded from June. The three 2019 Sentinel starts overlap. Each 2024 Sentinel forecast crosses flagged maneuvers, which the simulations do not replay. Other spacecraft can experience unreported changes. The March Swarm charts offer a retrospective calculation with realized weather to show sensitivity. It is excluded from forecasts. These short historical tests cannot establish accuracy for every season, spacecraft or future storm.</p></div>
+</div>
+</section>
+<footer>Data files &nbsp; <a href="Summary.csv" download>Summary</a> · <a href="Checkpoints.csv" download>All 198 checkpoints</a> · <a href="Hourly.csv" download>Hourly errors</a> · <a href="Readme.md">Methods and assumptions</a><br>
+Reference products &nbsp; <a href="https://swarm-diss.eo.esa.int/#swarm/Level2daily/Latest_baselines/POD/RD">Swarm precise orbits</a> · <a href="https://step.esa.int/auxdata/orbits/Sentinel-1/POEORB/S1A/">Sentinel-1A POEORB</a> · <a href="https://navigation-office.esa.int/products/slr-products/">ESA laser ranging</a> · <a href="https://navigation-office.esa.int/products/gnss-products/2305/">ESA final GNSS</a><br>3D distance in Earth-fixed coordinates. Signed components show prediction minus reference. Studio scenario links use the Scenarios folder in the extracted bundle.</footer>
+</main>
+<script>
+const {summaries,display}=/*RESULTS*/;
+const $=x=>document.getElementById(x),pick=$('run'),channel=$('channel'),mode=$('mode'),slider=$('slider');
+const colors={current:'#66eed3',previous:'#f9c586',fit:'#98c1ff',hindsight:'#e4acff'};
+const names={current:'Updated',previous:'Previous',fit:'Prior tracking',hindsight:'Realized weather'};
+const distance=x=>x==null?'—':Math.abs(x)>=1000?(x/1000).toFixed(2)+' km':x.toFixed(Math.abs(x)<10?2:1)+' m';
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const body=document.querySelector('tbody');
+const period=$('period'), visible=r=>period.value==='All'||period.value===r.period;
+function filter(){
+  const preferred=pick.options.length?selected().id:'G03';
+  pick.replaceChildren();
+  display.forEach((r,i)=>{if(visible(r))pick.add(new Option(r.id+'   ·   '+r.epoch.replace('T',' ').replace('Z',' UTC'),i))});
+  const index=display.findIndex(r=>visible(r)&&r.id===preferred);
+  if(index>=0)pick.value=index;
+  render();
+}
+const selected=()=>display[Number(pick.value)];
+function table(){
+  body.replaceChildren();
+  for(const row of summaries.filter(s=>s.period===period.value)){
+    const tr=body.insertRow();
+    if(row.group===selected().name)tr.className='active';
+    const btn=document.createElement('button');btn.textContent=row.group;tr.insertCell().append(btn);
+    tr.onclick=()=>{pick.value=display.findIndex(r=>visible(r)&&r.name===row.group);render();document.querySelector('figure').scrollIntoView({block:'center'})};
+    tr.insertCell().textContent=row.meanRadiusMinusEquatorKm.toLocaleString('en-US')+' km';
+    tr.insertCell().textContent=row.starts;
+    for(let d of [1,3,7])tr.insertCell().textContent=distance(row[mode.value+'D'+d+'m']);
+  }
+  const info={All:'The 2019 Sentinel-1A starts overlap. Every 2024 Sentinel-1A arc includes maneuver flags.',March:'The model improved 45 of 51 seven-day forecasts. The three 2019 Sentinel-1A arcs overlap.',June:'The same settings improved 10 of 15 seven-day forecasts. C38 was missing for one day and excluded.'};
+  $('notice').textContent=mode.value.startsWith('fit')?'Fits use only the preceding day. A dash means at least one start lacks a fit.':info[period.value];
+}
+function keys(){return Object.keys(colors).filter(key=>selected()[key])}
+function render(){
+  table();const r=selected();
+  $('legend').innerHTML=keys().map(k=>'<label style="color:'+colors[k]+'"><input style="width:auto" type="checkbox" checked value="'+k+'"> <i></i> '+names[k]+'</label>').join('');
+  $('legend').onchange=draw;
+  $('detail').textContent=(r.maneuvers.length?'Dashed lines mark '+r.maneuvers.length+' maneuver windows. ':'')+
+    (r.calibration.skip|| (r.calibration.ecom?'Fit uses seven residual pressure coefficients.':(r.calibration.key==='dragAreaM2'?'Drag':'Solar pressure')+' area multiplier from prior tracking ×'+r.calibration.ratio.toFixed(3)+'.'))+
+    (r.hindsight?' Realized weather is a hindsight check only.':'');
+  $('files').innerHTML='<a download href="'+r.path+'">Updated Studio scenario ↓</a>'+(r.fitPath?'<a download href="'+r.fitPath+'">Scenario with fitted parameters ↓</a>':'');
+  draw()
+}
+function draw(){
+  const r=selected(),j=channel.selectedIndex,h=+slider.value;
+  const shown=Array.from($('legend').querySelectorAll('input:checked')).map(c=>c.value);
+  const peak=Math.max(.01,...shown.flatMap(k=>r[k].map(row=>Math.abs(row[j]))));
+  const w=canvas.clientWidth,H=canvas.clientHeight,ratio=window.devicePixelRatio||1;
+  canvas.width=w*ratio;canvas.height=H*ratio;ctx.scale(ratio,ratio);
+  const high=peak*1.06,low=j===0?0:-high,x=t=>65+(w-83)*t/168,y=v=>12+(high-v)/(high-low)*(H-42);
+  function line(a,b,c,d,color){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}
+  ctx.fillStyle='#a9bdcb';ctx.font='11px Consolas,monospace';ctx.textAlign='right';
+  for(let i=0;i<=4;i++){const v=low+(high-low)*i/4;
+    line(x(0),y(v),x(168),y(v),v===0?'#5c7785':'#243d50');
+    ctx.fillText(Number((v/(peak>1000?1000:1)).toPrecision(3))+(peak>1000?' km':' m'),59,y(v)+4);
+  }
+  ctx.textAlign='center';
+  for(let i=0;i<=7;i++){line(x(24*i),12,x(24*i),H-30,'#243d50');ctx.fillText(i+'d',x(24*i),H-9)}
+  ctx.setLineDash([3,4]);for(const t of r.maneuvers)line(x(t),12,x(t),H-30,'#ff7e6f');ctx.setLineDash([]);
+  for(const k of shown.slice().reverse()){
+    ctx.strokeStyle=colors[k];ctx.lineWidth=k==='current'?2:1.4;
+    ctx.beginPath();r[k].forEach((p,t)=>ctx.lineTo(x(t),y(p[j])));ctx.stroke();
+    ctx.fillStyle=colors[k];ctx.beginPath();ctx.arc(x(h),y(r[k][h][j]),3.6,0,Math.PI*2);ctx.fill()
+  }
+  ctx.lineWidth=1;line(x(h),12,x(h),H-30,'#c9e0f466');
+  const utc=new Date(Date.parse(r.epoch)+h*3600000).toISOString().slice(0,19).replace('T',' ');
+  $('readout').innerHTML='+'+h+' h · '+utc+' UTC &nbsp; '+shown.map(k=>'<span style="color:'+colors[k]+'">'+names[k]+' '+distance(r[k][h][j])+'</span>').join(' · ');
+}
+canvas.onpointerdown=canvas.onpointermove=e=>{slider.value=Math.round((e.offsetX-65)*168/(canvas.clientWidth-83));draw()};
+pick.onchange=render;channel.onchange=draw;slider.oninput=draw;mode.onchange=table;
+period.onchange=filter;filter();window.addEventListener('resize',draw);
+</script></body></html>

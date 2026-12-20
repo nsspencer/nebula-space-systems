@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "inspect",
+      "id": "elevation"
+    }
+  ],
+  "request": {
+    "id": "elevation",
+    "time": 1797292800000,
+    "stepSeconds": 30
+  }
+}

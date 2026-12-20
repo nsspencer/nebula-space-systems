@@ -1,0 +1,31 @@
+import {session} from './cohesion-session.mjs';
+import assert from 'node:assert/strict';
+
+await session(import.meta.url,'axes',async({load,record,finish,l,click,menu,fill,choose,snap,button,save,project})=>{
+  await load('link-project.json');
+  const craft=await l('#st-list [data-key^="sat:"]').first().getAttribute('data-key');
+  const station=await l('#st-list [data-key^="point:"]').filter({hasText:'Fairbanks'}).first().getAttribute('data-key');
+  await menu('Utilities',/Console/i);
+  await l('#st-source').fill('add delta vector '+JSON.stringify({name:'Spacecraft to antenna',refs:{from:craft,to:station}}));
+  await click('#st-execute');await l('#st-list [data-key=delta]').first().waitFor();
+  await project('baseline.json');await record();await l('#st-list [data-key=delta]').first().click();
+  await l('.sd-inspect-nav select').selectOption({label:'Use quantity…'});
+  const host='#sd-explore';
+  await choose(host,'part','x');await choose(host,'frame','RIC');
+  assert.equal(await l(host+' [name=reference]').inputValue(),craft);
+  assert.equal(await l(host+' [name=frame] option[value=FRD]').count(),0);
+  await choose(host,'field','component:delta');await button(host,'Set X');
+  await choose(host,'xPart','z');await choose(host,'xFrame','ENU');
+  assert.equal(await l(host+' [name=xReference]').inputValue(),station);
+  await button(host,'Use quantity');await choose(host,'destination','report');
+  await fill(host,{name:'Dual reference check'});await snap('resolved');
+  await button(host,'Show script');
+  const spec=JSON.parse(await l(host+' textarea[readonly]').inputValue());
+  await save('preview.json',spec);
+  await click('#qe-apply');await l('#st-plot .sd-docstatus').filter({hasText:'Current'}).waitFor({timeout:30000});
+  await snap('result');const rec=await finish();const p=await project('project.json');
+  assert.deepEqual(rec.commands,spec.commands);
+  const parts=p.lab.nodes.filter(n=>n.op==='component'&&n.refs.vector==='delta');
+  assert.deepEqual(parts.map(n=>[n.params.frame,n.refs.object,n.params.axis]),[['RIC',craft,'x'],['ENU',station,'z']]);
+  console.log('Report preserved both vector frames',parts.map(n=>n.name));
+});

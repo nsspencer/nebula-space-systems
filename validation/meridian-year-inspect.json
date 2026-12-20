@@ -1,0 +1,6 @@
+{
+  "base": {
+    "signals.filter.filterGravity": "J2",
+    "operations.conditions.screenNetwork": true
+  }
+}

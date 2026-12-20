@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as library from 'satellite.js';
+import * as astronomy from 'astronomy-engine';
+import {studioExample} from '../public/studio-script.mjs';
+import {validateScenario} from '../public/scenarios.mjs';
+import {buildGraph,newEngine} from '../public/lab-engine.mjs';
+import {bindStyle,reportStyle} from '../public/studio-catalog.mjs';
+import {attachDevice,deviceOptions} from '../public/studio-devices.mjs';
+import {defineChain} from '../public/studio-chains.mjs';
+import {serviceWindows,routeId} from '../public/chain-model.mjs';
+import {terrainHorizon} from '../public/station-horizon.mjs';
+import {fieldRadius,fieldMargin,pairedProfile,interpolateProfile,gainAt,mountedAxes} from '../public/instrument-math.mjs';
+import {angle,dot} from '../public/component-math.mjs';
+const sample=await studioExample(),sat='sat:3000000010',peer='sat:3000000011',ground='point:atlantic';
+const engine=newEngine(library,astronomy);
+const value=(p,id,time=p.start)=>engine.run(p,{id,time,mode:'at'}).value;
+const near=(a,b,eps=1e-8)=>assert.ok(Math.abs(a-b)<eps,a+' ≠ '+b);
+test('mount conventions, gimbal saturation, field projection and profiles',()=>{
+  const z=[0,0,1],x=[1,0,0],axes=mountedAxes(z,x,x,{tiltDeg:10,gimbalDeg:20,rollDeg:90});
+  near(angle(z,axes[2]),30);near(dot(axes[0],axes[2]),0);near(axes[0][1],1);
+  const f={shape:'rectangle',halfCone:30,halfHeight:10};
+  near(fieldRadius(0,f),30);near(fieldRadius(90,f),10);
+  assert.ok(fieldMargin(z,x,[.5,.16,1],f)>0);
+  assert.ok(fieldMargin(z,x,[.5,.16,1],{...f,shape:'ellipse'})<0);
+  assert.ok(fieldMargin(z,x,[0,0,-1],f)<0);
+  const table=pairedProfile('0,0;90,10;180,20;270,30','horizon');
+  near(interpolateProfile(table,-45),15);near(interpolateProfile(table,361),10/90);
+  assert.throws(()=>pairedProfile('0,5;360,15','field'),/match/);
+  assert.throws(()=>pairedProfile('0,5;90,-2','gain'),/gain/);
+  near(gainAt(8,{pattern:'gaussian',peakDbi:20,beamwidthDeg:16,maxLossDb:13}),17);
+  near(gainAt(120,{pattern:'gaussian',peakDbi:20,beamwidthDeg:16,maxLossDb:13}),7);
+  near(gainAt(30,{pattern:'table',peakDbi:15},pairedProfile('0,0; 60,-16','gain')),7);
+});
+test('local terrain profile uses surface height and the geometric horizon',async()=>{
+  const profile=await terrainHorizon({latitude:5,longitude:5},async key=>{
+    if(key==='overview')return new Uint8Array(648).fill(1);
+    const bytes=new Uint8Array(624*624*4);
+    for(let y=282;y<=285;y++)for(let x=308;x<=316;x++)bytes[4*(y*624+x)+2]=100;
+    return bytes;
+  });
+  const rows=pairedProfile(profile.text,'horizon');
+  assert.equal(rows.length,360);assert.ok(rows[0][1]>3&&rows[0][1]<4);
+  assert.equal(rows[180][1],0);
+});
+test('radio pair shares mounted axes, mask, tuning and loss with the chain',()=>{
+  const p=structuredClone(sample);
+  const tx=attachDevice(p,{kind:'transmitter',name:'Craft',parent:sat,target:ground,tiltDeg:12,gimbalDeg:7,
+    shape:'ellipse',halfCone:8,halfHeight:7,pattern:'gaussian',gainDb:35,beamwidthDeg:10});
+  p.lab=tx.lab;
+  const rx=attachDevice(p,{kind:'receiver',name:'Station',parent:ground,target:sat,gainDb:35,horizon:'0,5;180,5'});
+  p.lab=rx.lab;
+  near(value(p,tx.id+'-angle'),5);near(value(p,tx.id+'-gain'),32);
+  assert.equal(deviceOptions(buildGraph(p),tx.id).gimbalDeg,7);
+  const paths=[{nodes:[sat,ground],legs:[{tx:tx.id,rx:rx.id}]}];
+  const chain=defineChain(p,{name:'Service',mode:'radio',paths,zenithLossDb:1.5});
+  p.lab=chain.lab;
+  const path=routeId(chain.id,0);
+  const report=engine.run(p,{id:chain.id,mode:'routes',stepSeconds:30});
+  assert.ok(report.yes.length>0);assert.deepEqual(report.yes,report.routes[0]);
+  const t=report.yes[0].start+50;
+  assert.ok(value(p,path+'-margin',t)>=0);
+  assert.ok(value(p,path+'-delay',t)>0);
+  p.lab.reports.push({id:'results',name:'Radio margin',channels:[path+'-margin',chain.id],stepSeconds:60});
+  const copy=bindStyle(p,reportStyle(p,'results','Mapped'),{[sat]:peer,[ground]:ground});
+  const clone=buildGraph({...p,lab:copy.lab}).items.get(copy.id);
+  const mapped=copy.lab.nodes.find(n=>n.id===clone.channels[1]);
+  assert.equal(mapped.chain.paths[0].nodes[0],peer);
+  assert.notEqual(mapped.chain.paths[0].legs[0].tx,tx.id);
+  assert.ok(validateScenario(p));
+  p.lab.nodes.find(n=>n.id===rx.id+'-carrier').params.value+=2;
+  assert.equal(engine.run(p,{id:chain.id,mode:'routes',stepSeconds:60}).yes.length,0);
+});
+test('relay geometry sums hop delays, validates connectivity and inherits changed endpoint constraints',()=>{
+  const p=structuredClone(sample),paths=[{nodes:[sat,peer,ground],legs:[{},{}]},{nodes:[sat,ground],legs:[{}]}];
+  const q=defineChain(p,{name:'Relay',paths});p.lab=q.lab;
+  const path=routeId(q.id,0);
+  near(value(p,path+'-delay'),value(p,path+'-hop1-delay')+value(p,path+'-hop2-delay'));
+  assert.throws(()=>defineChain(p,{name:'Bad',paths:[{nodes:[sat,peer,sat],legs:[{},{}]}]}),/repeats/);
+  assert.throws(()=>defineChain(p,{name:'Bad',mode:'radio',paths}),/transmitter/);
+  const signature=buildGraph(p).signature(q.id,0);
+  p.workspace={constraints:{[ground]:{mask:14,maxRangeKm:1}}};
+  const g=buildGraph(p);
+  assert.notEqual(signature,g.signature(q.id,0));
+  assert.equal(g.items.get(path+'-hop2-geometry').params.mask,14);
+  assert.equal(engine.run(p,{id:q.id,mode:'routes',stepSeconds:60}).yes.length,0);
+});
+test('priority handovers split simultaneous service, preserve gaps and clip short arcs',()=>{
+  const out=serviceWindows([{start:0,end:50},{start:75,end:100}],
+    [[{start:15,end:40}],[{start:0,end:50},{start:60,end:65},{start:75,end:100}]]);
+  assert.deepEqual(out.map(r=>[r.start,r.end,r.path,r.handover]),[[0,15,1,false],[15,40,0,true],[40,50,1,true],[75,100,1,false]]);
+});

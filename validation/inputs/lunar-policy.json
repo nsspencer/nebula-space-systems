@@ -1,0 +1,28 @@
+{
+  "version":"OF-MOON-1",
+  "epoch":"2024-04-14T00:00:00Z",
+  "hours":12,
+  "stepSeconds":120,
+  "searchSeconds":15,
+  "earthRadiusKm":6378.137,
+  "moonRadiusKm":1737.4,
+  "sunRadiusKm":695700,
+  "lunarMuKm3s2":4902.800118457551,
+  "orbit":{"axisKm":1857.4,"eccentricity":0.004,"inclinationDeg":78,"nodeDeg":45,"periDeg":20,"meanDeg":15,"epochOffsetS":0},
+  "relay":{"semiMajorAxisKm":42164.17,"eccentricity":0.001,"inclination":4,"raan":120,"argument":33,"anomaly":90},
+  "stationSelection":"Nearest whole degree to the sub-orbital point at 900 seconds in Orekit's IAU Moon frame",
+  "mask":8,
+  "tolerances":{
+    "moonRelativeM":0.001,
+    "earthGcrfM":0.05,
+    "earthTemeM":0.1,
+    "stationGcrfM":5,
+    "relayGcrfM":0.02,
+    "relayRangeM":0.1,
+    "latitudeDeg":0.0002,
+    "longitudeDeg":0.001,
+    "stationElevationDeg":0.003,
+    "sunMarginDeg":0.00001,
+    "contactSeconds":0.5
+  }
+}

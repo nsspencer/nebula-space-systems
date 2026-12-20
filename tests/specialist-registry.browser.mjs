@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {mkdir} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {pntExample} from '../public/pnt-example.mjs';
+import {newEngineering,assignMissionPoint} from '../public/engineering-mission.mjs';
+import {exportScenario} from '../public/scenarios.mjs';
+import {start} from '../server.mjs';
+const executablePath=[process.env.CHROME_PATH,process.env.ProgramFiles&&join(process.env.ProgramFiles,'Google/Chrome/Application/chrome.exe'),
+ '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(f=>f&&existsSync(f));
+const dir=process.env.ORBITAL_TEST_OUTPUT??'output/Registry';
+await mkdir(dir,{recursive:true});
+const app=await start({port:0,offline:true,host:'127.0.0.1'});
+let browser,page;
+const errors=[];
+try{
+  const p=pntExample();
+  p.workspace.engineering=newEngineering(p);
+  assignMissionPoint(p,p.workspace.engineering,'stations','station');
+  browser=await chromium.launch({executablePath});
+  page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(13000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/api/updates',r=>r.fulfill({status:204}));
+  await page.route('**/api/catalog',r=>r.fulfill({json:{elements:[],objects:{},owners:{},sources:[],offline:true,version:1}}));
+  await page.route('**/api/config',r=>r.fulfill({json:{observer:{label:'Sample',latitude:0,longitude:0}}}));
+  const l=s=>page.locator(s);
+  const menu=async(group,name)=>{
+    await l('[data-menu="'+group+'"]').click();
+    await l('.sd-popup').getByRole('menuitem',{name}).click();
+  };
+  await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded'});
+  await l('#st-create').waitFor({timeout:45000});
+  const [choose]=await Promise.all([page.waitForEvent('filechooser'),l('#st-import').click()]);
+  await choose.setFiles({name:'linked.json',mimeType:'application/json',buffer:Buffer.from(exportScenario(p,{includePrivate:true}))});
+  const station=l('#st-list [data-key="point:station"]').first();
+  await station.click();
+  for(const [command,id] of [[/Duplicate/,'duplicate'],[/Delete/,'delete']]){
+    await menu('Edit',command);
+    const pane=l('#sd-'+id);
+    await pane.waitFor();
+    assert.match(await pane.textContent(),/Mission engineering/);
+    assert.match(await pane.textContent(),/Orbiter · station transfer/);
+    await page.screenshot({path:join(dir,id+'.jpg')});
+    await pane.getByRole('button',{name:'Cancel'}).click();
+  }
+  await station.dblclick();
+  const props=l('#sd-properties');
+  await props.getByRole('button',{name:'Constraints',exact:true}).click();
+  await props.locator('[name=stationHorizon]').fill('0,10; 90,35; 180,10; 270,5');
+  await props.locator('[name=maxRangeKm]').fill('1600');
+  await props.locator('[name=liftDeg]').fill('0.2');
+  await props.getByRole('button',{name:'OK',exact:true}).click();
+  await props.waitFor({state:'detached'});
+  await menu('Analysis',/Access/);
+  const access=l('#sd-access');
+  await access.locator('details summary').filter({hasText:/Effective limits/}).click();
+  assert.match(await access.innerText(),/Manual profile · 0.2° fixed lift/);
+  await access.getByRole('button',{name:'Compute & pin'}).click();
+  await access.locator('.sd-summary strong').first().waitFor();
+  assert.match(await access.innerText(),/1600 km · horizon/);
+  await page.screenshot({path:join(dir,'limits.jpg')});
+  await access.getByRole('button',{name:'Close Access'}).click();
+  await menu('Analysis',/Quantity explorer/);
+  const q=l('#sd-explore');
+  await q.locator('[name=object]').selectOption('point:station');
+  await q.locator('[data-page=links]').click();
+  await q.locator('.qe-links button').filter({hasText:'Orbiter · station transfer'}).click();
+  await q.locator('[data-page=properties]').click();
+  assert.match(await q.locator('.qe-meta').innerText(),/Revision/i);
+  await page.screenshot({path:join(dir,'study.jpg')});
+  await q.getByRole('button',{name:'Edit properties…'}).click();
+  await l('#sd-pnt').waitFor();
+  assert.equal(await l('#sd-pnt option:checked').filter({hasText:'Orbiter · station transfer'}).count(),1);
+  assert.deepEqual(errors,[]);
+  console.log('Station dependency previews, study revision and linked receiver editor passed.');
+}catch(error){
+  await page?.screenshot({path:join(dir,'failed.jpg')});
+  console.error(errors);throw error;
+}finally{await browser?.close();await app.close();}

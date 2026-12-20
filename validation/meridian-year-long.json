@@ -1,0 +1,11 @@
+{
+  "base": {
+    "lifetime.years": 5,
+    "lifetime.draws": 1024,
+    "lifetime.sampling": "Latin hypercube",
+    "lifetime.fuelOptions": "0.02",
+    "lifetime.spareOptions": "1",
+    "lifetime.sensitivitySamples": 512
+  },
+  "source": "annual"
+}

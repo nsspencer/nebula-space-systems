@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · 365 days of orbit checks</title>
+<style>
+* { box-sizing:border-box }
+body { background:#071721; color:#f6f3e8; margin:auto; max-width:1440px; padding:32px 40px; font:16px/1.42 system-ui,sans-serif }
+header,footer,.wrap { display:flex; align-items:center; gap:28px; justify-content:space-between }
+h1 { font:normal 38px/1.13 Georgia,serif; margin:8px 0 0; letter-spacing:-.02em }
+h2 { font-size:20px; font-weight:500; margin:0 }
+small { color:#91d4c3; display:block; letter-spacing:.14em; font:13px Consolas,monospace; text-transform:uppercase }
+label { color:#c0d7df; font-size:14px; min-width:255px }
+output { display:inline-block; color:#ffca85; min-width:55px; text-align:right; font:18px Consolas,monospace }
+input { display:block; accent-color:#ffca85; margin:12px 0; width:100%; cursor:pointer }
+section { border-top:1px solid #2b454f; padding:21px 0 14px; margin-top:18px }
+.plot { flex:1; min-width:0 }
+p { margin:4px 0 6px; font-size:14px; color:#aec5d1 }
+svg { display:block; width:100%; font:13px Consolas,monospace; fill:#aec5d1; cursor:crosshair }
+aside { width:310px; padding:0 0 6px }
+aside div { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #223e48; padding:11px 0; font-size:15px; gap:12px }
+aside span { display:flex; align-items:center; gap:10px }
+i { display:inline-block; width:14px; height:3px }
+strong { font:17px Consolas,monospace; text-align:right }
+footer { border-top:1px solid #2b454f; padding-top:14px; color:#a7c1ce; font-size:13px }
+footer b { color:#f3efe3; font-weight:500 }
+@media(max-width:850px) {
+  body { padding:22px 18px }
+  header,footer,.wrap { flex-direction:column; align-items:stretch; gap:11px }
+  h1 { font-size:30px }
+  label,aside { min-width:0; width:100% }
+  aside div { padding:8px 0 }
+  svg { font-size:15px }
+}
+</style>
+<header>
+  <div><small>Meridian 01 · Orbital Field · Dec 2026 – Dec 2027</small>
+  <h1>One year of maneuvers and orbit checks</h1></div>
+  <label>Inspect elapsed days <output for="day" id="day-label"></output>
+    <input type="range" min="0" max="6" step="1" id="day" value="6" aria-label="Milestone"></label>
+</header>
+<section class="wrap">
+  <div class="plot"><h2>Distance from the uncommanded orbit</h2>
+  <p>Separation in kilometres. The two cases with errors use the same initial burns and random seed.</p>
+  <svg id="distance" role="img" aria-label="Spacecraft distance from the uncommanded orbit by elapsed day"></svg></div>
+  <aside id="offset" aria-live="polite"></aside>
+</section>
+<section class="wrap">
+  <div class="plot"><h2>Agreement with Orekit</h2>
+  <p>Position difference in metres. Each comparison uses identical commands and zero execution errors.</p>
+  <svg id="agreement" role="img" aria-label="Absolute position vector error compared to Orekit by elapsed day"></svg></div>
+  <aside id="error" aria-live="polite"></aside>
+</section>
+<footer>
+  <div><b>Both axes use logarithmic scales.</b> Lines connect sampled endpoints. The separation is a straight-line distance.</div>
+  <div>Matched force models · Orekit 13.1.9 · Forecast inputs</div>
+</footer>
+<script>
+const {controlCases,rows}={"rows":[{"mode":"plan","day":0,"positionM":5.707913391353219e-9,"velocityMps":4.0480177784534835e-11,"fixedM":0.4896131417797971,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":1,"positionM":0.21666889908286074,"velocityMps":0.00023873781287323388,"fixedM":0.8893600208970149,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":3,"positionM":0.6083358320083997,"velocityMps":0.0006748189244806843,"fixedM":1.5975679130683265,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":7,"positionM":0.7840628961311212,"velocityMps":0.0009299884421492621,"fixedM":1.6517475200659089,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":30,"positionM":5.241091550349917,"velocityMps":0.0060489247216168,"fixedM":4.658754674046128,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":90,"positionM":66.1712776065075,"velocityMps":0.07272337654796159,"fixedM":65.10646820104634,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":180,"positionM":312.54107249595756,"velocityMps":0.3428331140044176,"fixedM":311.6461958778629,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"plan","day":365,"positionM":1267.5751916191507,"velocityMps":1.3970073684575766,"fixedM":1268.095134557224,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"once","day":0,"positionM":5.707913391353219e-9,"velocityMps":4.0480177784534835e-11,"fixedM":0.4896131417797971,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"once","day":1,"positionM":0.2414425832004129,"velocityMps":0.00026691998241449053,"fixedM":0.908334714299665,"massErrorKg":0,"offsetM":38366.60415663072,"orekitOffsetM":38366.57926978084,"offsetErrorM":0.024886849874746986,"relativeVectorM":0.024890718975980452},{"mode":"once","day":3,"positionM":0.7198195700680408,"velocityMps":0.0007954840119820513,"fixedM":1.6864908935643146,"massErrorKg":0,"offsetM":116738.76347265916,"orekitOffsetM":116738.6513240208,"offsetErrorM":0.11214863836357836,"relativeVectorM":0.11253140596258335},{"mode":"once","day":7,"positionM":1.5485512714465504,"velocityMps":0.0017320131511271899,"fixedM":2.4215846253830393,"massErrorKg":0,"offsetM":272965.45149259875,"orekitOffsetM":272964.68162437837,"offsetErrorM":0.7698682203772478,"relativeVectorM":0.7712933700314071},{"mode":"once","day":30,"positionM":3.0769271205008426,"velocityMps":0.0033892400789066086,"fixedM":3.6023004525773183,"massErrorKg":0,"offsetM":1182908.4742281388,"orekitOffsetM":1182901.2459002847,"offsetErrorM":7.2283278540708125,"relativeVectorM":7.242237845781144},{"mode":"once","day":90,"positionM":40.447037714526125,"velocityMps":0.0439272532485417,"fixedM":39.417713710087035,"massErrorKg":0,"offsetM":3603134.625800349,"orekitOffsetM":3603109.4418862606,"offsetErrorM":25.183914088178426,"relativeVectorM":37.425448327458376},{"mode":"once","day":180,"positionM":219.9243314638685,"velocityMps":0.24142286247202127,"fixedM":219.061148395997,"massErrorKg":0,"offsetM":7175397.98843003,"orekitOffsetM":7175318.617743037,"offsetErrorM":79.37068699300289,"relativeVectorM":287.67082343401967},{"mode":"once","day":365,"positionM":1090.2713935823072,"velocityMps":1.2004758395913224,"fixedM":1090.7758077759765,"massErrorKg":0,"offsetM":12857526.3086219,"orekitOffsetM":12857461.43082228,"offsetErrorM":64.87779962085187,"relativeVectorM":2197.6162620328123},{"mode":"trim","day":0,"positionM":5.707913391353219e-9,"velocityMps":4.0480177784534835e-11,"fixedM":0.4896131417797971,"massErrorKg":1.7763568394002505e-15,"offsetM":0,"orekitOffsetM":0,"offsetErrorM":0,"relativeVectorM":0},{"mode":"trim","day":1,"positionM":0.2565120354242249,"velocityMps":0.0002849098530969316,"fixedM":0.9236703797377173,"massErrorKg":0,"offsetM":2597.0142957283288,"orekitOffsetM":2596.9742937435813,"offsetErrorM":0.04000198474750505,"relativeVectorM":0.040168694834951765},{"mode":"trim","day":3,"positionM":0.7649969704491527,"velocityMps":0.0008434971582715379,"fixedM":1.7257514505927454,"massErrorKg":0,"offsetM":2589.0283185174803,"orekitOffsetM":2588.870998255685,"offsetErrorM":0.15732026179512104,"relativeVectorM":0.15738199710842965},{"mode":"trim","day":7,"positionM":1.4808781485574758,"velocityMps":0.001660343544579252,"fixedM":2.3550714467943767,"massErrorKg":0,"offsetM":2568.2706874012315,"orekitOffsetM":2567.5672921613827,"offsetErrorM":0.70339523984876,"relativeVectorM":0.7033979959836475},{"mode":"trim","day":30,"positionM":2.16242594174985,"velocityMps":0.0030289494934657366,"fixedM":2.7345795017962335,"massErrorKg":0,"offsetM":2164.285797332744,"orekitOffsetM":2157.9480272165506,"offsetErrorM":6.3377701161934965,"relativeVectorM":6.337781386648873},{"mode":"trim","day":90,"positionM":29.827166288115503,"velocityMps":0.03292956656306909,"fixedM":28.767929952112826,"massErrorKg":0,"offsetM":1261.4671200785092,"orekitOffsetM":1297.9849572085595,"offsetErrorM":-36.51783713005034,"relativeVectorM":36.51789147157068},{"mode":"trim","day":180,"positionM":199.65925317526114,"velocityMps":0.21928660668650604,"fixedM":198.75946698571693,"massErrorKg":0,"offsetM":14732.039330463442,"orekitOffsetM":14844.937886182097,"offsetErrorM":-112.89855571865519,"relativeVectorM":112.89996661804786},{"mode":"trim","day":365,"positionM":1063.886709045658,"velocityMps":1.1726337678931997,"fixedM":1064.4064183327037,"massErrorKg":0,"offsetM":74747.80288029848,"orekitOffsetM":74951.49075100345,"offsetErrorM":-203.68787070497638,"relativeVectorM":204.08002525754273}],"controlCases":[{"mode":"once","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"once","day":1,"offsetM":38366.60415663072,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":3,"offsetM":116738.76347265916,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":7,"offsetM":272965.45149259875,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":30,"offsetM":1182908.4742281388,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":90,"offsetM":3603134.625800349,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":180,"offsetM":7175397.98843003,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"once","day":365,"offsetM":12857526.3086219,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.15060754948865182,"massKg":9.959320189191349},{"mode":"trim","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"trim","day":1,"offsetM":2597.0142957283288,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":3,"offsetM":2589.0283185174803,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":7,"offsetM":2568.2706874012315,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":30,"offsetM":2164.285797332744,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":90,"offsetM":1261.4671200785092,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":180,"offsetM":14732.039330463442,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"trim","day":365,"offsetM":74747.80288029848,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.3012253796116708,"massKg":9.958640378382695},{"mode":"annual","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"annual","day":1,"offsetM":2763.0305941497872,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":3,"offsetM":3122.233393878091,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":7,"offsetM":3837.2439481200036,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":30,"offsetM":7752.477873988182,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":90,"offsetM":16032.190886285833,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":180,"offsetM":21000.348984335957,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"annual","day":365,"offsetM":4092.1337583652803,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"reserved","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"reserved","day":1,"offsetM":2763.0305941497872,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"reserved","day":3,"offsetM":3122.233393878091,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"reserved","day":7,"offsetM":3837.2439481200036,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"reserved","day":30,"offsetM":3235.0477276271904,"stationkeepingCommands":6,"stationkeepingDeltaVMps":0.4071165289817069,"executedDeltaVMps":0.7067703876754314,"massKg":9.956802464540786},{"mode":"reserved","day":90,"offsetM":2282.696620993476,"stationkeepingCommands":61,"stationkeepingDeltaVMps":4.436600566713911,"executedDeltaVMps":4.736254425407636,"massKg":9.93863966458129},{"mode":"reserved","day":180,"offsetM":3367.118313251722,"stationkeepingCommands":139,"stationkeepingDeltaVMps":10.323468305102576,"executedDeltaVMps":10.6231221637963,"massKg":9.91216579225989},{"mode":"reserved","day":365,"offsetM":6419.065387349018,"stationkeepingCommands":287,"stationkeepingDeltaVMps":21.117456310827595,"executedDeltaVMps":21.41711016952132,"massKg":9.863794443339241},{"mode":"hold","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"hold","day":1,"offsetM":63.85836318513559,"stationkeepingCommands":3,"stationkeepingDeltaVMps":0.08971621782374926,"executedDeltaVMps":0.3893700765174738,"massKg":9.958239607250633},{"mode":"hold","day":3,"offsetM":663.3662068289343,"stationkeepingCommands":9,"stationkeepingDeltaVMps":0.1812508418165579,"executedDeltaVMps":0.4809047005102824,"massKg":9.957824696053756},{"mode":"hold","day":7,"offsetM":1244.3682082361215,"stationkeepingCommands":17,"stationkeepingDeltaVMps":0.43430773082922064,"executedDeltaVMps":0.7339615895229451,"massKg":9.956690295757355},{"mode":"hold","day":30,"offsetM":1526.5657470569076,"stationkeepingCommands":84,"stationkeepingDeltaVMps":2.214970328455822,"executedDeltaVMps":2.514624187149547,"massKg":9.94866236459726},{"mode":"hold","day":90,"offsetM":156.79494742175316,"stationkeepingCommands":267,"stationkeepingDeltaVMps":6.996016741913571,"executedDeltaVMps":7.295670600607294,"massKg":9.92711666743148},{"mode":"hold","day":180,"offsetM":1998.1111869136782,"stationkeepingCommands":545,"stationkeepingDeltaVMps":14.992459524391771,"executedDeltaVMps":15.292113383085493,"massKg":9.891185448422895},{"mode":"hold","day":365,"offsetM":2605.4954523156152,"stationkeepingCommands":1139,"stationkeepingDeltaVMps":32.29915307535046,"executedDeltaVMps":32.598806934044184,"massKg":9.813922616003008},{"mode":"quiet","day":0,"offsetM":0,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0,"massKg":9.960000000000003},{"mode":"quiet","day":1,"offsetM":2763.0305941497872,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"quiet","day":3,"offsetM":3122.233393878091,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"quiet","day":7,"offsetM":3837.2439481200036,"stationkeepingCommands":0,"stationkeepingDeltaVMps":0,"executedDeltaVMps":0.2996538586937245,"massKg":9.958640378382695},{"mode":"quiet","day":30,"offsetM":3166.2564725629127,"stationkeepingCommands":16,"stationkeepingDeltaVMps":0.7589938452787536,"executedDeltaVMps":1.058647703972478,"massKg":9.955216035377351},{"mode":"quiet","day":90,"offsetM":2033.0390079894341,"stationkeepingCommands":70,"stationkeepingDeltaVMps":3.267657453528548,"executedDeltaVMps":3.567311312222272,"massKg":9.943911484100676},{"mode":"quiet","day":180,"offsetM":343.57921971698386,"stationkeepingCommands":142,"stationkeepingDeltaVMps":6.582653831233653,"executedDeltaVMps":6.882307689927379,"massKg":9.928985399363503},{"mode":"quiet","day":365,"offsetM":2015.0520727339112,"stationkeepingCommands":301,"stationkeepingDeltaVMps":13.739556268977633,"executedDeltaVMps":14.039210127671357,"massKg":9.896829373718905}]};
+const times=[1,3,7,30,90,180,365];
+const range=document.querySelector('#day');
+const series=(source,mode,field,title,color,k=1)=>({mode,title,color,
+  values:times.map(day=>source.find(d=>d.mode===mode&&d.day===day)[field]*k)});
+const rangeSeries=[series(controlCases,'once','offsetM','One burn','#ffba75',.001),
+  series(controlCases,'trim','offsetM','Two burns','#72d7ec',.001),
+  series(controlCases,'annual','offsetM','With errors','#c5a7fe',.001),
+  series(controlCases,'reserved','offsetM','Errors + feedback','#7ee2b7',.001)];
+const errorSeries=[series(rows,'plan','positionM','No burn','#afc1db'),
+  series(rows,'once','positionM','One burn','#ffba75'),
+  series(rows,'trim','positionM','Two burns','#72d7ec')];
+function graph(id,legend,parts,unit){
+  const svg=document.getElementById(id),axis=document.getElementById(legend);
+  const values=parts.flatMap(s=>s.values);
+  const lo=Math.floor(Math.log10(Math.min(...values))),hi=Math.ceil(Math.log10(Math.max(...values)));
+  const w=svg.clientWidth<500?520:870,h=220,x=t=>66+Math.log(t)/Math.log(365)*(w-90),
+    y=n=>12+Math.log10(10**hi/n)/(hi-lo)*(h-52);
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  let html='';
+  for(let exp=lo;exp<=hi;exp++){
+    const v=10**exp,t=y(v);
+    html+='<path d="M66 '+t+'H'+(w-24)+'" stroke="#243e4b"/><text text-anchor="end" x="59" y="'+(t+4)+'">'+v.toLocaleString('en-US',{maximumFractionDigits:5})+'</text>';
+  }
+  const selected=range.valueAsNumber;
+  for(const d of times){
+    const active=d===times[selected];
+    html+='<path d="M'+x(d)+' 8V'+(h-36)+'" stroke="'+(active?'#edd6b7':'#193542')+'"/>';
+    html+='<text text-anchor="middle" x="'+x(d)+'" y="'+(h-13)+'" fill="'+(active?'#ffd08a':'#acc5ce')+'">'+d+'d</text>';
+  }
+  for(const part of parts){
+    const path=part.values.map((n,i)=>x(times[i])+','+y(n)).join(' ');
+    html+='<polyline points="'+path+'" fill="none" stroke="'+part.color+'" stroke-width="2.2"/>';
+    part.values.forEach((n,i)=>{
+      const on=i===selected;
+      html+='<circle cx="'+x(times[i])+'" cy="'+y(n)+'" r="'+(on?5:3.3)+'" fill="'+part.color+'" stroke="#071721" stroke-width="1.2"/>';
+    });
+  }
+  svg.innerHTML=html;
+  axis.innerHTML='<small>Day '+times[selected]+' · '+unit+'</small>'+parts.map(s=>{
+    const n=s.values[selected];
+    const digits=n<10?3:2;
+    return '<div><span><i style="background:'+s.color+'"></i>'+s.title+'</span><strong>'+n.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})+'</strong></div>';
+  }).join('');
+  svg.onclick=e=>{
+    const t=(e.clientX-svg.getBoundingClientRect().left)*w/svg.clientWidth;
+    range.value=times.reduce((k,d,i)=>Math.abs(t-x(d))<Math.abs(t-x(times[k]))?i:k,0);
+    update();
+  };
+}
+function update(){
+  const day=times[range.valueAsNumber];
+  document.querySelector('#day-label').value=day;
+  range.setAttribute('aria-valuetext',day+' days');
+  graph('distance','offset',rangeSeries,'km');
+  graph('agreement','error',errorSeries,'m');
+}
+range.oninput=update;window.addEventListener('resize',update);update();
+</script>
+</html>

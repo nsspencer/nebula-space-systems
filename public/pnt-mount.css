@@ -1,0 +1,39 @@
+#sd-pnt .pnt-mount-panel{display:grid;grid-template-columns:minmax(212px,36%) minmax(0,1fr);gap:15px;align-items:center;margin:6px 0 10px}
+#studio #sd-pnt .pnt-mount .rd-flex button{min-height:30px;padding:4px 8px}
+#sd-pnt .pnt-mount-panel>div{min-width:0}
+#sd-pnt .pnt-mount-panel .rd-flex .field{margin:0}
+#sd-pnt .pnt-mount-panel .pnt-grow{min-width:min(100%,195px)}
+#sd-pnt .pnt-mount-panel .pnt-grow select{flex:1}
+#sd-pnt .pnt-mount-panel .rd-grid{gap:0 8px}
+#sd-pnt .pnt-mount-panel input[type=checkbox]{accent-color:var(--bright)}
+#sd-pnt .pnt-mount-view,#sd-pnt .pnt-mount-chart{background:#071420;border:var(--rule);border-radius:6px;padding:7px}
+#sd-pnt .pnt-mount-view .rd-flex{justify-content:center;margin:0;gap:4px}
+#studio #sd-pnt .pnt-mount-view button{padding:4px 10px}
+#sd-pnt .pnt-mount-key{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 10px;color:var(--dim);font-size:10px}
+#sd-pnt .pnt-mount-key span:first-child{color:var(--bright)}
+#sd-pnt .pnt-mount-key .pnt-box-key{color:#e19488}
+#sd-pnt .pnt-mount-sketch svg{max-width:325px;margin:auto;font-size:11px}
+#sd-pnt .pnt-mount-chart{color:var(--bright)}
+#sd-pnt .pnt-mount-chart svg{max-width:660px;margin:auto}
+#studio #sd-pnt .pnt-mount .rd-hint{margin:1px 0 9px;line-height:1.55;overflow-wrap:anywhere}
+#studio #sd-pnt .pnt-mount-panel .rd-hint{margin-bottom:0}
+#sd-pnt .pnt-mount details{border-block-start:var(--rule)}
+#sd-pnt .pnt-mount details:last-child{border-block-end:var(--rule)}
+#studio #sd-pnt .pnt-mount summary{color:#b8d5e9;font-size:12px;padding:9px 4px}
+#studio #sd-pnt .pnt-mount summary:hover,#studio #sd-pnt .pnt-mount details[open] summary{color:var(--blue)}
+#sd-pnt .pnt-mount-section{padding:4px 10px 8px}
+#studio #sd-pnt .pnt-mount :is(input,textarea):invalid{border-color:#d09468}
+#studio #sd-pnt .pnt-mount .rd-area .rd-flex{margin-bottom:4px}
+#studio #sd-pnt .pnt-mount .rd-area textarea{margin-bottom:4px;white-space:pre}
+#studio #sd-pnt .pnt-mount .rd-area .rd-warn{color:var(--bright)}
+@media(max-height:810px) and (min-width:851px){
+  #studio #sd-pnt .pnt-mount .rd-grid .field{margin-bottom:6px}
+  #studio #sd-pnt .pnt-mount .rd-flex{margin:3px 0 6px}
+  #studio #sd-pnt .pnt-mount summary{padding:7px 4px}
+}
+@container(max-width:692px){
+  #sd-pnt .pnt-mount-panel{grid-template-columns:minmax(0,1fr);gap:8px}
+  #sd-pnt .pnt-mount-sketch svg{max-width:256px}
+  #sd-pnt .pnt-mount-panel .rd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sd-pnt .pnt-mount-section{padding:4px 1px}
+}

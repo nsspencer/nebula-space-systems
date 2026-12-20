@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+import {stageFile} from './coverage-stage-fixture.mjs';
+import {launchOptions,livePage} from './live-navigation-fixture.mjs';
+import {startTrace} from './release-support.mjs';
+import {importScenario,exportScenario} from '../public/scenarios.mjs';
+
+const dir=process.env.ORBITAL_TEST_OUTPUT??'output/Coverage-followup/blocked';
+await mkdir(dir,{recursive:true});
+const p=importScenario(stageFile(false));
+Object.assign(p.coverageDefinitions[0].settings,{attitude:'nadir',halfCone:0.1});
+const body=exportScenario(p,{includePrivate:true});
+const app=await start({port:0,host:'127.0.0.1',offline:true});
+let browser,finish;
+try{
+  browser=await chromium.launch(launchOptions);
+  const page=await livePage(browser),errors=[];
+  finish=await startTrace(page);
+  page.on('pageerror',e=>errors.push(e.message));
+  const loc=s=>page.locator(s);
+  const click=(text,parent='#st-plot')=>loc(parent).getByRole('button',{name:text,exact:true}).click();
+  const exported=async(format,name)=>{
+    await click('Export…');
+    await loc('#studio-export [name=format]').selectOption(format);
+    const [file]=await Promise.all([page.waitForEvent('download'),loc('#se-download').click()]);
+    const bytes=await readFile(await file.path());
+    await writeFile(join(dir,name+'.'+format),bytes);
+    await loc('#se-close').click();
+    return bytes;
+  };
+  await page.route('**/tidewatch-fleet.json',r=>r.fulfill({body,contentType:'application/json'}));
+  await page.goto(app.url+'/?studio=tidewatch-fleet',{waitUntil:'domcontentloaded'});
+  const map=loc('#st-plot .st-map');
+  await map.waitFor();
+  await click('Expand');
+  assert.match(await map.getAttribute('aria-description'),/120 cells.*simultaneous.*Timely delivery/);
+  assert.match(await loc('#st-plot .st-delivery').innerText(),/Refined events[\s\S]*Voted geometry[\s\S]*Qualified opportunity[\s\S]*Delivered on time/);
+  await click('Compare stages');
+  const chain=loc('.st-chain');
+  await chain.getByText(/After pointing 0 s/).first().waitFor();
+  assert.match(await chain.innerText(),/0 qualified opportunities/);
+  assert.match(await chain.innerText(),/Individual crossings did not meet the simultaneous vote/);
+  await page.screenshot({path:join(dir,'blocked.jpg')});
+  await click('Close','.st-chain');
+  const image=await exported('png','map');
+  assert.equal(image.subarray(1,4).toString(),'PNG');
+  await click('Histogram');
+  const svg=String(await exported('svg','distribution'));
+  assert.match(svg,/120 cells/);
+  assert.match(svg,/simultaneous/);
+  assert.match(svg,/Timely delivery/);
+  await click('← Map');
+  await loc('#st-plot [aria-label="Inspect extreme locations"]').selectOption('lowest');
+  await click('Contacts');
+  const details=loc('#st-plot .st-stage-description:visible');
+  await details.locator('summary').click();
+  assert.match(await details.innerText(),/Qualified opportunity intervals.*Parent study/);
+  const data=JSON.parse(String(await exported('json','contacts')));
+  assert.match(data.metadata.caption,/Qualified opportunity intervals/);
+  assert.equal(data.metadata.basis.count,120);
+  assert.equal(data.rows.length,0);
+  assert.deepEqual(errors,[]);
+  console.log('Blocked geometry names the lost contributor. Map, histogram and zero-contact exports retain their study basis.');
+}catch(e){await finish?.(e);throw e;}
+finally{await finish?.();await browser?.close();await app.close();}

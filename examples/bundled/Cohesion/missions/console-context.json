@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "inspect",
+      "id": "point:mountain"
+    },
+    {
+      "action": "impact",
+      "id": "point:mountain"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+#studio #sd-rf-equipment .eq-tabs{display:flex;gap:4px;position:sticky;top:-13px;background:#0a1929;padding:4px 0 8px;border-bottom:1px solid #395065;z-index:1;flex-wrap:wrap}
+#studio #sd-rf-equipment .eq-tabs [aria-pressed=true]{background:#ae895028;color:#ffd596;border-color:#e9b76888}
+#sd-rf-equipment .eq-main{padding:12px 2px}
+#sd-rf-equipment :is(.eq-main,.sd-pair,.numbers) *{min-width:0;box-sizing:border-box}
+#sd-rf-equipment .numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:9px}
+#sd-rf-equipment :is(input,select,textarea){max-width:100%}
+#studio #sd-rf-equipment .eq-tick{display:flex;align-items:center;gap:10px;padding:12px 10px;background:#152b3d;border:1px solid #aac4e017;border-radius:5px;color:#ecf4f5;margin:6px 0;cursor:pointer}
+#studio #sd-rf-equipment .eq-tick input{flex:none;width:16px;margin:0;min-height:0;accent-color:#86dfdc}
+#studio #sd-rf-equipment .eq-tick small{margin-left:auto;white-space:nowrap;color:#87dbdb}
+#sd-rf-equipment .eq-summary{padding:9px 14px;margin-top:16px;background:#55bcc90c;border-left:2px solid #72d6e2}
+#sd-rf-equipment .eq-summary p{margin:5px 0}
+#sd-rf-equipment .eq-warning{color:#ffce97}
+#sd-rf-equipment .eq-footer{border-top:1px solid #b0cadd29;padding:10px 16px;justify-content:flex-end;flex-shrink:0}
+#sd-rf-equipment details{border-top:1px solid #b0cadd29;padding:10px 0}
+#sd-rf-equipment summary{cursor:pointer;color:#93d8de}
+#sd-rf-equipment .rf-electronics :is(label,p){display:block;font:12px/1.5 var(--mono)}
+#sd-rf-equipment .rf-electronics textarea{width:100%;min-height:75px}
+#sd-rf-equipment p{font-size:12px;line-height:1.6}
+@media(max-width:590px){#sd-rf-equipment .eq-tabs button{flex:1;padding:6px 4px;font-size:11px}#sd-rf-equipment .eq-tick{flex-wrap:wrap}}

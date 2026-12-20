@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four orbit studies · Orbital Field</title>
+<style>
+*{box-sizing:border-box}
+html{color-scheme:dark;background:#081421;color:#e2edf3;font:16px/1.58 system-ui}
+body{max-width:980px;margin:auto;padding:38px clamp(14px,4vw,44px) 72px}
+header,section,footer{padding:26px 0;border-bottom:1px solid #344958}
+h1,h2{font:normal clamp(2rem,5.6vw,4rem)/1.07 Georgia,serif;margin:.33em 0}
+h2{font-size:clamp(1.7rem,3.5vw,2.5rem)}
+p{max-width:80ch;color:#bfd0db}
+strong{color:white}small,.tag,b{font:600 12px/1.6 monospace;text-transform:uppercase;letter-spacing:.1em;color:#7dded4}
+a,summary{color:#8cdef4}a{text-underline-offset:.2em}summary{cursor:pointer}
+summary,details{margin:14px 0}summary:hover,a:hover{color:white}
+nav{display:flex;gap:10px 26px;flex-wrap:wrap}nav a{font-size:.9rem}
+.scroll{overflow:auto;max-height:460px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.88rem}
+td,th{text-align:right;padding:9px 11px;border-bottom:1px solid #233948}
+td:first-child,th:first-child{text-align:left}
+th{font-size:.79rem;background:#13283b;position:sticky;top:0;color:#b1c6d5}
+tr:hover td{background:#123045}
+figure{background:#0c1d2b;border:1px solid #233948;margin:12px 0;border-radius:8px;padding:10px 14px}
+figure svg{display:block;width:100%;font:10px monospace;fill:#acbfcd}
+figcaption{font-size:14px;margin-bottom:6px}
+em{font-style:normal;color:#f2b477}
+li{margin-bottom:9px}details p,footer p{font-size:14px}
+@media print{html{color-scheme:light;background:white;color:black}p,strong,small,summary,a,em{color:#123}th{color:#123;background:#eee}figure{break-inside:avoid}figure svg{fill:#123}nav{display:none}section{break-inside:avoid}}
+</style>
+<header>
+<div class="tag">Orbital Field &nbsp; / &nbsp; Numerical validation &nbsp; / &nbsp; 15–17 Dec 2026 UTC</div>
+<h1>Four orbital studies</h1>
+<p>Independent comparison with Orekit 13.1.9 and JPL DE440. The checks uncovered a solar geometry error and a missed short contact on the sampled coverage grid. The tables show how the corrections affect the original analyses.</p>
+<nav><a href="#light">Eclipse timing</a><a href="#grid">Coverage</a><a href="#access">Station geometry</a><a href="#study">Parameter study</a><a href="#method">Methods</a></nav>
+</header>
+<section id="light"><small>01 &nbsp; / &nbsp; Blue Ridge</small>
+<h2>Shadow timing is within {{MAXNEW}} ms</h2>
+<p>The previous calculation used an inaccurate Sun vector and a spherical Earth. Studio now uses a geometric solar position from Astronomy Engine in TEME of date and computes a tangent to the WGS84 ellipsoid. The result removes <strong>169.497 seconds</strong> from the full shadow total over 24 hours.</p>
+<figure><figcaption><em>Original</em> &nbsp; Maximum absolute error of {{MAXORIG}} seconds</figcaption>{{BEFORE}}</figure>
+<figure><figcaption><b>Corrected</b> &nbsp; Maximum absolute error of {{MAXNEW}} milliseconds</figcaption>{{AFTER}}</figure>
+<p>Each bar represents one transition on 16 December in chronological order. The vertical scales use different units. Hover over a bar to see its timing error.</p>
+{{TOTALS}}
+<details><summary>Inspect all 60 transitions</summary>{{EVENTS}}<p>¹ Reference times are rounded to milliseconds for display. Signed differences use the unrounded reference. Negative values indicate an earlier Studio transition.</p></details>
+</section>
+<section id="grid"><small>02 &nbsp; / &nbsp; Atlantic imaging</small>
+<h2>A 28.678-second pass changed the longest gap</h2>
+<p>At 37° N, 73° W, the pass fell between two one-minute sampling midpoints. Studio and Orekit agreed on all 80,640 sampled decisions, but sampling missed this pass. At that location, the longest gap fell from <strong>43,980 s to 38,279.638 s</strong>. The original estimate was {{GAP}} minutes too long.</p>
+<p>Refined timing recovers all 321 contacts over 56 grid centers. The area-weighted mean changed from {{MID}}% to <strong>{{REFINED}}%</strong>. Orekit returned {{OREKIT}}%. The maximum absolute difference in longest gap across the grid was under 1 ms.</p>
+<details><summary>Inspect all 56 grid centers</summary>{{REGION}}<p>Gap error is the refined Studio result minus Orekit. The regional mean weights cells by spherical strip area. Cape May is a separate point.</p></details>
+</section>
+<section id="access"><small>03 &nbsp; / &nbsp; Dulles, Hampton and Cape May</small>
+<h2>Every station window matched</h2>
+{{STATIONS}}
+<p>Across 347 Dulles observations the maximum range and range rate differences were {{RANGE}} mm and {{RATE}} mm/s. Hampton required both a closing speed of at least 2 km/s and elevation of at least 10°. The largest closing speed difference across its 171 observations was {{SPEED}} mm/s.</p>
+</section>
+<section id="study"><small>04 &nbsp; / &nbsp; Coast watch</small>
+<h2>Nine altitude and elevation combinations</h2>
+<p>All nine contact counts matched. The largest difference in total contact time was {{TRADEMAX}} ms. Each case used a minimum continuous contact of 60 seconds at Bergen.</p>
+{{TRADES}}
+</section>
+<footer id="method"><small>Reference models &nbsp; / &nbsp; Scope</small>
+<h2>What the numbers establish</h2>
+<p>These are numerical agreement tests for the specified synthetic scenarios. Real spacecraft predictions depend on initial state quality, tracking data, environmental forces and the propagation model. A millisecond event bracket describes solver resolution.</p>
+<ul>
+<li>Independent orbits start from the authored elements. Blue Ridge and Atlantic use Orekit’s numerical Dormand–Prince 8(5,3) integration with central gravity and J2. Hampton and Bergen use Keplerian propagation. The maximum position difference across 388 epochs spaced 15 minutes apart was {{POSITION}} mm.</li>
+<li>Both runs use UTC, TEME, WGS84 and Greenwich mean sidereal rotation with UT1 set equal to UTC. The reference uses Orekit topocentric geometry, a separate five-second search and Brent root finding. The original scenarios omit terrain, atmosphere, polar motion, maneuvers and orbit uncertainty.</li>
+<li>Orekit’s eclipse detector uses a 695,700 km solar radius and JPL DE440. A second calculation with Skyfield, DE421, SciPy DOP853 and nearest-limb minimization checked the lighting independently. Visible solar fraction during partial phases remains an approximation. The comparison checks the transition times.</li>
+</ul>
+<p><a href="https://test.orekit.org/site-orekit-latest/apidocs/org/orekit/forces/gravity/J2OnlyPerturbation.html">Orekit J2</a> &nbsp; · &nbsp; <a href="https://test.orekit.org/site-orekit-latest/apidocs/org/orekit/propagation/events/EclipseDetector.html">Eclipse detector</a> &nbsp; · &nbsp; <a href="https://rhodesmill.org/skyfield/planets.html">Skyfield ephemerides</a></p>
+</footer></html>

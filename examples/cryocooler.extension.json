@@ -1,0 +1,13 @@
+{
+  "format":"orbital-field-extension",
+  "version":1,
+  "source":"Synthetic cryocooler telemetry",
+  "revision":"1.0.0",
+  "from":1713052800000,
+  "until":1713054000000,
+  "providers":[
+    {"id":"cold-demand","name":"Cooler over 500 W","kind":"event","unit":"kW","relation":"gte","threshold":0.5,"value":"cold-power"},
+    {"id":"cold-power","name":"Electrical demand","kind":"formula","refs":{"q":"cold-heat"},"formula":"q / 0.2","unit":"W"},
+    {"id":"cold-heat","name":"Thermal lift","kind":"series","unit":"W","samples":[[1713052800000,80],[1713053400000,120],[1713054000000,80]],"interpolation":"linear","gapSeconds":650}
+  ]
+}

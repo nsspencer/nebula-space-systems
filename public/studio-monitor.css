@@ -1,0 +1,45 @@
+/* Popups load only Studio presentation styles. Computation stays in the opener. */
+#studio.sm-monitor {
+  display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;pointer-events:auto;
+  background:radial-gradient(ellipse at top right,#102840,#071323 62%,#040b16);
+}
+#studio.sm-monitor .sm-bar {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;min-height:46px;
+  color:var(--dim);border-bottom:var(--rule);font-size:11px
+}
+#studio.sm-monitor .sm-bar strong {
+  letter-spacing:.1em;text-transform:uppercase;color:#a2e5e9;font-size:10px;font-weight:500
+}
+#studio.sm-monitor .sm-bar .sm-name {color:#e2ecf4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42vw;margin-right:auto}
+#studio.sm-monitor .sm-bar time {font-variant-numeric:tabular-nums;color:var(--bright)}
+#studio.sm-monitor .sm-bar button {font-size:11px;padding:5px 10px}
+#studio.sm-monitor .sm-screen {display:flex;flex:1;min-width:0;min-height:0;flex-direction:column}
+#studio.sm-monitor .sd-scene {border:none;border-radius:0}
+#studio.sm-monitor .sm-settings {inset:0;margin:auto;padding:0;color:inherit;font:inherit;border:var(--rule);border-radius:9px;max-height:92dvh;width:min(790px,96vw)}
+#studio.sm-monitor .sm-settings::backdrop {background:#01081480}
+#studio.sm-monitor .sm-settings .sd-head {cursor:default}
+#studio.sm-monitor .sm-settings .sd-actions {position:sticky;bottom:-16px;background:#091726;padding-block:9px}
+#studio.sm-monitor .sd-scene-head {flex-wrap:wrap;gap:7px;padding:8px 12px}
+#studio.sm-monitor .sd-scene-head span {font-size:12px;max-width:40vw}
+#studio.sm-monitor .sd-scene-head :is(select,button) {padding:5px 9px;font-size:11px}
+#studio.sm-monitor .sd-scene>small {font-size:11px;bottom:10px;left:12px}
+#studio.sm-monitor .st-plot-head {padding:10px 12px;flex-wrap:wrap}
+#studio.sm-monitor .sd-docstatus {padding:8px 12px}
+#studio.sm-monitor .sm-warning {color:#ffcf95;font-size:11px;padding:6px 12px;background:#542d24;white-space:normal}
+#studio.sm-monitor .sm-warning[hidden] {display:none}
+#studio .sm-list:empty {display:none}
+#studio .sm-row {display:flex;align-items:center;gap:6px;margin:6px 0}
+#studio .sm-row span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#studio #sd-monitors h3 {margin:16px 0 10px;padding-top:12px;border-top:var(--rule);color:var(--blue);font-weight:500;font-size:12px}
+#studio #sd-monitors h3:first-child {margin-top:0;border:0;padding-top:0}
+#studio #sd-monitors .sm-action {display:flex;gap:6px;flex-wrap:wrap}
+#studio #sd-monitors .sm-action button {flex:1}
+#studio #sd-monitors .sm-callout {color:var(--bright);font-size:11px;line-height:1.6}
+#studio:not(.sm-monitor) .sd-scene-head .sm-extra {display:none}
+@media(max-width:600px) {
+  #studio.sm-monitor .sm-bar,#studio.sm-monitor .sd-scene-head {gap:4px;padding:6px}
+  #studio.sm-monitor .sm-bar .sm-name {flex:1;min-width:0}
+  #studio.sm-monitor .sm-bar button,#studio.sm-monitor .sd-scene-head :is(select,button) {padding:4px 6px;min-height:32px}
+  #studio.sm-monitor .sm-bar time {margin-right:auto}
+  #studio.sm-monitor .sd-scene-head span {display:none}
+}

@@ -1,0 +1,33 @@
+import {join} from 'node:path';
+import {writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {parse} from 'csv-parse/sync';
+import {runSession} from './estimation-session.mjs';
+import {mission,f,score,requireAcceptance} from './tracking-lageos-case.mjs';
+
+await runSession(mission,async({w,button,field,download,snap,folder})=>{
+  await button('Station tracking').click();
+  const file={name:'LAGEOS-2 normal points.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(f.product))};
+  await field('observations').setInputFiles(file);
+  await field('map_HA4T').waitFor();
+  for(const station of Object.keys(f.stations))assert.equal(await field('map_'+station).inputValue(),'point:'+station);
+  await field('trackingModel').selectOption('nominal');
+  await field('trackingCutoff').fill(f.cutoff.slice(0,16));
+  await w.getByText('Prior, process noise & robust weighting').click();
+  await field('tracking_mask').fill('10');
+  await w.getByText('Prior, process noise & robust weighting').click();
+  await snap('setup.jpg');
+  await button('Estimate from stations').click();
+  await field('residualStatus').waitFor();
+  await snap('fit.jpg');
+  const result=JSON.parse(await download('Export tracking JSON','result.json'));
+  const metrics=score(result);
+  await writeFile(join(folder,'score.json'),JSON.stringify(metrics,null,2));
+  console.log('Station validation',metrics.held,'RMS m',metrics.heldRmsM);
+  requireAcceptance(metrics);
+  await field('residualStatus').selectOption('holdout');
+  const csv=parse(await download('Export filtered CSV','held-out.csv'),{columns:true});
+  assert.equal(csv.length,metrics.held.count);
+  assert.ok(csv.every(r=>r.station==='point:HA4T'));
+  await snap('holdout.jpg');
+});

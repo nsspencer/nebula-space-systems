@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:gs",
+      "spec": {
+        "label": "South",
+        "latitude": 0,
+        "longitude": -84,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "configureWorkspace",
+      "spec": {
+        "views": [
+          {
+            "id": "survey",
+            "name": "Ground track",
+            "camera": {
+              "view": "map",
+              "map": {
+                "x": 0.55,
+                "y": 0.44,
+                "zoom": 2
+              }
+            },
+            "layers": {
+              "clouds": false
+            }
+          }
+        ],
+        "activeView": "survey",
+        "graphics": {
+          "point:gs": {
+            "map": {
+              "color": "#88ddee",
+              "visible": true
+            }
+          }
+        },
+        "controls": [
+          {
+            "action": "focus",
+            "id": "point:gs"
+          },
+          {
+            "action": "playback",
+            "rate": 24,
+            "stepSeconds": 10
+          }
+        ],
+        "task": {
+          "mode": "save",
+          "name": "Inspect site",
+          "selected": "point:gs"
+        }
+      }
+    }
+  ]
+}

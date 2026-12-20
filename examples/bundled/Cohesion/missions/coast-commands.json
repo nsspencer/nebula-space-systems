@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "records",
+          "id": "3828690052",
+          "before": null,
+          "after": [
+            "3828690052",
+            "Estuary 01",
+            1797292800000,
+            15.302720331012148,
+            0,
+            97.55,
+            285,
+            0,
+            270,
+            0,
+            0,
+            0,
+            "payload",
+            "",
+            "LEO",
+            [
+              "Project"
+            ],
+            {
+              "attitude": "lvlh",
+              "busAcceleration": 0,
+              "busRateDegS": 0,
+              "busStepSeconds": 1,
+              "color": "#6ff2da",
+              "definition": {
+                "anomaly": 270,
+                "anomalyType": "mean",
+                "apogeeKm": 475,
+                "argument": 0,
+                "inclination": 97.55,
+                "perigeeKm": 475,
+                "raan": 285,
+                "sourceType": "circular"
+              },
+              "frame": "TEME",
+              "kind": "ideal",
+              "model": "sentinel-2",
+              "propagator": "j2",
+              "provider": "J2 · Numerical v1 · Mission sequence v1",
+              "sequence": {
+                "ispSeconds": 230,
+                "massKg": 145,
+                "propellantKg": 18,
+                "segments": [
+                  {
+                    "altitudeKm": 550,
+                    "name": "Raise apogee",
+                    "targeting": "propagated",
+                    "type": "transfer",
+                    "uid": 2800915366
+                  },
+                  {
+                    "name": "Coast to apogee",
+                    "stop": "apogee",
+                    "type": "coast",
+                    "uid": 665857150
+                  },
+                  {
+                    "name": "Match circular speed",
+                    "type": "circularize",
+                    "uid": 1835306185
+                  }
+                ]
+              },
+              "start": 1797292800000,
+              "timeScale": "UTC"
+            }
+          ],
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-ray",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-ray",
+            "name": "Estuary imager · Nadir direction to Earth center",
+            "op": "vector",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "from": "sat:3828690052",
+              "to": "earth"
+            },
+            "type": "vector"
+          },
+          "index": 0
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-command",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-command",
+            "name": "Estuary imager · Primary direction",
+            "op": "pointing",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "law": "nadir"
+            },
+            "refs": {
+              "satellite": "sat:3828690052",
+              "target": "earth"
+            },
+            "type": "vector"
+          },
+          "index": 1
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-guide",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-guide",
+            "name": "Estuary imager · Roll reference",
+            "op": "axis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "x",
+              "frame": "LVLH"
+            },
+            "refs": {
+              "object": "sat:3828690052"
+            },
+            "type": "vector"
+          },
+          "index": 2
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-axis",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-axis",
+            "name": "Estuary imager · Boresight",
+            "op": "mountAxis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "z",
+              "clockDeg": 0,
+              "gimbalDeg": 0,
+              "rollDeg": 0,
+              "tiltDeg": 0
+            },
+            "refs": {
+              "direction": "instrument-e78112cc13e9-ray",
+              "primary": "instrument-e78112cc13e9-command",
+              "reference": "instrument-e78112cc13e9-guide"
+            },
+            "type": "vector"
+          },
+          "index": 3
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-horizontal",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-horizontal",
+            "name": "Estuary imager · Instrument +X",
+            "op": "mountAxis",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "axis": "x",
+              "clockDeg": 0,
+              "gimbalDeg": 0,
+              "rollDeg": 0,
+              "tiltDeg": 0
+            },
+            "refs": {
+              "direction": "instrument-e78112cc13e9-ray",
+              "primary": "instrument-e78112cc13e9-command",
+              "reference": "instrument-e78112cc13e9-guide"
+            },
+            "type": "vector"
+          },
+          "index": 4
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-cone",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-cone",
+            "name": "Estuary imager · Inside field",
+            "op": "instrumentField",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "halfCone": 3,
+              "halfHeight": 16,
+              "profile": "0,20; 90,10; 180,20; 270,10",
+              "shape": "rectangle"
+            },
+            "refs": {
+              "boresight": "instrument-e78112cc13e9-axis",
+              "direction": "instrument-e78112cc13e9-ray",
+              "reference": "instrument-e78112cc13e9-horizontal"
+            },
+            "type": "condition"
+          },
+          "index": 5
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-visible",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-visible",
+            "name": "Estuary imager · Nadir surface visibility",
+            "op": "nadirAccess",
+            "owner": "instrument-e78112cc13e9",
+            "params": {
+              "mask": 0,
+              "maxRangeKm": 0
+            },
+            "refs": {
+              "satellite": "sat:3828690052"
+            },
+            "type": "condition"
+          },
+          "index": 6
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-pointing",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-pointing",
+            "name": "Estuary imager · Pointed and visible",
+            "op": "and",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "a": "instrument-e78112cc13e9-cone",
+              "b": "instrument-e78112cc13e9-visible"
+            },
+            "type": "interval"
+          },
+          "index": 7
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9-angle",
+          "before": null,
+          "after": {
+            "id": "instrument-e78112cc13e9-angle",
+            "name": "Estuary imager · Off-axis angle",
+            "op": "angle",
+            "owner": "instrument-e78112cc13e9",
+            "params": {},
+            "refs": {
+              "a": "instrument-e78112cc13e9-axis",
+              "b": "instrument-e78112cc13e9-ray"
+            },
+            "type": "scalar"
+          },
+          "index": 8
+        },
+        {
+          "scope": "nodes",
+          "id": "instrument-e78112cc13e9",
+          "before": null,
+          "after": {
+            "device": {
+              "availability": "",
+              "command": "",
+              "kind": "sensor",
+              "law": "nadir",
+              "parent": "sat:3828690052",
+              "reference": "",
+              "target": "earth"
+            },
+            "id": "instrument-e78112cc13e9",
+            "name": "Estuary imager",
+            "op": "minDuration",
+            "params": {
+              "seconds": 0
+            },
+            "refs": {
+              "source": "instrument-e78112cc13e9-pointing"
+            },
+            "type": "interval"
+          },
+          "index": 9
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "coverageDefinitions",
+          "id": "78fc3dbd331266d21d74a6b7ebf4199c",
+          "before": null,
+          "after": {
+            "assetIds": [
+              "3828690052"
+            ],
+            "figures": [
+              {
+                "id": "figure-1",
+                "metric": "passes",
+                "name": "Contact count",
+                "palette": "requirement",
+                "relation": "gte",
+                "statistic": "mean",
+                "threshold": 1,
+                "unit": "count"
+              }
+            ],
+            "id": "78fc3dbd331266d21d74a6b7ebf4199c",
+            "name": "Estuary survey",
+            "settings": {
+              "attitude": "nadir",
+              "daylight": "day",
+              "grid": {
+                "mode": "refined",
+                "polygon": [
+                  [
+                    -79,
+                    36
+                  ],
+                  [
+                    -73,
+                    36
+                  ],
+                  [
+                    -73,
+                    41
+                  ],
+                  [
+                    -79,
+                    41
+                  ]
+                ],
+                "spacing": 0.5
+              },
+              "halfCone": 90,
+              "lighting": "any",
+              "mask": 10,
+              "requiredCount": 1,
+              "sensitivity": false,
+              "sensorId": "instrument-e78112cc13e9",
+              "stepSeconds": 60
+            },
+            "sweep": null,
+            "targetIds": null,
+            "window": null
+          },
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "outputs",
+          "id": "f5cb74f0e5f163ae69f4e12590e45009",
+          "before": null,
+          "after": {
+            "coverageId": "78fc3dbd331266d21d74a6b7ebf4199c",
+            "figureId": "figure-1",
+            "id": "f5cb74f0e5f163ae69f4e12590e45009",
+            "kind": "map",
+            "name": "Contact count map · Estuary survey"
+          },
+          "index": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+export const annualDigest='c55497d4866f62fa2dcb78debeed79d7f92b400acac221335ae9f5e9dd8818ae';

@@ -1,0 +1,9 @@
+{
+  "base": {
+    "lifetime.draws": 2048,
+    "lifetime.fuelOptions": "0.02",
+    "lifetime.spareOptions": "1",
+    "lifetime.sensitivitySamples": 512
+  },
+  "source": "short"
+}

@@ -1,0 +1,238 @@
+// Build an imaging mission exclusively with visible Studio controls in a fresh profile.
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+const executablePath=[process.env.CHROME_PATH,
+  process.env.ProgramFiles&&join(process.env.ProgramFiles,'Google/Chrome/Application/chrome.exe'),
+  process.env['ProgramFiles(x86)']&&join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'
+].find(p=>p&&existsSync(p));
+const app=await start({port:0,offline:true,host:'127.0.0.1'});
+let browser;
+try{
+  browser=await chromium.launch({executablePath,args:process.platform==='win32'?['--enable-gpu','--use-angle=d3d11']:[]});
+  const page=await browser.newPage({viewport:{width:1536,height:928},reducedMotion:'reduce',serviceWorkers:'block'});
+  const errors=[],submitted=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+    const req=route.request();
+    if(!['GET','HEAD'].includes(req.method())||req.url().includes('/api/studio-study')){
+      submitted.push(req.method()+' '+new URL(req.url()).pathname);
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.route('**/api/updates',r=>r.fulfill({status:204}));
+  await page.route('**/api/catalog',r=>r.fulfill({json:{elements:[],objects:{},owners:{},sources:[],offline:true,version:1}}));
+  await page.route('**/api/config',r=>r.fulfill({json:{observer:{label:'Test location',latitude:37.93,longitude:-75.47}}}));
+  const loc=selector=>page.locator(selector);
+  const click=id=>loc('#'+id).click();
+  const button=(panel,name)=>loc(panel).getByRole('button',{name,exact:true}).click();
+  const menu=async (group,name)=>{
+    await loc('[data-menu="'+group+'"]').click();
+    await loc('.sd-popup').getByRole('menuitem',{name}).click();
+  };
+  async function fill(parent,fields) {
+    for(const [key,value] of Object.entries(fields))await loc(parent+' [name="'+key+'"]').fill(String(value));
+  }
+  const shot=name=>page.screenshot({path:'output/Integrity/imaging-'+name+'.jpg',quality:94});
+  async function download(action,file){
+    const [data]=await Promise.all([page.waitForEvent('download'),action()]);
+    const path='output/Integrity/imaging-'+file;
+    await data.saveAs(path);
+    return readFile(path,'utf8');
+  }
+  page.setDefaultTimeout(9500);
+  try{
+    await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded'});
+    await loc('#st-create').waitFor({timeout:45000});
+    await fill('#st-create',{name:'Tidewatch · Chesapeake Bay',epoch:'2026-12-15T00:00',start:'2026-12-15T00:00',end:'2026-12-17T00:00'});
+    await loc('#st-create [type=submit]').click();
+    await shot('blank');
+    await click('st-insert');await click('st-vehicle');
+    await loc('#mission [name=sourceType]').selectOption('circular');
+    await loc('#mission [name=propagator]').selectOption('j2');
+    await loc('#mission [name=attitude]').selectOption('lvlh');
+    await loc('#mission [name=model]').selectOption({label:'Sentinel-2'});
+    await fill('#mission',{vehicleName:'Tidewatch 1',perigeeKm:475,inclination:97.55,raan:285,anomaly:0});
+    const seq=loc('#vehicle-sequence');
+    await seq.locator('[data-sequence]').check();
+    for(const [key,value] of Object.entries({kg:145,fuel:18,isp:230}))await seq.locator('[data-'+key+']').fill(String(value));
+    await button('#vehicle-sequence','Append orbit raise');
+    await seq.locator('.sequence-list button').first().click();
+    await seq.getByLabel('Opposite apsis altitude').fill('550');
+    await button('#vehicle-sequence','Run sequence');
+    console.log('Burns',await seq.locator('.sequence-summary').innerText());
+    await shot('burns');
+    const states=await download(()=>button('#vehicle-sequence','Export states'),'burns.csv');
+    assert.equal(states.trim().split(/\r?\n/).length,4);
+    assert.ok(Math.abs(+states.trim().split(/\r?\n/).at(-1).split(',')[8]-550)<1e-5);
+    await click('vehicle-add');
+    await loc('#st-edit-vehicle').waitFor({timeout:30000});
+    await shot('vehicle');
+    await menu('Insert',/Insert child/);
+    await loc('#sd-insert [name=class]').selectOption('sensor');
+    await button('#sd-insert','Continue…');
+    await loc('#sd-device [name=law]').selectOption('nadir');
+    await loc('#sd-device [name=shape]').selectOption('rectangle');
+    await fill('#sd-device',{name:'Coastal multispectral camera',halfCone:3,halfHeight:16,mask:0});
+    await shot('camera');
+    await button('#sd-device','Insert device');
+    await loc('#st-list [data-key^="instrument-"]').filter({hasText:'Coastal multispectral camera'}).first().waitFor();
+    await shot('tree');
+    await click('sd-sensor-coverage');
+    assert.match(await loc('#study-sensor option:checked').innerText(),/Coastal multispectral/);
+    await loc('#study-name').fill('Chesapeake · daylight imaging');
+    await loc('#study-area').selectOption('polygon');
+    await loc('#study-polygon').fill('-79,36\n-73,36\n-73,41\n-79,41');
+    await loc('#study-spacing').fill('1');
+    await loc('#study-mode').selectOption('refined');
+    await loc('#study-day').selectOption('day');
+    await loc('#study-mask').fill('10');
+    const fig=loc('#study-figures').locator('[name=metric]').first();
+    await fig.selectOption('passes');
+    await loc('#study-figures [name=relation]').first().selectOption('gte');
+    await loc('#study-figures [name=threshold]').first().fill('1');
+    await loc('#study-figures [name=palette]').first().selectOption('requirement');
+    await shot('coverage');
+    console.log('Coverage editor',await loc('#study-tip').innerText(),await loc('#study-figures [name=name]').first().inputValue());
+    await click('mission-apply');
+    await click('st-output-map');
+    await loc('#st-output-form [type=submit]').click();
+    await loc('#st-plot .st-map').waitFor({timeout:60000});
+    await loc('.st-diagnostics summary').click();
+    console.log('Map checks',await loc('.st-diagnostics').innerText());
+    await shot('map');
+    const data=await download(()=>button('#st-plot','CSV'),'map.csv');
+    console.log('Grid',data.trim().split(/\r?\n/).length-1,'locations');
+    await loc('#st-list [data-key^="coverage:"]').filter({hasText:'Chesapeake'}).first().click();
+    await click('st-coverage-parameters');
+    await loc('#lt-levels-0').waitFor();
+    await shot('study');
+    const selectText=async(field,rx)=>{
+      const choices=await field.locator('option').allTextContents();
+      const found=choices.find(v=>rx.test(v));
+      if(!found)throw Error('Could not find '+rx+' in '+choices.join(', '));
+      await field.selectOption({label:found});
+    };
+    const output=loc('.lt-measure').first();
+    assert.match(await output.getByLabel('Statistic').locator('option:checked').textContent(),/Contact count.*meeting/);
+    async function chooseField(row,words,option){
+      await row.locator('.lt-find').click();
+      await row.getByRole('searchbox').fill(words);
+      const popup=row.locator('.lt-search');
+      console.log('Search',words,await popup.innerText());
+      await shot('search-'+words);
+      const found=popup.getByRole('button',{name:option});
+      if(await found.count())await found.click();
+      else if(words==='tide anomaly'){
+        await row.getByRole('searchbox').fill('anomaly');console.log('Anomaly options',await popup.innerText());
+        await popup.getByRole('button',{name:/anomaly/i}).first().click();
+      }else throw Error('Field unavailable');
+    }
+    await chooseField(loc('.lt-axis').first(),'tide anomaly',/Tidewatch 1 · Anomaly/);
+    await loc('#lt-levels-0').fill('0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330');
+    await click('lt-run');
+    await loc('#lt-open').waitFor({timeout:120000});
+    console.log('Rephasing',await loc('.lt-table tbody tr').allTextContents());
+    await download(()=>click('lt-csv'),'phase.csv');
+    await shot('phase');
+    assert.match(await loc('.lt-table tbody tr').first().innerText(),/270/);
+    await click('lt-open');
+    await loc('#lab-trade').waitFor({state:'detached'});
+    await click('st-insert');await click('st-location');
+    await fill('#st-location-form',{label:'Wallops · ground terminal',latitude:37.93,longitude:-75.47});
+    await loc('#st-location-form [type=submit]').click();
+    await loc('#st-edit-location').waitFor();
+    await menu('Analysis',/Access/);
+    await fill('#sd-access',{name:'Wallops · downlink opportunity',mask:'10',seconds:'60'});
+    await button('#sd-access','Compute & pin');
+    await loc('#sd-access .sd-summary strong').first().waitFor({timeout:30000});
+    console.log('Contacts',await loc('#sd-access .sd-summary strong').first().innerText());
+    await shot('contacts');
+    await button('#sd-access','Close Access');
+    await loc('#st-list [data-key^="coverage:"]').filter({hasText:'Chesapeake'}).first().click();
+    await click('st-edit-coverage');
+    await loc('#study-spacing').fill('0.5');
+    await click('mission-apply');
+    await click('st-coverage-parameters');
+    const axis=i=>loc('.lt-axis').nth(i);
+    const measure=i=>loc('.lt-measure').nth(i);
+    assert.match(await axis(0).locator('option:checked').first().textContent(),/Vertical half-angle/);
+    await loc('#lt-levels-0').fill('12, 16, 20');
+    await click('lt-add-input');
+    await chooseField(axis(1),'opposite',/Opposite apsis/);
+    await loc('#lt-levels-1').fill('510, 530, 550, 570, 590');
+    await loc('.lt-provider summary').click();
+    await selectText(loc('#lt-owner'),/Tidewatch 1/);
+    await selectText(loc('#lt-provider'),/Remaining propellant/);
+    await button('#lab-trade','Add field & measure');
+    await measure(1).getByLabel('Statistic').selectOption('final');
+    await measure(1).getByLabel('Objective').selectOption('max');
+    await measure(1).getByLabel('Constraint').selectOption('gte');
+    await measure(1).getByRole('spinbutton',{name:'Limit · kg'}).fill('15');
+    await click('lt-add-measure');
+    await chooseField(measure(2),'wallops downlink',/^Wallops · downlink opportunity$/);
+    await measure(2).getByLabel('Statistic').selectOption('duration');
+    await click('lt-add-measure');
+    await chooseField(measure(3),'input vertical',/Input · Coastal multispectral camera/);
+    await measure(3).getByLabel('Objective').selectOption('min');
+    await shot('plan');
+    console.log('Plan',await loc('#lt-status').innerText());
+    await click('lt-run');
+    await loc('#lt-open').waitFor({timeout:120000});
+    const csv=await download(()=>click('lt-csv'),'cases.csv');
+    console.log('Trades',csv.split(/\r?\n/).slice(0,3));
+    assert.equal(await loc('.lt-table tbody tr').count(),15);
+    await shot('trades');
+    const pkg=JSON.parse(await download(()=>button('#lab-trade','Save package · includes private data'),'study.json'));
+    assert.equal(pkg.study.result.rows.length,15);
+    assert.equal(pkg.study.result.rows.filter(r=>r.feasible).length,9);
+    assert.ok(pkg.study.result.rows.every(r=>r.feasible===r.m1>=15&&!r.partial));
+    const winner=pkg.study.result.rows[0];
+    await click('lt-open');
+    await loc('#lab-trade').waitFor({state:'detached'});
+    await loc('#st-list [data-key^="coverage:"]').filter({hasText:'Chesapeake'}).first().click();
+    await menu('Analysis',/Accuracy/);
+    await button('#sd-precision','Compare');
+    await loc('#sd-precision table').waitFor({timeout:120000});
+    const convergence=await loc('#sd-precision table tbody tr,#sd-precision table>tr').allInnerTexts();
+    console.log('Grid convergence',convergence.at(-1));
+    await shot('convergence');
+    await loc('#sd-precision [aria-label^=Close]').click();
+    await loc('#st-list [data-key^="output:"]').filter({hasText:'Contact count'}).first().click();
+    await button('#st-inspect','Open result');
+    await loc('#st-plot .st-map').waitFor({timeout:60000});
+    const grid=await download(()=>button('#st-plot','CSV'),'chosen.csv');
+    const [columns,...gridRows]=grid.trim().split(/\r?\n/).map(s=>s.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/));
+    const cells=gridRows.filter(row=>row[0]==='cell');
+    assert.equal(cells.length,120);
+    const area=rows=>rows.reduce((sum,row)=>sum+Number(row[columns.indexOf('area_km2')]),0);
+    const imaged=cells.filter(row=>Number(row[columns.indexOf('Contact count (count)')])>=1);
+    const percentage=100*area(imaged)/area(cells);
+    console.log('Winner',winner.index+1,winner.parameters,imaged.length,percentage,winner.m0,winner.m1,winner.m2);
+    assert.ok(Math.abs(percentage-winner.m0)<1e-6);
+    await shot('chosen');
+    await loc('#st-list [data-key^="sat:"]').filter({hasText:'Tidewatch 1'}).first().click();
+    await click('st-edit-vehicle');
+    await button('#vehicle-sequence','Run sequence');
+    console.log('Winner sequence',await seq.locator('.sequence-summary').innerText());
+    const final=await download(()=>button('#vehicle-sequence','Export states'),'chosen-burns.csv');
+    const last=final.trim().split(/\r?\n/).at(-1).split(',');
+    assert.ok(Math.abs(Number(last[8])-winner.parameters.p1)<1e-5);
+    assert.ok(Math.abs(Number(last[5])-winner.m1)<1e-8);
+    await click('vehicle-cancel');
+    await click('st-files');
+    await loc('#st-inspect input[type=checkbox]').check();
+    const design=JSON.parse(await download(()=>click('st-export'),'design.json'));
+    assert.equal(design.project.records[0][8],270);
+    assert.equal(design.project.lab.nodes.find(n=>n.op==='instrumentField').params.halfHeight,winner.parameters.p0);
+    assert.deepEqual(errors,[]);assert.deepEqual(submitted,[]);
+  }catch(e){
+    await shot('error');
+    console.error('GUI diagnostics',errors,submitted,(await loc('body').innerText()).slice(-750));throw e;
+  }
+}finally{await browser?.close();await app.close();}

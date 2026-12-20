@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "coverageDefinitions",
+          "id": "23bc79d8b9910b0fea2fbff99e802c31",
+          "before": null,
+          "after": {
+            "assetIds": null,
+            "figures": [
+              {
+                "id": "figure-1",
+                "metric": "passes",
+                "name": "Contact count",
+                "relation": "gte",
+                "statistic": "mean",
+                "threshold": null,
+                "unit": "count"
+              }
+            ],
+            "id": "23bc79d8b9910b0fea2fbff99e802c31",
+            "name": "Crosswind · dual visibility",
+            "settings": {
+              "attitude": "nadir",
+              "daylight": "any",
+              "grid": {
+                "mode": "refined",
+                "polygon": [
+                  [
+                    -10,
+                    49
+                  ],
+                  [
+                    2,
+                    49
+                  ],
+                  [
+                    2,
+                    54
+                  ],
+                  [
+                    -10,
+                    54
+                  ]
+                ],
+                "spacing": 1
+              },
+              "halfCone": 90,
+              "lighting": "any",
+              "mask": 5,
+              "requiredCount": 2,
+              "sensitivity": false,
+              "stepSeconds": 60
+            },
+            "sweep": null,
+            "targetIds": null,
+            "window": null
+          },
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "outputs",
+          "id": "497c62f77e64a0a146ed0447393315b3",
+          "before": null,
+          "after": {
+            "coverageId": "23bc79d8b9910b0fea2fbff99e802c31",
+            "figureId": "figure-1",
+            "id": "497c62f77e64a0a146ed0447393315b3",
+            "kind": "map",
+            "name": "Contact count map · Crosswind · dual visibility"
+          },
+          "index": 0
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "coverageDefinitions",
+          "id": "2426657f56b8e58122f37076f5ace539",
+          "before": null,
+          "after": {
+            "assetIds": null,
+            "figures": [
+              {
+                "id": "figure-1",
+                "metric": "passes",
+                "name": "Contact count",
+                "relation": "gte",
+                "statistic": "mean",
+                "threshold": null,
+                "unit": "count"
+              }
+            ],
+            "id": "2426657f56b8e58122f37076f5ace539",
+            "name": "Crosswind · single visibility",
+            "settings": {
+              "attitude": "nadir",
+              "daylight": "any",
+              "grid": {
+                "mode": "refined",
+                "polygon": [
+                  [
+                    -10,
+                    49
+                  ],
+                  [
+                    2,
+                    49
+                  ],
+                  [
+                    2,
+                    54
+                  ],
+                  [
+                    -10,
+                    54
+                  ]
+                ],
+                "spacing": 1
+              },
+              "halfCone": 90,
+              "lighting": "any",
+              "mask": 5,
+              "requiredCount": 1,
+              "sensitivity": false,
+              "stepSeconds": 60
+            },
+            "sweep": null,
+            "targetIds": null,
+            "window": null
+          },
+          "index": 1
+        }
+      ]
+    },
+    {
+      "action": "replayEdit",
+      "changes": [
+        {
+          "scope": "outputs",
+          "id": "174c28a4dccf6644f578253f5071b2bb",
+          "before": null,
+          "after": {
+            "coverageId": "2426657f56b8e58122f37076f5ace539",
+            "figureId": "figure-1",
+            "id": "174c28a4dccf6644f578253f5071b2bb",
+            "kind": "map",
+            "name": "Contact count map · Crosswind · single visibility"
+          },
+          "index": 1
+        }
+      ]
+    }
+  ]
+}

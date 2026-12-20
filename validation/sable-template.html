@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sable • RF validation | Orbital Field</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd093;--aqua:#7fe4e6;--text:#ecf5fc;--dim:#adc2d5;--rule:#2a4054;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 1100px 650px at 68% -180px,#193a56,transparent),#060f1c;color:var(--text);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(92%,1300px);margin:auto;padding-bottom:44px}
+.flex,header,nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding:20px 0}
+.brand{font:23px Georgia;color:#fff1dc;gap:14px}
+.brand svg{color:var(--gold)}
+.tag,.status{font:12px/1.5 var(--mono);color:var(--aqua);text-transform:uppercase;letter-spacing:1.25px}
+#status{color:var(--aqua)}#status.warn,.warn{color:#ff9e94}
+h1,h2,h3{margin:0;font:400 28px/1.24 Georgia,serif;color:#fff5e8}
+h1{font-size:clamp(36px,4vw,55px);letter-spacing:-.022em}
+h3{font-size:22px}
+p,small{color:var(--dim);margin:7px 0}
+p{max-width:91ch}
+small,.caption,.legend,figcaption{font-size:13px;color:var(--dim)}
+em{font-style:normal;color:var(--gold)}
+nav{padding:27px 0 22px}
+.controls{display:inline-flex;gap:4px;background:#061321;padding:4px;border:1px solid var(--rule);border-radius:7px;max-width:100%}
+button,a{font:13px/1.5 var(--mono);cursor:pointer;border:0;background:none;color:var(--dim);padding:7px 11px;border-radius:4px;white-space:nowrap}
+a{text-decoration:none;color:var(--gold);padding:7px 0}
+button:hover,a:hover{color:white}a:hover{text-decoration:underline}
+button[aria-pressed=true]{color:#071622;background:var(--aqua)}
+#design button{padding:10px 16px;font-size:14px}
+#design button[aria-pressed=true]{background:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:24px;border-block:1px solid var(--rule)}
+.stats div{padding:16px 0}
+.stats b{display:block;font:clamp(25px,2.7vw,34px)/1.45 Georgia;color:var(--aqua)}
+.stats small{display:block}
+.stats span{font-size:14px}
+.split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(385px,1fr);gap:16px;align-items:stretch}
+article{background:linear-gradient(135deg,#0e2033,#081523);border:1px solid var(--rule);border-radius:10px;padding:20px;min-width:0}
+article>.flex{margin-bottom:13px}
+figure{margin:0}
+.legend{justify-content:start;gap:15px;margin:7px 0;line-height:1.7}
+.legend i{display:inline-block;width:17px;border-top:2px solid var(--aqua);margin:0 6px 4px 0}
+.legend i.ref{border-top:2px dashed var(--gold)}
+.legend i.aux{border-color:#a6a4ff}
+.legend i.shade{border-top:8px solid #275866}
+svg{display:block;overflow:visible}
+#plot,#beam{width:100%;height:clamp(240px,21vw,305px)}
+#plot,#surface{touch-action:pan-y;cursor:crosshair}
+.readout{display:flex;gap:8px 19px;flex-wrap:wrap;padding:10px 0 8px;font:13px/1.5 var(--mono);color:var(--dim);border-top:1px solid var(--rule)}
+.readout b,.pass{font-weight:500;color:var(--aqua)}
+.readout .ref,.ref{color:var(--gold)}
+.smallbtn{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:13px;cursor:pointer}
+input{accent-color:var(--aqua)}
+#surface{display:block;width:min(100%,315px);height:auto;margin:12px auto 9px;aspect-ratio:1;border-radius:4px;box-shadow:0 0 0 1px var(--rule)}
+#ramp{height:5px;border-radius:2px}
+#ticks{font:12px var(--mono);margin:6px 0 11px;color:var(--dim)}
+section{padding-top:26px}
+section>.flex{margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:10px 8px;text-align:right;border-bottom:1px solid var(--rule)}
+th{color:var(--dim);font-size:13px;font-weight:500}
+td{font-family:var(--mono);white-space:nowrap}
+td:first-child,th:first-child{text-align:left;padding-left:0;font-family:inherit;white-space:normal}
+td:last-child,th:last-child{padding-right:0}
+tbody tr:hover{background:#14324966}
+.summary{font-size:13px}
+#residuals td:nth-child(4){color:var(--aqua)}
+#before td:nth-child(3){color:var(--aqua)}
+#residuals tr.bad td{color:#ff9e94}
+#residuals td:nth-child(6){width:15%}
+meter{width:100%;min-width:80px;height:11px}
+meter::-webkit-meter-bar{background:#192e43;border:0}
+meter::-webkit-meter-optimum-value{background:var(--aqua)}
+meter::-webkit-meter-even-less-good-value{background:#ff9e94}
+summary{cursor:pointer;font:23px Georgia;color:#fff5e8;padding-bottom:10px}
+#antennas{margin-top:24px;align-items:center}
+#beam{height:185px}
+footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule)}
+@media(max-width:1080px){
+ .split{grid-template-columns:1fr}#coverage{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:16px}#coverage>div{min-width:0}
+ #field{grid-column:1;grid-row:1/3}#surface{width:min(100%,350px)}#coverage .flex{margin-bottom:0}
+}
+@media(max-width:780px){
+ nav{padding:20px 0}.brand{font-size:20px}.tag,.status{font-size:11px}
+ h2{font-size:25px}#coverage{display:block}#coverage>.flex{margin-bottom:10px}
+ .stats{grid-template-columns:1fr 1fr;gap:0 14px;margin-bottom:16px}.stats div{padding:10px 0}.stats small{font-size:12px}
+ #design button{padding:8px 10px;font-size:13px}button{padding:7px 9px}article{padding:15px}
+ table,tbody,tr{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ tr{border-bottom:1px solid var(--rule);padding:10px 0}
+ td,td:first-child,#residuals td:nth-child(6){display:flex;justify-content:space-between;align-items:center;width:100%;padding:2px 0;gap:8px;border:0}
+ td:first-child{color:var(--gold);margin-bottom:4px}
+ td:not(:first-child):before{content:attr(data-label);font:12px system-ui;color:var(--dim)}
+ meter{width:45%}.legend{gap:10px}#plot{height:225px}
+}
+@media(max-width:420px){.stats span,.readout,button{font-size:12px}button{padding:7px}body{font-size:14px}#design button{padding:8px}.stats b{font-size:23px}}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}article,tr,figure,.stats{break-inside:avoid}}
+</style></head>
+<body><main>
+<header>
+ <div class="brand flex"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="18" cy="16" r="12"/><ellipse cx="18" cy="16" rx="20" ry="5.8" transform="rotate(-38 18 16)"/><circle cx="30.2" cy="5.6" r="2.2" fill="currentColor"/></svg>Orbital Field</div>
+ <div class="status" id="status" aria-live="polite"></div>
+</header>
+<nav aria-label="Receive array comparison">
+ <div><div class="tag">20 Oct 2026 &nbsp; / &nbsp; 02:00 – 02:20 UTC</div><h1>Sable · RF validation</h1>
+ <p id="subtitle"></p></div>
+ <div class="controls" id="design" aria-label="Receive array" role="group">
+   <button data-value="study">4 × 4 baseline</button><button data-value="selected">3 × 4 case 7</button>
+ </div>
+</nav>
+<div class="stats" id="stats"></div>
+<div class="split">
+ <article>
+  <div class="flex"><h2>Signal history</h2>
+    <div id="beacons" class="controls" role="group" aria-label="Beacon">
+      <button data-value="Ochre">Ochre</button><button data-value="Quartz">Quartz</button><button data-value="Salt">Salt</button>
+    </div>
+  </div>
+  <div class="flex">
+    <div id="quantity" class="controls" role="group" aria-label="Signal quantity">
+      <button data-value="1">C/(N+I)</button><button data-value="3">Doppler</button><button data-value="5">Margin</button>
+    </div>
+    <label class="smallbtn"><input type="checkbox" id="diff">Show difference</label>
+  </div>
+  <div class="legend" id="key"></div>
+  <svg id="plot" role="slider" tabindex="0" aria-label="Inspect sample time with arrow keys"></svg>
+  <div id="traceValues" class="readout" aria-live="polite"></div>
+  <figcaption>Point or use the arrow keys to inspect one-second samples. The shaded interval marks qualified reception. Differences use Studio minus reference.</figcaption>
+  <a id="linksCsv" download>Download link samples ↓</a>
+ </article>
+ <article id="coverage">
+  <div class="flex"><h2>Coverage</h2><div id="maps" class="controls" role="group" aria-label="Coverage map">
+    <button data-value="duration">Duration</button><button data-value="margin">Margin</button>
+  </div></div>
+  <div id="field">
+    <canvas width="920" height="920" id="surface" tabindex="0" role="img" aria-label="Grid over central Australia. Inspect cells with arrow keys."></canvas>
+    <div id="ramp"></div><div id="ticks" class="flex"></div>
+  </div>
+  <div>
+    <div class="flex"><small id="count"></small><label class="smallbtn"><input type="checkbox" id="mapDiff">Show difference</label></div>
+    <div id="cell" class="readout" aria-live="polite"></div>
+    <figcaption id="assumption"></figcaption>
+    <a id="gridCsv" download>Download grid ↓</a>
+  </div>
+ </article>
+</div>
+<section>
+ <div class="flex"><h2>Reception windows</h2><small>20 October 2026 · UTC</small></div>
+ <table id="times"></table>
+ <p class="caption">Start and end are Studio receiver times. Edge errors compare each boundary to the independent threshold crossing. The receiver uses a 5° elevation mask and a minimum C/(N+I) of 6 dB. Windows may overlap.</p>
+  <p id="tradeSummary"></p><a href="trade.csv" download>Download all 20 array comparisons ↓</a>
+</section>
+<section id="corrections" hidden>
+ <div class="flex"><h2>Effect of the corrections</h2><small>Worst absolute differences across both arrays</small></div>
+ <p>Rounding the Earth rotation epoch affected the line of sight, especially near sharp antenna nulls. Studio now preserves fractional seconds during the rotation and handles exact pattern nulls consistently.</p>
+ <table id="before"></table>
+ <p class="caption">The comparison holds inputs and limits fixed. It includes the original four out-of-tolerance quantities and two other quantities sensitive to the same timing correction.</p>
+</section>
+<section id="antennas" class="split">
+ <div><h2>Antenna patterns</h2><p id="patternNote"></p><table id="pattern"></table></div>
+ <article><h3>Principal cuts</h3><div class="legend"><span><i></i>Array X</span><span><i class="ref"></i>Array Y</span><span><i class="aux"></i>Helix</span></div>
+ <svg id="beam" role="img" aria-label="Independent gain in dBi against angle from boresight"></svg>
+ <figcaption>Independent reference at 2.2 GHz. Front hemisphere shown. Display floor at −35 dBi.</figcaption></article>
+</section>
+<section>
+ <div class="flex"><h2>Numerical agreement</h2><small id="checks"></small></div>
+ <p class="caption">Each row compares the maximum absolute difference to its own acceptance limit. The bars show the share of the limit used. RMS is the root mean square difference.</p>
+ <table id="residuals"></table>
+</section>
+<section>
+ <details open><summary>Independent checks and limits</summary>
+ <p id="methods"></p>
+ <p>Both saved scenarios and the plotted traces use projected velocity for first-order Doppler. To account for the motion of the transmitter during propagation, choose <em>Timing and visibility → Doppler model → One-way light-time rate</em>. <span id="dopplerNote"></span></p>
+ <p id="external"></p>
+ <p id="earth"></p>
+ <p>The scenario uses three fictional beacons and separately tuned channels during one 550 km pass. The tests check numerical agreement under shared assumptions. They do not establish on-orbit performance, measured antenna response, interference between channels or absolute timing accuracy.</p>
+ </details>
+</section>
+<footer class="flex"><small>Orbital Field &nbsp; / &nbsp; Passive RF survey &nbsp; / &nbsp; Sable 1</small><a href="results.json" download>Full comparison data ↓</a></footer>
+</main>
+<script>
+'use strict';
+const data=/*SABLE_DATA*/;
+const $=id=>document.getElementById(id),count=n=>n.toLocaleString('en-US');
+const fmt=x=>x===0?'0':Math.abs(x)<.001||Math.abs(x)>=1e4?x.toExponential(2):String(+x.toPrecision(4));
+const signed=x=>(x>0?'+':'')+fmt(x);
+const clock=(s,fine=false)=>new Date(Date.UTC(2026,9,20,2)+Math.round(1000*s)).toISOString().slice(11,fine?23:19);
+const peak=a=>a.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+let mode='study',beacon='Ochre',quantity=1,map='duration',run=data.cases[mode];
+function controls(id,key,callback){
+  const buttons=Array.from($(id).children);
+  function press(b){for(const v of buttons)v.setAttribute('aria-pressed',String(v===b));}
+  for(const b of buttons){
+    if(b.dataset.value===key)press(b);
+    b.onclick=()=>{press(b);callback(b.dataset.value);};
+  }
+}
+function table(id,headers,rows,bad=[]) {
+  $(id).innerHTML='<thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map((row,i)=>'<tr class="'+(bad[i]?'bad':'')+'">'+row.map((v,j)=>'<td data-label="'+headers[j]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+const cyan='#7fe4e6',gold='#ffd093',pale='#adc2d5',rule='#253e54';
+if(data.corrections){
+  $('corrections').hidden=false;
+  const precise=(x,unit)=>unit==='mm'?x.toFixed(6):unit==='dB'?x.toFixed(8):x.toPrecision(5);
+  table('before',['Quantity','Before','After','Limit','Reduction factor'],data.corrections.map(r=>[
+    r.label+' · '+r.unit,precise(r.prior,r.unit),precise(r.now,r.unit),fmt(r.limit),r.now?fmt(r.prior/r.now)+'×':'Exact'
+  ]));
+}
+function line(x1,y1,x2,y2,c=rule){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'"/>';}
+function text(x,y,label,anchor='middle',color=pale){return '<text x="'+x+'" y="'+y+'" fill="'+color+'" font-family="Consolas,monospace" font-size="11" text-anchor="'+anchor+'">'+label+'</text>';}
+function path(points,color,dash=''){return '<path d="M'+points.map(([x,y])=>x.toFixed(2)+' '+y.toFixed(2)).join('L')+'" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+dash+'" stroke-linejoin="round" fill="none"/>';}
+function inspect(node,motion,arrows){
+  node.onpointermove=node.onpointerdown=e=>{
+    const r=node.getBoundingClientRect();
+    motion((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+  };
+  node.onkeydown=e=>{
+    if(!e.key.startsWith('Arrow'))return;
+    e.preventDefault();
+    arrows(Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'),Number(e.key==='ArrowUp')-Number(e.key==='ArrowDown'));
+  };
+}
+function signal(){
+  const row=run.links[beacon],s=row.series,q=quantity,diff=$('diff').checked;
+  const el=$('plot'),w=el.clientWidth,h=el.clientHeight,x0=51,x1=w-14,y0=19,y1=h-33;
+  const t0=s[0][0],t1=s.at(-1)[0],unit=q===3?'Hz':'dB',ys=s.map(a=>diff?a[q]-a[q+1]:a[q]);
+  const scale=diff?Math.max(peak(ys),1e-12):q===3?1000:1;
+  const yunit=diff?'Δ '+unit+' × '+scale.toExponential(1):q===3?'kHz':unit;
+  const lo=diff?-1:Math.floor(Math.min(...ys)/scale/20)*20,hi=diff?1:Math.ceil(Math.max(...ys)/scale/20)*20;
+  const X=t=>x0+(x1-x0)*(t-t0)/(t1-t0),Y=v=>y1-(y1-y0)*(v/scale-lo)/(hi-lo);
+  let html='<rect x="'+X(row.qualified[0])+'" y="'+y0+'" width="'+(X(row.qualified[1])-X(row.qualified[0]))+'" height="'+(y1-y0)+'" fill="#1b4255"/>';
+  html+=text(x0,11,yunit,'start');
+  for(let j=0;j<=(diff?4:(hi-lo)/20);j++){
+    const v=lo+j*(diff?.5:20),y=Y(v*scale);
+    html+=line(x0,y,x1,y,v===0?'#4b687e':rule)+text(x0-8,y+4,v,'end');
+  }
+  const step=w>550?120:240;
+  for(let t=Math.ceil(t0/step)*step;t<t1;t+=step){
+    if(X(t)>x1-6)continue;
+    html+=line(X(t),y0,X(t),y1)+text(X(t),y1+19,clock(t).slice(0,5));
+  }
+  html+=path(s.map((r,i)=>[X(r[0]),Y(ys[i])]),cyan);
+  if(!diff)html+=path(s.map(r=>[X(r[0]),Y(r[q+1])]),gold,'4 6');
+  el.innerHTML=html+'<g id="marker"></g>';
+  el.setAttribute('aria-valuemin',t0);el.setAttribute('aria-valuemax',t1);
+  $('key').innerHTML=(diff?'<span><i></i>Studio − reference</span>':'<span><i></i>Studio</span><span><i class="ref"></i>Reference</span>')+'<span><i class="shade"></i>Qualified</span><span>UTC</span>';
+  let index;
+  function point(i){
+    index=Math.min(s.length-1,Math.max(0,Math.round(i)));
+    const r=s[index],x=X(r[0]);
+    $('marker').innerHTML=line(x,y0,x,y1,'#f4f7fb')+'<circle cx="'+x+'" cy="'+Y(ys[index])+'" r="4.2" stroke="#081420" stroke-width="2" fill="#fff"/>';
+    $('traceValues').innerHTML='<span>'+clock(r[0])+' UTC</span><span>Studio <b>'+r[q].toFixed(3)+' '+unit+'</b></span><span>Ref <b class="ref">'+r[q+1].toFixed(3)+' '+unit+'</b></span><span>Δ '+signed(r[q]-r[q+1])+' '+unit+'</span>';
+    el.setAttribute('aria-valuenow',r[0]);el.setAttribute('aria-valuetext',$('traceValues').innerText);
+  }
+  inspect(el,x=>point((x*w-x0)/(x1-x0)*(s.length-1)),(x,y)=>point(index+x+y*10));
+  point((row.qualified[0]+row.qualified[1])/2-t0);
+}
+function coverage(){
+  const g=run.maps[map],n=g.width,el=$('surface'),ctx=el.getContext('2d'),size=el.width;
+  const diff=$('mapDiff').checked,duration=map==='duration',unit=duration?(diff?'ms':'s'):'dB';
+  const values=g.actual.map((a,i)=>diff?(a-g.reference[i])*(duration?1000:1):a);
+  const hi=diff?peak(values)||1:duration?Math.ceil(peak(values)):9,lo=diff?-hi:duration?0:-12;
+  const colors=diff?[[82,184,241],[18,40,60],[255,168,97]]:[[18,38,68],[32,91,120],[44,148,153],[123,213,189],[255,223,151]];
+  const stops=colors.map(rgb=>'rgb('+rgb.join(',')+')');
+  $('ramp').style.background='linear-gradient(90deg,'+stops.join(',')+')';
+  $('ticks').innerHTML=[lo,(lo+hi)/2,hi].map(v=>'<span>'+fmt(v)+' '+unit+'</span>').join('');
+  $('count').textContent=count(g.n)+' cells · '+(duration?'pass duration':'02:09:59.982 UTC');
+  $('assumption').textContent='North up · Ochre-type beacon at 525 m in every cell. Labels mark station locations. '+(!duration&&!diff?'Colors saturate outside the displayed range.':'');
+  $('gridCsv').href=mode+'-'+map+'.csv';
+  const bg=document.createElement('canvas');bg.width=bg.height=n;
+  const b=bg.getContext('2d');
+  values.forEach((v,k)=>{
+    const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*(colors.length-1);
+    const j=Math.min(colors.length-2,Math.floor(t));
+    b.fillStyle='rgb('+colors[j].map((a,i)=>Math.round(a+(t-j)*(colors[j+1][i]-a))).join(',')+')';
+    b.fillRect(k%n,n-1-Math.floor(k/n),1,1);
+  });
+  const xy=(value,start)=>size*(.5+(n-1)*(value-start)/10)/n;
+  let i,j;
+  function pick(c,r){
+    i=Math.min(n-1,Math.max(0,Math.floor(c)));j=Math.min(n-1,Math.max(0,Math.floor(r)));
+    const k=i+j*n,a=g.actual[k],v=g.reference[k];
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(bg,0,0,size,size);
+    ctx.lineWidth=2;ctx.strokeStyle='#ffffff55';ctx.beginPath();
+    for(let m=1;m<5;m++){
+      ctx.moveTo(size*m/5,0);ctx.lineTo(size*m/5,size);ctx.moveTo(0,size*m/5);ctx.lineTo(size,size*m/5);
+    }
+    ctx.stroke();
+    ctx.font='bold 34px system-ui';ctx.lineJoin='round';
+    for(const [name,lat,lon] of [['Ochre',-24.05,133],['Quartz',-21.85,131.45],['Salt',-26.65,134.9]]){
+      const x=xy(lon,128),y=size-xy(lat,-29.05);
+      ctx.lineWidth=8;ctx.strokeStyle='#061421';ctx.fillStyle='#fcf4e4';
+      ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.stroke();ctx.fill();
+      ctx.strokeText(name,x+20,y+11);ctx.fillText(name,x+20,y+11);
+    }
+    const x=(i+.5)*size/n,y=size-(j+.5)*size/n;
+    ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,21,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#081628';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.stroke();
+    $('cell').innerHTML='<span>'+Number((29.05-j*10/(n-1)).toFixed(4))+'° S · '+Number((128+i*10/(n-1)).toFixed(4))+'° E</span><span>Δ '+signed((a-v)*(duration?1000:1))+(duration?' ms':' dB')+'</span><span>Studio <b>'+a.toFixed(3)+(duration?' s':' dB')+'</b></span><span>Ref <b class="ref">'+v.toFixed(3)+(duration?' s':' dB')+'</b></span>';
+  }
+  inspect(el,(x,y)=>pick(n*x,n*(1-y)),(dx,dy)=>pick(i+dx,j+dy));
+  pick((n-1)/2,(n-1)/2);
+}
+function antenna(){
+  const el=$('beam'),w=el.clientWidth,h=el.clientHeight;
+  const X=a=>42+(w-56)*a/90,Y=g=>7+(h-36)*(20-Math.max(-35,g))/55;
+  let lines='';
+  for(let v=-30;v<=20;v+=10)lines+=line(X(0),Y(v),X(90),Y(v))+text(X(0)-9,Y(v)+4,v,'end');
+  for(let a=0;a<=90;a+=15)lines+=line(X(a),Y(-35),X(a),Y(20))+text(X(a),h-9,a+'°');
+  el.innerHTML=lines+run.cuts.map((arr,i)=>path(arr.map((x,j)=>[X(j/4),Y(x)]),[cyan,gold,'#a6a4ff'][i],i===1?'5 6':'')).join('');
+}
+function render(){
+  run=data.cases[mode];
+  const links=Object.entries(run.links),rows=data.patterns.rows.filter(a=>a.scenario==='Sable-'+mode);
+  const checks=run.metrics.filter(a=>a.passed).length;
+  const metric=name=>run.metrics.find(m=>m.label===name);
+  const ok=run.passed&&data.patterns.passed&&data.trade.passed;
+  $('status').textContent=(ok?'✓ Within limits · ':'Review differences · ')+(mode==='study'?'4 × 4 baseline':'3 × 4 case 7');
+  $('dopplerNote').textContent='The maximum difference between models is '+fmt(peak(Object.values(data.orbit.observables).map(r=>r.peakRetardedCorrectionHz)))+' Hz for this pass. Both models have separate columns in the link samples.';
+  $('status').classList.toggle('warn',!ok);
+  $('subtitle').textContent='Studio compared with '+data.orbit.tool+' and independent RF calculations for three simulated beacons.';
+  const cells=run.maps.duration.n+run.maps.margin.n;
+  const match=run.metrics.filter(m=>['Coverage mismatch','Margin sign mismatch'].includes(m.label)).every(m=>m.max===0);
+  $('stats').innerHTML=[
+    ['In-band C/(N+I)',fmt(metric('In-band C/(N+I)').max)+' dB','Largest absolute difference'],
+    ['Doppler',fmt(metric('Doppler').max)+' Hz','Largest absolute difference'],
+    ['Reception edges',fmt(metric('Reception edges').max)+' ms','Largest start or end error'],
+    ['Coverage cells',count(cells),match?'All classifications agree':'Classification differences']
+  ].map(([name,value,note])=>'<div><span>'+name+'</span><b>'+value+'</b><small>'+note+'</small></div>').join('');
+  $('linksCsv').href=mode+'-links.csv';
+  $('tradeSummary').textContent='The independent study found '+data.trade.feasible+' of '+data.trade.cases+' arrays met the 40-second requirement at every beacon. The largest difference across all '+data.trade.durations+' archived durations was '+fmt(data.trade.maxErrorMs)+' ms. '+(data.trade.classificationsChanged?'Review the changed classifications.':'Every design kept its original pass or fail result.');
+  table('times',['Beacon','Start UTC','End UTC','Duration','Start error','End error'],links.map(([name,r])=>{
+    const [a,b]=r.qualified,[u,v]=r.referenceQualified;
+    return [name,clock(a,true),clock(b,true),(b-a).toFixed(3)+' s',signed((a-u)*1000)+' ms',signed((b-v)*1000)+' ms'];
+  }));
+  $('patternNote').textContent=count(rows.reduce((s,r)=>s+r.checks,0))+' checks compare gain and half-power beamwidth with independent helix calculations and complex element sums. The two principal array cuts coincide for the square array.';
+  table('pattern',['Antenna','Peak dBi','X width','Y width','Max Δ dB'],rows.map(r=>[r.name,r.peakDbi.toFixed(2),r.widthXDeg.toFixed(2)+'°',r.widthYDeg.toFixed(2)+'°',fmt(r.maxGainDb)]));
+  $('checks').textContent=checks+' of '+run.metrics.length+' checks within limits';
+  table('residuals',['Quantity','Samples','RMS','Maximum','Limit','Limit used','Result'],run.metrics.map(m=>{
+    const fraction=m.limit>0?m.max/m.limit:m.max>0?2:0;
+    return [m.label+(m.unit==='flag'?'':' · '+m.unit),count(m.count),fmt(m.rms),fmt(m.max),fmt(m.limit),
+      m.limit===0?'Exact':'<meter min="0" max="1.01" low="1" high="1" optimum="0" value="'+Math.min(1.01,fraction)+'" aria-label="'+fmt(fraction*100)+' percent of limit"></meter>',
+      m.passed?'<span class="pass">Pass</span>':'Review'];
+  }),run.metrics.map(m=>!m.passed));
+  const ext=links.map(([,r])=>r.external);
+  $('methods').textContent=data.orbit.tool+' independently propagates the orbit with a J₂ gravity model and a Dormand–Prince integrator. A separate Python calculation uses one-way light time, first-order Doppler, effective aperture and thermal noise. The reference searches for coverage events every '+data.searchStep+' s and refines the crossing times. Studio reports event boundaries to the first qualifying or disqualifying millisecond.';
+  $('external').textContent='The link-budget '+ext[0].version+' library rounds the Boltzmann constant to −228.6 dB. Its largest C/(N+I) difference from the independent calculation is '+fmt(peak(ext.map(e=>e.rawSinrDb)))+' dB. Using the exact SI constant reduces that difference to '+fmt(peak(ext.map(e=>e.siSinrDb)))+' dB.';
+  $('earth').textContent='The main comparison uses the saved scenario’s nominal Earth rotation with UT1 equal to UTC. Switching the reference to IERS 2010 with Earth orientation data moves a reception boundary by up to '+fmt(peak(links.flatMap(([,r])=>r.itrShiftMs)))+' ms. This measures sensitivity to the frame model.';
+  signal();coverage();antenna();
+}
+controls('design',mode,k=>{mode=k;render();});
+controls('beacons',beacon,k=>{beacon=k;signal();});
+controls('quantity',String(quantity),k=>{quantity=Number(k);signal();});
+controls('maps',map,k=>{map=k;coverage();});
+$('diff').onchange=signal;
+$('mapDiff').onchange=coverage;
+window.addEventListener('resize',()=>{signal();antenna();});
+render();
+</script>
+</body></html>
