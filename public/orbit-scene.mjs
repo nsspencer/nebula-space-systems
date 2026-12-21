@@ -5,7 +5,8 @@ import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module
 import * as satellite from '/assets/satellite.mjs';
 import * as astronomy from '/assets/astronomy.mjs';
 import { rideState, satelliteRecord, solarDirection, solarTimeline } from './astro.mjs';
-import { createStars, loadEarth, spacecraftReflections } from './orbit-earth.mjs';
+import { createStars, loadEarth } from './orbit-earth.mjs';
+import { sunlightFraction } from './forces.mjs';
 import {earthMemoryPreference} from './workspace-view.mjs';
 import { lunarTimeline, moonOpening } from './orbit-moon.mjs';
 import { auroraPole, cloudShadowView, movingCloudView } from './orbit-imagery.mjs';
@@ -155,7 +156,7 @@ function vehicleAntialias(renderer) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   screen.add(quad);
-  let history, last = -Infinity, distance = 0, phase = 0;
+  let history, last = -Infinity, distance = 0, phase = 0, previousLight = 0;
   function reset() {
     last = -Infinity;
     phase = 0;
@@ -165,7 +166,7 @@ function vehicleAntialias(renderer) {
     history?.dispose();
     history = uniforms.history.value = null;
   }
-  function draw(scene, view, body, panel, now, enabled) {
+  function draw(scene, view, body, panel, now, light, enabled) {
     if (!enabled) {
       reset();
       renderer.render(scene, view);
@@ -186,8 +187,10 @@ function vehicleAntialias(renderer) {
     const range = view.position.length();
     const motion = side * 0.5 * Math.max(relative.angleTo(previous),
       face.distanceTo(previousFace), Math.abs(distance - range) / range);
-    // Reject stale history after cuts, rapid motion, manual turns or zoom.
-    const weight = now - last < 100 ? 0.43 * (1 - THREE.MathUtils.smoothstep(motion, 0.24, 1.25)) : 0;
+    // Do not carry a specular glint across an eclipse boundary or a time jump.
+    const stable = now - last < 100 && (light > 0) === (previousLight > 0) && Math.abs(light - previousLight) < 0.05;
+    const weight = stable ? 0.43 * (1 - THREE.MathUtils.smoothstep(motion, 0.24, 1.25)) : 0;
+    previousLight = light;
     uniforms.weight.value = weight;
     const projection = view.projectionMatrix.elements;
     const dx = projection[8], dy = projection[9];
@@ -237,8 +240,6 @@ export async function createOrbitScene(canvas) {
   scene.background = new THREE.Color('#01030a');
   // Render the nearby craft in meters with its own depth range. The globe uses Earth radii.
   const vehicleScene = new THREE.Scene();
-  vehicleScene.environment = spacecraftReflections();
-  vehicleScene.environmentIntensity = 0.62;
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.00000028, 360);
   const landingCamera = new THREE.PerspectiveCamera();
   const vehicleCamera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.45, 2600);
@@ -272,9 +273,11 @@ export async function createOrbitScene(canvas) {
   key.shadow.normalBias = 0.012;
   key.shadow.bias = -0.00016;
   const bounce = new THREE.HemisphereLight(0x000000, 0x000000, 1);
-  const rim = new THREE.DirectionalLight(0x90ceff, 1.2);
+  // Only the Sun casts a sharp highlight. Earthshine and the low display
+  // fill are diffuse. Polished surfaces sample the actual globe in reflectEarth.
+  const toSun = new THREE.Vector3();
   const fillLight = new THREE.AmbientLight(0x9eaecb, 0.16);
-  vehicleScene.add(key, bounce, rim, fillLight);
+  vehicleScene.add(key, bounce, fillLight);
 
   let earth;
   try {
@@ -529,8 +532,13 @@ export async function createOrbitScene(canvas) {
     spacecraft.userData.originalScale??=spacecraft.scale.x;
     spacecraft.scale.setScalar(spacecraft.userData.originalScale*(display?.scale??1));
     if(display)spacecraft.quaternion.multiply(modelOffset.setFromEuler(modelEuler.set(display.roll*degree,display.pitch*degree,display.yaw*degree,'ZYX')));
+    // Use the same oblate limb and finite solar disc as the analysis engine.
+    // The scene maps ECEF (X,Y,Z) to (X,Z,-Y). Solar ephemerides are in AU.
+    renderedCenter.copy(position).multiplyScalar(EARTH_RADIUS_KM);
+    toSun.set(state.sun.x, state.sun.z, -state.sun.y).multiplyScalar(astronomy.KM_PER_AU).sub(renderedCenter);
+    const light = sunlightFraction(renderedCenter.x, -renderedCenter.z, renderedCenter.y,
+      toSun.x, -toSun.z, toSun.y);
     const distanceFromAxis = position.clone().cross(sun).length();
-    const light = position.dot(sun) >= 0 ? 1 : segment(distanceFromAxis, 0.997, 1.004);
     const nearSunset = position.dot(sun) < 0 ? 1 - segment(distanceFromAxis, 1.0, 1.036) : 0;
     worldSpan.copy(span).applyQuaternion(spacecraft.quaternion);
     if (arrays.folding) {
@@ -549,18 +557,13 @@ export async function createOrbitScene(canvas) {
     stars.position.copy(camera.position);
 
     vehicleCamera.position.copy(camera.position).sub(position).multiplyScalar(RADIUS_METERS);
-    renderedCenter.copy(position).multiplyScalar(EARTH_RADIUS_KM);
     modelEpoch=time;
     vehicleCamera.quaternion.copy(camera.quaternion);
-    key.position.copy(sun).multiplyScalar(28);
+    toSun.normalize();
+    key.position.copy(toSun).multiplyScalar(28);
     key.color.setRGB(1, 0.94 - 0.44 * nearSunset, 0.83 - 0.65 * nearSunset);
     key.intensity = light * 5.15;
-    vehicleScene.environmentIntensity = 0.54 + light * 0.31;
-    // A cool fill lets the observer read the metal edges even in eclipse.
-    rim.position.copy(ride.radial).multiplyScalar(0.21).add(ride.side).addScaledVector(ride.forward, -0.27);
     fillLight.intensity = 0.38 - 0.22 * light;
-    rim.intensity = 1.85 - 0.95 * light;
-    rim.color.setRGB(0.25 + 0.75 * nearSunset * light, 0.58, 1.0 - 0.70 * nearSunset * light);
     bounce.position.copy(ride.radial).negate();
     bounce.color.copy(earth.earthshine.update(ride.radial, position.length(), sun, now));
     objects.enabled=controls.instruments&&controls.layers?.satellites!==false;
@@ -585,16 +588,16 @@ export async function createOrbitScene(canvas) {
     if (vehicleDepth) {
       // The shadow camera is Sun-relative, independent of the viewing angle.
       // Reuse the depth map until a caster moves about half a shadow texel.
-      if (key.castShadow && light > 0 && (sun.distanceToSquared(shadowDirection) > 1e-6 ||
+      if (key.castShadow && light > 0 && (toSun.distanceToSquared(shadowDirection) > 1e-6 ||
           shadowPose.angleTo(spacecraft.quaternion) > 0.001 || arrays.shadowDirty)) {
         key.shadow.needsUpdate = true;
-        shadowDirection.copy(sun);
+        shadowDirection.copy(toSun);
         shadowPose.copy(spacecraft.quaternion);
         arrays.markShadow();
       }
       renderer.autoClear = false;
       renderer.clearDepth();
-      temporal.draw(vehicleScene, vehicleCamera, spacecraft.quaternion, arrays.normal, now,
+      temporal.draw(vehicleScene, vehicleCamera, spacecraft.quaternion, arrays.normal, now, light,
         !controls.capturing && smoothing && !lowDetail && phase === 'orbit' && Math.abs(controls.zoom) < 0.01);
       renderer.autoClear = true;
     }

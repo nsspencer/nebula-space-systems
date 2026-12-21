@@ -598,6 +598,13 @@ function siteSunlight(renderer, uniforms) {
   };
 }
 
+// Keep the same dim nightside baseline in the main view and in reflections.
+const nightSurface = /* glsl */ `
+  vec3 nightSurface(vec3 albedo) {
+    return vec3(0.0007, 0.0018, 0.005) + albedo * vec3(0.026, 0.047, 0.10);
+  }
+`;
+
 // A polished shell can see Earth outside the view frustum. Intersect the
 // reflected ray with the globe and sample the existing overview textures.
 // No extra camera, cube render, or tile requests are needed.
@@ -627,6 +634,7 @@ function reflectEarth(material, eye, maps, finish) {
     shader.fragmentShader = /* glsl */ `
       uniform vec3 orbitEye, orbitSun;
       uniform sampler2D orbitLand, orbitClouds, orbitCities;
+      ${nightSurface}
       ${cloudMotion}
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
       vec3 ray = normalize((vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).xyz);
@@ -635,7 +643,6 @@ function reflectEarth(material, eye, maps, finish) {
       float blur = ${chrome ? '0.0' : 'material.roughness * material.roughness'};
       float edge = 0.012 + 0.75 * blur;
       float coverage = step(0.0, along) * smoothstep(-edge, edge, disc);
-      outgoingLight -= ${chrome ? '0.68' : '0.45'} * reflectedLight.indirectSpecular;
       if (coverage > 0.0) {
         float mu = sqrt(max(disc, 0.0));
         vec3 hit = normalize(orbitEye + ray * (along - mu));
@@ -655,7 +662,7 @@ function reflectEarth(material, eye, maps, finish) {
         float transmission = exp(-8.0 * cloud * cloud * cloud / max(0.28, mu));
         vec3 city = vec3(1.0, 0.49, 0.16) * lamps * lamps * mix(0.035, 1.0, transmission);
         vec3 lit = blue * (0.14 + max(0.0, daylight)) + vec3(0.13, 0.48, 1.0) * exp(-9.0 * mu);
-        vec3 earth = mix(city, lit, smoothstep(-0.12, 0.09, daylight));
+        vec3 earth = mix(nightSurface(ground) + city, lit, smoothstep(-0.12, 0.09, daylight));
         float grazing = pow(1.0 - clamp(abs(dot(geometryViewDir, normal)), 0.0, 1.0), 5.0);
         ${chrome ? 'outgoingLight += coverage * earth * 0.84;' : cells ? `
           // Dielectric cover glass catches a blue limb at grazing incidence.
@@ -672,6 +679,7 @@ function reflectEarth(material, eye, maps, finish) {
 }
 
 const groundFragment = /* glsl */ `
+  ${nightSurface}
   ${geography}
   ${terrainSampling}
   ${cloudSampling}
@@ -759,7 +767,7 @@ const groundFragment = /* glsl */ `
     float day = smoothstep(-0.065, 0.075, sunlight);
     float facing = max(dot(view, normal), 0.0);
     float sunward = -dot(view, sunDirection);
-    vec3 color = vec3(0.0007, 0.0018, 0.005) + albedo * vec3(0.026, 0.047, 0.10);
+    vec3 color = nightSurface(albedo);
     if (day > 0.001) {
       vec2 light = terrainLight(geographic, sunlight, water, footprint);
       float transmission = solarTransmission(surface, sunlight, altitude);
@@ -1591,21 +1599,4 @@ export function createStars(pixelRatio) {
   stars.renderOrder = -1;
   stars.frustumCulled = false;
   return stars;
-}
-
-export function spacecraftReflections() {
-  const width = 128, height = 64;
-  const pixels = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const panel = Math.max(0, 1 - Math.hypot((x - 38) / 46, (y - 22) / 22));
-      const earthlight = Math.max(0, 1 - Math.abs(y - 46) / 15) * (0.3 + 0.7 * Math.sin(Math.PI * x / width));
-      pixels.set([25 + 198 * panel + 20 * earthlight, 32 + 188 * panel + 55 * earthlight, 45 + 173 * panel + 100 * earthlight, 255], (y * width + x) * 4);
-    }
-  }
-  const environment = new THREE.DataTexture(pixels, width, height);
-  environment.colorSpace = THREE.SRGBColorSpace;
-  environment.mapping = THREE.EquirectangularReflectionMapping;
-  environment.needsUpdate = true;
-  return environment;
 }

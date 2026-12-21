@@ -426,6 +426,8 @@ The chase camera chooses an opening angle from the Sun direction, the spacecraft
 
 Earthshine adds a broad wash of reflected light to the underside of the spacecraft. About eight times a second the viewer samples 48 directions across Earth’s apparent disk using small copies of the existing terrain, water and cloud maps. Light fades with distance and the visible sunlit area. Metal and solar glass also reflect the planet, including areas beyond the edge of the screen, without a second render of Earth.
 
+The Sun is the only directional light on a spacecraft. A curved mirror like GRAB-1’s shell can reflect it even when it falls outside the camera frame. The renderer uses the analysis engine’s solar disk and oblate Earth geometry to fade direct light through partial shadow. In full eclipse, Earth reflections and a faint diffuse fill remain. The fill helps distinguish the model’s shape and is an artistic approximation.
+
 Ocean glint follows the Sun and camera angles, with cloud shadows and a simulated distribution of wave slopes. Local wave patterns are illustrative. Earthshine and reflections use the global imagery, so they can differ from individual high-resolution tiles.
 
 In both 3D views the camera meters the visible part of Earth about ten times per second using small terrain, ocean and cloud images. It accounts for the Sun entering the frame and for direct light on the spacecraft. Exposure changes in stops, adjusting faster to bright light than to darkness. Stars fade as exposure drops. Bright clouds and ocean reflections roll off gradually toward white.
