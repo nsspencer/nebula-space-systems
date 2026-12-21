@@ -91,6 +91,19 @@ test('history reuses exact past SGP4 samples, expires old samples and respects r
   assert.ok(!history(next, epoch + 95000).some(bucket => bucket.has('sentinel')));
 });
 
+test('interleaved trail frames keep recent samples and all paused samples under eviction pressure', () => {
+  const history = skyHistory();
+  // Eight independent sampling phases exceed the four-frame cache budget.
+  const frame = second => history(observer, epoch + second * 1000, 144);
+  const recent = frame(0)[1];
+  for (let second = 1; second < 8; second++) frame(second);
+  const current = frame(8);
+  assert.equal(current[2], recent, 'reuse the exact sample at epoch minus eight seconds');
+  const paused = frame(8);
+  for (const [i, bucket] of current.entries()) assert.equal(paused[i], bucket);
+  assert.notEqual(history(observer, epoch + 8000, 90)[0], current[0], 'changing duration resets history');
+});
+
 test('urban detail uses the brightest local light in the correct hemisphere, including fractional tile edges', () => {
   const lights = { width: 10, height: 5, data: new Uint8Array(50) };
   lights.data[42] = 187;

@@ -526,19 +526,29 @@ function recentPath(point, satrec, frames, library, history, seconds) {
 export function skyHistory() {
   const samples = new Map();
   let location, lastTime = -Infinity;
-  return (observer, time,seconds=TRAIL_SECONDS) => {
-    const key = [observer.latitude, observer.longitude, observer.heightKm ?? 0,seconds].join('/');
+  return (observer, time, seconds = TRAIL_SECONDS) => {
+    const key = [observer.latitude, observer.longitude, observer.heightKm ?? 0, seconds].join('/');
     if (key !== location || time < lastTime) samples.clear();
     location = key;
     lastTime = time;
     for (const t of samples.keys()) if (t < time - seconds * 1000) samples.delete(t);
-    // Keep the history proportional to drawing complexity even for very long tails.
-    while(samples.size>4*TRAIL_STEPS)samples.delete(samples.keys().next().value);
-    return Array.from({ length: TRAIL_STEPS + 1 }, (_, i) => {
-      const t = time - i * seconds * 1000 / TRAIL_STEPS;
+    // Frames insert samples newest first, and interleaved frames revisit
+    // the same timestamps. FIFO would evict the next frame's reusable knots.
+    const times = Array.from({ length: TRAIL_STEPS + 1 }, (_, i) =>
+      time - i * seconds * 1000 / TRAIL_STEPS);
+    const buckets = times.map(t => {
       if (!samples.has(t)) samples.set(t, new Map());
       return samples.get(t);
     });
+    const limit = 4 * TRAIL_STEPS;
+    if (samples.size > limit) {
+      // Preserve the entire current frame for paused redraws, then retain
+      // the most recent samples from other frames, regardless of tail length.
+      const current = new Set(times);
+      const older = [...samples.keys()].filter(t => !current.has(t)).sort((a, b) => a - b);
+      for (let i = 0; samples.size > limit; i++) samples.delete(older[i]);
+    }
+    return buckets;
   };
 }
 
