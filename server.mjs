@@ -9,7 +9,7 @@ import { createGzip, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { catalogInputs, mergeElements, parseElements } from './elements.mjs';
-import { cloudRegion } from './public/orbit-imagery.mjs';
+import { tileArgs, tileSource } from './public/orbit-imagery.mjs';
 import { createWeather, liveCloudTime } from './weather.mjs';
 import { createLightning } from './lightning.mjs';
 import { modelFiles } from './public/spacecraft.mjs';
@@ -141,6 +141,7 @@ const assets = new Map([
   ['/orbit-terrain.mjs', ['public/orbit-terrain.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-relief.mjs', ['public/orbit-relief.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-imagery.mjs', ['public/orbit-imagery.mjs', 'text/javascript; charset=utf-8']],
+  ['/earth-tiles.mjs', ['public/earth-tiles.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-catalog.mjs', ['public/orbit-catalog.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-objects.mjs', ['public/orbit-objects.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit.css', ['public/orbit.css', 'text/css; charset=utf-8']],
@@ -288,7 +289,10 @@ function listen(server, port, address) {
 
 export async function start({ port = Number(process.env.PORT ?? 4173), offline = false,
   host = process.env.HOST || '127.0.0.1', cache = process.env.CATALOG_CACHE || join(root, '.orbital-cache'),
-  token = process.env.ORBIT_PUSH_TOKEN, lanAddress, preloadCatalog = true } = {}) {
+  token = process.env.ORBIT_PUSH_TOKEN, lanAddress, preloadCatalog = true,
+  imagery = process.env.ORBIT_IMAGERY || 'direct' } = {}) {
+  if (offline) imagery = 'proxy';
+  if (!['direct', 'proxy'].includes(imagery)) throw Error('ORBIT_IMAGERY must be direct or proxy.');
   // Offline browser fixtures supply their own catalog. Avoid materializing
   // the production catalog and its JSON response just to discard them.
   if (!preloadCatalog && (!offline || lanAddress || host !== '127.0.0.1' || port !== 0)) {
@@ -298,7 +302,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
   const observer = await readJson(join(root, 'observer.json')) ?? await readJson(join(root, 'observer.example.json'));
   await fs.mkdir(cache, { recursive: true });
   const tileCache = join(cache, 'earth-tiles');
-  await fs.mkdir(tileCache, { recursive: true });
+  if (imagery === 'proxy') await fs.mkdir(tileCache, { recursive: true });
   const tileRequests = new Map();
   const currentCloudTiles = new Map();
   const hotTiles = new Map();
@@ -347,13 +351,9 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
   const lightning = createLightning(offline);
 
   async function earthTile(layer, z, y, x, weatherTime, cancelled = () => false) {
-    const columns = layer === 'surface' ? 2 ** (z + 1) : 10 * 2 ** (z - 3);
-    const step = 360 / columns;
-    const west = x * step - 180;
-    const north = 90 - y * step;
-    const region = layer === 'cloud' ? cloudRegion(west + step * 0.5) : null;
-    if (layer === 'cloud' && !region) return null;
-    const observed = weatherTime || region?.time;
+    const tile = tileSource(layer, z, y, x, weatherTime);
+    if (!tile) return null;
+    const {url, observed} = tile;
     const snapshot = observed ? `-${observed.replace(/\D/g, '')}` : '';
     // The 256px WGS84 pyramid has a different grid from the old WMS cache.
     const source = layer === 'surface' ? 's2-wgs84' : layer;
@@ -379,18 +379,6 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     }
     if (tileQueue.length >= 512) return null;
     const run = async () => {
-      const base = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
-      let url;
-      if (layer === 'surface') {
-        // Use the published JPEG pyramid directly. WMS GetMap would
-        // resample and encode a new large PNG for every cache miss.
-        url = `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/default/WGS84/${z}/${y}/${x}.jpg`;
-      } else if (layer === 'cloud') {
-        url = `${base}/${region.product}/default/${observed}/1km/${z}/${y}/${x}.png`;
-      } else {
-        const source = layer === 'night' ? 'VIIRS_Night_Lights/default/2016-01-01' : 'BlueMarble_NextGeneration/default';
-        url = `${base}/${source}/500m/${z}/${y}/${x}.${extension}`;
-      }
       const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(layer === 'surface' ? 5500 : 12500) });
       if (!response.ok || !/^image\/(png|jpeg)\b/.test(response.headers.get('content-type') ?? '')) return null;
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -413,17 +401,9 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     return result;
   }
 
-  function tileArgs(key) {
-    const match = key.match(/^(day|night|surface|cloud)\/([4-9]|1[0-3])\/(\d{1,4})\/(\d{1,5})(?:\?observed=([^&]+))?$/);
-    if (!match) return null;
-    const layer = match[1];
-    const [z, y, x] = match.slice(2, 5).map(Number);
-    const columns = layer === 'surface' ? 2 ** (z + 1) : 10 * 2 ** (z - 3);
-    const supported = layer === 'surface' ? z >= 8 && z <= 13 : layer === 'cloud' ? z <= 6 : z <= 7;
-    if (!supported || x >= columns || y >= columns / 2) return null;
-    const time = match[5] ? new URLSearchParams('observed=' + match[5]).get('observed') : null;
-    if (time !== null && (layer !== 'cloud' || !liveCloudTime(time))) return null;
-    return [layer, z, y, x, time];
+  function proxyArgs(key) {
+    const args = tileArgs(key);
+    return args && (!args[4] || liveCloudTime(args[4])) ? args : null;
   }
   const seed = preloadCatalog ? await readSeeds(join(root, 'data')) : {};
   const labels = !preloadCatalog ? {owners:{},objects:{}} : await fs.readFile(join(root, 'data', 'catalog-labels.json.gz'))
@@ -587,8 +567,11 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
           'Content-Length': info.size, 'Cache-Control': 'public, max-age=604800' });
         return createReadStream(file).pipe(res);
       }
+      if (imagery === 'direct' && pathname.startsWith('/orbit-tiles/')) {
+        return json(res, {error: 'Tile proxy disabled'}, 404);
+      }
       if (pathname === '/orbit-tiles/stream') {
-        const tiles = address.searchParams.getAll('tile').map(tileArgs);
+        const tiles = address.searchParams.getAll('tile').map(proxyArgs);
         if (!tiles.length || tiles.length > 64 || tiles.includes(null)) return json(res, { error: 'Invalid tile list' }, 400);
         // Return each page as soon as it is ready: index, big-endian byte
         // count, then the JPEG or PNG. Zero bytes indicate a missing tile.
@@ -607,7 +590,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
         return res.end();
       }
       if (pathname.startsWith('/orbit-tiles/')) {
-        const args = tileArgs(pathname.slice('/orbit-tiles/'.length) + address.search);
+        const args = proxyArgs(pathname.slice('/orbit-tiles/'.length) + address.search);
         if (!args) return json(res, { error: 'Unknown map tile' }, 404);
         const image = await earthTile(...args);
         if (!image) return json(res, { error: 'Map tile unavailable' }, 503);
@@ -615,7 +598,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
           'Content-Length': image.length, 'Cache-Control': 'public, max-age=2592000' });
         return res.end(image);
       }
-      if (pathname === '/api/config') return json(res, { observer });
+      if (pathname === '/api/config') return json(res, { observer, imagery });
       if (pathname === '/api/catalog') {
         const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
         if (!/\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {

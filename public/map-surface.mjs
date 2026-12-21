@@ -1,4 +1,5 @@
 import { CLOUD_CYCLE_HOURS } from './orbit-imagery.mjs';
+import { directTiles, loadTile, tileImage } from './earth-tiles.mjs';
 
 // The map and the flight use the same equirectangular grid. The only
 // additional imagery requested is visible terrain and lights in Follow.
@@ -248,22 +249,28 @@ export function createMapSurface(assets) {
   function pump() {
     while (pending < 2 && queue.length) {
       const key = queue.shift();
-      const image = new Image();
       const request = { retryAt: Infinity };
       detail.set(key, request);
       pending++;
-      image.decoding = 'async';
-      image.onload = image.onerror = () => {
+      function finish(image) {
         pending--;
         if (detail.get(key) === request) {
-          if (image.naturalWidth === 512 && image.naturalHeight === 512) {
+          if (image?.naturalWidth === 512 && image.naturalHeight === 512) {
             request.image = image;
             dirty = true;
           } else request.retryAt = performance.now() + 30000;
         }
         pump();
-      };
-      image.src = '/orbit-tiles/' + key;
+      }
+      if (directTiles) {
+        request.controller = new AbortController();
+        loadTile(key, request.controller.signal).then(tileImage).then(finish, () => finish(null));
+      } else {
+        const image = new Image();
+        image.decoding = 'async';
+        image.onload = image.onerror = () => finish(image);
+        image.src = '/orbit-tiles/' + key;
+      }
     }
   }
 
@@ -327,7 +334,10 @@ export function createMapSurface(assets) {
         if (image) drawTile(ctx, image, tile, scale);
       }
     }
-    for (const key of detail.keys()) if (!wanted.has(key)) detail.delete(key);
+    for (const [key, request] of detail) if (!wanted.has(key)) {
+      request.controller?.abort();
+      detail.delete(key);
+    }
     queue.length = 0;
     for (const key of wanted) {
       if (!detail.has(key) || detail.get(key).retryAt <= performance.now()) queue.push(key);
@@ -382,6 +392,7 @@ export function createMapSurface(assets) {
     get dirty() { return dirty; },
     release() {
       queue.length = 0;
+      for (const request of detail.values()) request.controller?.abort();
       detail.clear();
       overlays.clear();
       shifts.first = shifts.second = undefined;

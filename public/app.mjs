@@ -1,4 +1,5 @@
 import { createTimeline } from './timeline.mjs';
+import { configureTiles } from './earth-tiles.mjs';
 import {plotCSV} from './figures.mjs';
 import {annualExamples} from './meridian-examples.mjs';
 import { createMissions } from './mission.mjs';
@@ -1491,6 +1492,7 @@ async function boot() {
   if (film) document.body.classList.add('film');
   mode(film ? 'TIME-LAPSE' : 'LOADING', film ? 'replay' : 'loading');
   const config = await fetch('/api/config').then(response => response.json());
+  configureTiles(config.imagery);
   defaultObserver = normalizeObserver(config.observer);
   observer = (!film && getSavedObserver()) || { ...defaultObserver };
   displayLocation();

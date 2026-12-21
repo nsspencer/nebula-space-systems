@@ -9,6 +9,37 @@ export function cloudRegion(longitude) {
   return CLOUD_REGIONS.find(region => longitude >= region.west && longitude < region.east);
 }
 
+// Keep the browser and offline cache on exactly the same grids and vintages.
+export function tileArgs(key) {
+  const match = key.match(/^(day|night|surface|cloud)\/([4-9]|1[0-3])\/(\d{1,4})\/(\d{1,5})(?:\?observed=([^&]+))?$/);
+  if (!match) return null;
+  const layer = match[1];
+  const [z, y, x] = match.slice(2, 5).map(Number);
+  const columns = layer === 'surface' ? 2 ** (z + 1) : 10 * 2 ** (z - 3);
+  const supported = layer === 'surface' ? z >= 8 && z <= 13 : layer === 'cloud' ? z <= 6 : z <= 7;
+  if (!supported || x >= columns || y >= columns / 2) return null;
+  const time = match[5] ? new URLSearchParams('observed=' + match[5]).get('observed') : null;
+  if (time !== null && (layer !== 'cloud' || !/^\d{4}-\d\d-\d\dT\d\d:\d0:00Z$/.test(time))) return null;
+  return [layer, z, y, x, time];
+}
+
+export function tileSource(layer, z, y, x, weatherTime) {
+  const base = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
+  const path = `${z}/${y}/${x}`;
+  if (layer === 'surface') {
+    return {url: `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/default/WGS84/${path}.jpg`};
+  }
+  if (layer === 'cloud') {
+    const region = cloudRegion((x + 0.5) * 360 / (10 * 2 ** (z - 3)) - 180);
+    if (!region) return null;
+    const observed = weatherTime || region.time;
+    return {observed, url: `${base}/${region.product}/default/${observed}/1km/${path}.png`};
+  }
+  return {url: layer === 'night'
+    ? `${base}/VIIRS_Night_Lights/default/2016-01-01/500m/${path}.png`
+    : `${base}/BlueMarble_NextGeneration/default/500m/${path}.jpg`};
+}
+
 // Integrate density (km) along an unobstructed ray to the top of the air.
 // The two squared coordinates concentrate samples at low altitudes and near
 // the geometric horizon. Both the ground and the sky use these columns.

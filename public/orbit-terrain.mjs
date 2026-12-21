@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cloudRegion } from './orbit-imagery.mjs';
 import { visibleTiles } from './map-surface.mjs';
+import { directTiles, loadTile, tileBudget, tileImage } from './earth-tiles.mjs';
 
 const TILE_PIXELS = 512;
 const TILE_MIPS = 5;
@@ -359,6 +360,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   const decoded = [];
   const compressed = [];
   const streams = new Set();
+  const downloads = new Map();
   let streaming = typeof createImageBitmap === 'function' && typeof ReadableStream === 'function';
   let decoding = 0;
   // Generate isolated mipmaps on the GPU in one reusable tile-sized texture.
@@ -631,7 +633,8 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       view.updateMatrixWorld(true);
     }
     const choices = choicesFor(view, height, sun, lowDetail, zoomDistance != null);
-    const reserve = expanded && velocity && lead > 0 && !lowDetail ? 14 : 4;
+    const anticipate = !lowDetail && (!directTiles || tileBudget() > 2);
+    const reserve = !anticipate ? 0 : expanded && velocity && lead > 0 ? 14 : 4;
     let baseLeft = slots.length, landLeft = landSlots.length;
     const reservePerPool = Math.ceil(reserve / 2);
     wanted = new Map();
@@ -649,11 +652,11 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     // Predicted pages can occupy spare slots only, behind all visible pages.
     if (zoomDistance != null) {
       forecastAt = -Infinity;
-      forecast = !lowDetail && zoomDistance === lastZoom && zoomFov === lastFov
+      forecast = anticipate && zoomDistance === lastZoom && zoomFov === lastFov
         ? panForecast(view, height, sun, now) : [];
     } else if (now >= forecastAt) {
       forecast = [];
-      if (velocity && lead > 0 && !lowDetail) {
+      if (velocity && lead > 0 && anticipate) {
         futureCamera.copy(camera, false);
         const axis = new THREE.Vector3().crossVectors(camera.position, velocity);
         const angle = axis.length() * lead / (6378.137 * camera.position.lengthSq());
@@ -669,7 +672,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       forecastAt = now + (expanded ? 380 : 600);
     }
     let spare = smallScreen ? 3 : zoomDistance != null ? 6 : reserve;
-    if ((zoomDistance != null || lead > 0) && !lowDetail) for (const entry of forecast) {
+    if ((zoomDistance != null || lead > 0) && anticipate) for (const entry of forecast) {
       if (zoomDistance != null && entry.layer !== 2) continue;
       if (wanted.has(entry.key)) continue;
       if (entry.layer === 2 ? !landLeft : !baseLeft) continue;
@@ -699,9 +702,11 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       const {key, blob} = compressed.shift();
       if (!wanted.has(key)) { pending.delete(key); continue; }
       decoding++;
-      createImageBitmap(blob, {premultiplyAlpha: 'none'}).then(image => {
+      const bitmap = typeof createImageBitmap === 'function'
+        ? createImageBitmap(blob, {premultiplyAlpha: 'none'}) : tileImage(blob);
+      bitmap.then(image => {
         if (image.width !== tilePixels(key) || image.height !== tilePixels(key) || !wanted.has(key)) {
-          image.close();
+          image.close?.();
           fail(key);
           return;
         }
@@ -741,6 +746,9 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   }
 
   function retireStale() {
+    for (const [key, controller] of downloads) {
+      if (!wanted.has(key)) controller.abort();
+    }
     for (const batch of streams) {
       let useful = 0;
       for (const key of batch.waiting) if (wanted.has(key)) useful++;
@@ -757,8 +765,43 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     }
   }
 
+  async function receiveDirect(key, predicted) {
+    const controller = new AbortController();
+    downloads.set(key, controller);
+    pending.add(key);
+    try {
+      const blob = await loadTile(key, controller.signal, predicted);
+      if (!wanted.has(key) || controller.signal.aborted) pending.delete(key);
+      else {
+        compressed.push({key, blob});
+        decodeReady();
+      }
+    } catch {
+      if (controller.signal.aborted) pending.delete(key);
+      else fail(key);
+    } finally {
+      downloads.delete(key);
+      // Keep the network busy even if the next animation frame is delayed.
+      requestDirect(performance.now());
+    }
+  }
+
+  function requestDirect(now) {
+    const moving = now < zoomingUntil;
+    const budget = tileBudget();
+    const windowSize = Math.min(budget * 2, moving ? 4 : smallScreen ? 8 : 18);
+    if (downloads.size >= windowSize || pending.size >= windowSize + 8) return;
+    for (const [key, choice] of wanted) {
+      if (resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
+      if (choice.predicted && (moving || budget <= 2 || downloads.size >= 2)) break;
+      void receiveDirect(key, choice.predicted);
+      if (downloads.size >= windowSize || pending.size >= windowSize + 8) break;
+    }
+  }
+
   function request(now) {
     decodeReady();
+    if (directTiles) return requestDirect(now);
     if (streaming) {
       const moving = now < zoomingUntil;
       const limit = moving ? 1 : smallScreen ? 2 : 4;
@@ -936,27 +979,44 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     if (!mapPlan || (now - mapPlan.at >= 60 &&
       (signature !== mapPlan.signature || (detail && night && plannedSun.distanceToSquared(sun) > 0.0001)))) {
       const choices = [];
-      for (const page of detail ? visibleTiles(view, widthAtZoom(level)) : []) {
+      function planPage(page, predicted = false) {
         const tile = makeTile(level, page.x, page.y);
         const cosine = tile.normal.dot(sun), margin = tile.bounds.radius;
         const distance = Math.hypot(page.left + (page.size - view.w) / 2, page.top + (page.size - view.h) / 2);
         if (pixels > dayWidth && (!night || cosine + margin >= -0.167)) {
-          choices.push({ tile, layer: 0, key: 'day/' + tile.key, distance });
+          choices.push({ tile, layer: 0, key: 'day/' + tile.key, distance, predicted });
         }
         if (night && pixels > lights.width && cosine - margin <= 0.112 && touchesLand(tile)) {
-          choices.push({ tile, layer: 1, key: 'night/' + tile.key, distance });
+          choices.push({ tile, layer: 1, key: 'night/' + tile.key, distance, predicted });
         }
       }
-      choices.sort((a, b) => a.distance - b.distance);
+      if (detail) for (const page of visibleTiles(view, widthAtZoom(level))) planPage(page);
+      // Lead a steady 2D pan by at most half a screen. Ignore teleports,
+      // map wrapping jumps and zoom changes. No extra pages on metered links.
+      if (detail && directTiles && tileBudget() > 2 && mapPlan?.width === view.width &&
+          mapPlan.level === level && now - mapPlan.at < 400) {
+        const dx = view.left - mapPlan.left, dy = view.top - mapPlan.top;
+        const travel = Math.hypot(dx / view.w, dy / view.h);
+        if (travel > 0.005 && travel < 0.75) {
+          const lead = Math.min(0.5 / travel, 240 / (now - mapPlan.at));
+          const next = {...view, left: view.left + dx * lead, top: view.top + dy * lead};
+          for (const page of visibleTiles(next, widthAtZoom(level))) planPage(page, true);
+        }
+      }
+      choices.sort((a, b) => a.predicted - b.predicted || a.distance - b.distance);
       wanted = new Map();
-      for (const choice of choices.slice(0, slots.length)) {
+      let spare = smallScreen ? 2 : 4;
+      for (const choice of choices) {
+        if (wanted.has(choice.key)) continue;
+        if (wanted.size >= slots.length || (choice.predicted && spare === 0)) break;
+        if (choice.predicted) spare--;
         wanted.set(choice.key, choice);
         const existing = resident.get(choice.key);
         if (existing) existing.used = now;
       }
       zoomingUntil = mapPlan && mapPlan.level !== level ? now + 90 : -Infinity;
       rideTerrain.value = false;
-      mapPlan = { signature, at: now, level };
+      mapPlan = { signature, at: now, level, width: view.width, left: view.left, top: view.top };
       plannedSun.copy(sun);
       viewTime = forecastAt = -Infinity;
       lastZoom = undefined;

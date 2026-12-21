@@ -33,7 +33,7 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 ## Quick start
 
-The Node.js service supplies the application, catalogs and imagery. Install Node.js 22 or later. From the cloned directory run
+The Node.js service supplies the application, catalogs, bundled maps and weather. The browser requests detailed Earth imagery directly from NASA and EOX by default. Install Node.js 22 or later. From the cloned directory run
 
 ```sh
 npm ci
@@ -457,7 +457,13 @@ The land layer streams 256-pixel JPEGs directly from the EOX WGS84 tile pyramid,
 
 Desktop GPUs supporting 8,192-pixel textures with sufficient system memory can keep 160 large imagery tiles and 320 smaller land tiles resident, about 320 MiB including mipmaps. Compact screens use up to 48 large tiles and 64 land tiles. Spare capacity goes toward the projected ground track, about 18 seconds ahead in live mode and 75 simulated seconds ahead during time-lapse. The renderer reuses the spacecraft shadow map until the lighting or model pose changes enough to affect it.
 
-The local server keeps up to 128 MiB of frequently used compressed tiles in memory in addition to its disk cache. It streams batches of up to 64 tiles in completion order. The browser decodes images asynchronously and cancels obsolete batches as the camera moves. Uncached locations still depend on imagery provider response times.
+**Imagery delivery** defaults to `direct` for online sessions, including the home network. Both maps request native Sentinel-2 land tiles from EOX and Blue Marble, night lights and regional cloud detail from NASA GIBS. The providers see the viewer’s IP address and requested map areas. Requests omit credentials and the referring URL. A site with a custom Content Security Policy must allow both `https://tiles.maps.eox.at` and `https://gibs.earthdata.nasa.gov` in `connect-src` and `blob:` in `img-src`. Global weather processing, bundled terrain and base maps stay on the application server.
+
+The browser shares in-flight requests between views and uses its normal HTTP cache according to provider headers. Tiles marked `no-store` must be fetched again after leaving the active view. Visible tiles take priority over predicted camera and ground-track positions. A moving 2D map also looks up to half a screen ahead. Data Saver and reported 2G connections disable speculative downloads. The overview remains visible during failures. Direct mode disables the server tile routes and never silently switches to proxy delivery.
+
+For a shared LAN cache or restricted networks, set `ORBIT_IMAGERY=proxy` in the server environment and restart. In PowerShell, run `$env:ORBIT_IMAGERY='proxy'` before the normal start command. The proxy keeps up to 128 MiB of compressed tiles in memory and saves static tiles on disk for offline reuse. Starting with `--offline` always uses local assets and the server cache. Direct browsing does not populate that cache. Set `ORBIT_IMAGERY=direct` to switch back online.
+
+Run `node --test tests/earth-tiles.test.mjs` for request scheduling and addressing, then `node tests/earth-tiles.browser.mjs` for a guarded cross-origin cache, pixel comparison, map export and GPU upload check using local fixtures.
 
 The chart sleeps between draws and stops when the orbit view covers it. Both views pause drawing in a hidden tab and resume on the current clock. Desktop 3D views request the high-performance graphics adapter. City lights, ocean masks and cloud coverage each use one texture channel. The renderer releases reference maps once live weather takes over. The globe masks the sky behind it, and clear areas skip cloud shading.
 
