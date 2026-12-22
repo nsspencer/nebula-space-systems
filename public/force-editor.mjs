@@ -207,7 +207,9 @@ export function createForceEditor(host, { previous, build, epoch, refresh, proje
       span.textContent = selected ? 'Reading daily values…' : 'Fetching CelesTrak…';
       try {
         if (selected?.size > 8 * 1024 * 1024) throw new Error('Choose a CSV up to 8 MB.');
-        const response = selected ? null : await fetch(path, { signal: AbortSignal.timeout(18000) });
+        const response = selected ? null : (await import('./site-mode.mjs')).staticSite
+          ? await (await import('./static-catalog.mjs')).environmentTable(key==='weather'?'space':'eop')
+          : await fetch(path, { signal: AbortSignal.timeout(18000) });
         if (response && !response.ok) throw new Error('CelesTrak unavailable. Import a saved CSV.');
         const days = arcLimit() ?? Math.ceil(Math.max(7, Math.abs((project?.start ?? time)-time)/DAY, Math.abs((project?.end ?? time)-time)/DAY));
         const rows = parseEnvironment(await (response ?? selected).text(), key, time, days);

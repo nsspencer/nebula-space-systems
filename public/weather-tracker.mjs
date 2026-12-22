@@ -2,8 +2,10 @@
 // north-first rasters. No velocity, interpolation or displacement is supplied.
 import { motionGrid, trackSector } from '../cloud-motion.mjs';
 import { coverage, cloudRaster } from './cloud-coverage.mjs';
+import {staticSite} from './site-mode.mjs';
 
 async function readScan(id) {
+  if (staticSite) return (await import('./static-weather.mjs')).readStaticScan(id);
   const response = await fetch('/orbit-weather/scan/' + id + '.bin', {
     cache: 'force-cache', priority: 'low', signal: AbortSignal.timeout(20000),
   });
@@ -91,6 +93,11 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   const track = createCloudTracker();
   self.onmessage = async ({ data }) => {
     try {
+      if (staticSite && data.acquire) {
+        const weather = await (await import('./static-weather.mjs')).staticWeather();
+        self.postMessage({weather});
+        return;
+      }
       const output = await track(data,raster=>self.postMessage({raster},[raster.coverage.buffer,raster.thumbnail.buffer]));
       self.postMessage(output, output.grid ? [output.grid.buffer] : []);
     } catch {

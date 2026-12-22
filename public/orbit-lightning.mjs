@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createFlashFeed } from './lightning-feed.mjs';
+import {staticSite} from './site-mode.mjs';
+import { createFlashFeed, directFlashes } from './lightning-feed.mjs';
 export { flashPosition } from './lightning-feed.mjs';
 
 const SPAN = 20000;
@@ -135,7 +136,7 @@ export function createLightningLayer(scene) {
       try { worker = new Worker(new URL('./lightning-feed.mjs', import.meta.url), { type: 'module' }); }
       catch { localFeed = createFlashFeed(); }
     }
-    if (localFeed) return localFeed(JSON.parse(new TextDecoder().decode(bytes)));
+    if (localFeed) return localFeed(staticSite ? await directFlashes(revision) : JSON.parse(new TextDecoder().decode(bytes)));
     return new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data);
       worker.onerror = () => {
@@ -144,18 +145,19 @@ export function createLightningLayer(scene) {
         localFeed = createFlashFeed();
         reject(Error('Lightning worker unavailable'));
       };
-      worker.postMessage(bytes, [bytes]);
+      if (staticSite) worker.postMessage({direct:true,revision});
+      else worker.postMessage(bytes,[bytes]);
     });
   }
 
   async function refresh() {
-    const response = await fetch('/api/lightning?revision=' + encodeURIComponent(revision), {
+    const response = staticSite ? null : await fetch('/api/lightning?revision=' + encodeURIComponent(revision), {
       cache: 'no-store', signal: AbortSignal.timeout(18000),
     });
-    if (!response.ok) throw Error('Lightning unavailable');
+    if (response && !response.ok) throw Error('Lightning unavailable');
     let data;
     try {
-      data = await process(await response.arrayBuffer());
+      data = await process(await response?.arrayBuffer());
       if (data.rows) replace(data.rows, data.geometry);
       revision = data.revision;
     } catch (error) {
@@ -165,7 +167,7 @@ export function createLightningLayer(scene) {
     }
     // Anchor playback to the server's UTC, independent of orbit time-lapse and
     // local clock skew. Keep the offset stable during ordinary LAN jitter.
-    const offset = data.serverTime + (Number(response.headers?.get('age')) || 0)*1000 - performance.now() - data.delay;
+    const offset = data.serverTime + (Number(response?.headers?.get('age')) || 0)*1000 - performance.now() - data.delay;
     const previous = interval?.offset;
     const reset = previous == null || Math.abs(offset - previous) > 1000;
     if (reset) cursor = 0;

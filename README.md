@@ -33,7 +33,9 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 ## Quick start
 
-For a server installation, see the [production preview and hosting guide](hosting/README.md). The GitHub workflow runs checks on main. Publishing requires explicit deployment settings and a provisioned host.
+For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
+
+For a server installation, see the [production preview and hosting guide](hosting/README.md). The GitHub workflow checks both builds on main. Publishing requires explicit deployment settings and a provisioned host.
 
 The Node.js service supplies the application, catalogs, bundled maps and weather. The browser requests detailed Earth imagery directly from NASA and EOX by default. Install Node.js 22 or later. From the cloned directory run
 

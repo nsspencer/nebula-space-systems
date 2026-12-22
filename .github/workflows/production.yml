@@ -22,11 +22,13 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:production
+      - run: npm run build:static
       - run: bash -n hosting/receive.sh
       - run: node --test --test-concurrency=1 tests/hosting.test.mjs tests/earth-tiles.test.mjs tests/observations.test.mjs tests/performance.test.mjs tests/ground-map.test.mjs tests/observer.test.mjs tests/cloud-coverage.test.mjs tests/cloud-motion.test.mjs tests/globe.test.mjs tests/orbit-lighting.test.mjs tests/spacecraft.test.mjs
       - run: node tests/hosting.browser.mjs
+      - run: npm run test:static
       - name: Send verified release to the restricted receiver
-        if: github.ref == 'refs/heads/main' && vars.ORBIT_DEPLOY == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes'
+        if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[no deploy]') && vars.ORBIT_DEPLOY == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes'
         env:
           HOST: ${{ vars.ORBIT_DEPLOY_HOST }}
           KEY: ${{ secrets.ORBIT_DEPLOY_KEY }}
@@ -39,5 +41,5 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/orbit.key" "$RUNNER_TEMP/orbit.hosts"' EXIT
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/orbit.key"
           printf '%s\n' "$HOST_KEY" > "$RUNNER_TEMP/orbit.hosts"
-          tar -czf - package.json package-lock.json server.mjs elements.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
+          tar -czf - package.json package-lock.json server.mjs elements.mjs catalog-records.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
             ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/orbit.hosts" -i "$RUNNER_TEMP/orbit.key" "orbit-deploy@$HOST" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

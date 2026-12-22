@@ -125,11 +125,17 @@ export function createFlashFeed() {
   };
 }
 
+let direct;
+export async function directFlashes(revision) {
+  direct ??= import('./lightning.mjs').then(m=>m.createLightning());
+  return (await direct)(revision);
+}
+
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   const consume = createFlashFeed();
-  self.onmessage = ({ data }) => {
+  self.onmessage = async ({ data }) => {
     try {
-      const result = consume(JSON.parse(new TextDecoder().decode(data)));
+      const result = consume(data.direct ? await directFlashes(data.revision) : JSON.parse(new TextDecoder().decode(data)));
       const g = result.geometry;
       self.postMessage(result, g ? [g.positions.buffer, g.properties.buffer, g.corners.buffer, g.indices.buffer] : []);
     } catch (error) {

@@ -1,5 +1,6 @@
 import { createTimeline } from './timeline.mjs';
 import { configureTiles } from './earth-tiles.mjs';
+import {staticSite} from './site-mode.mjs';
 import {plotCSV} from './figures.mjs';
 import {annualExamples} from './meridian-examples.mjs';
 import { trajectoryBounds } from './trajectory.mjs';
@@ -597,20 +598,21 @@ function describeCatalog() {
   const full = metadata.sources.find(source => source.key === 'full' && source.count);
   const active = metadata.sources.find(source => source.key === 'active' && source.count);
   const push = metadata.sources.find(source => source.key === 'push' && source.count);
-  const date = source => source?.publishedAt && compactDate.format(new Date(source.publishedAt));
+  const date = source => source?.publishedAt && compactDate.format(new Date(source.publishedAt)) + (source.cached ? ' (cached)' : '');
   const when = [active && `Active ${date(active)}`, full && `Full sky ${date(full)}`, push && `Push ${date(push)}`].filter(Boolean);
   const names = [active && 'CELESTRAK', full && 'SPACE-TRACK', push && 'PUSH'].filter(Boolean);
   write('feed-label', names.join(' / ') || 'ORBITAL ELEMENTS');
   write('feed-detail', (metadata.cached ? 'Cached · ' : '') + (when.join(' · ') || 'Waiting for catalog'));
   const errors = metadata.sources.map(source => source.error).filter(Boolean);
   document.querySelector('.source').title = ['Space-Track data provided via Above Us. Dates are UTC.', ...errors].join(' ');
-  if (errors.length) el('feed-detail').textContent += ' · Cached';
+  if (errors.length && !staticSite) el('feed-detail').textContent += ' · Cached';
   if (metadata.rejectedPushes) el('feed-detail').textContent += ' · Skipped pushes ' + metadata.rejectedPushes;
 }
 
 async function loadCatalog() {
   if (!refresh) {
     refresh = talk('catalog',{versioned:versionedCatalog,first:!metadata && !film}).then(async result => {
+      if (result.unchanged) return;
       invalidateSky();
       skyDictionary.length = 0;
       canvas.dataset.propagator = result.propagator;
@@ -1506,7 +1508,7 @@ function initializeProjects() {
 async function boot() {
   if (film) document.body.classList.add('film');
   mode(film ? 'TIME-LAPSE' : 'LOADING', film ? 'replay' : 'loading');
-  const config = await fetch('/api/config').then(response => response.json());
+  const config = await fetch(staticSite ? '/feeds/config.json' : '/api/config').then(response => response.json());
   configureTiles(config.imagery);
   versionedCatalog = config.versionedCatalog === true;
   defaultObserver = normalizeObserver(config.observer);
@@ -1532,8 +1534,17 @@ async function boot() {
     window.orbitalFilm = { renderAt: time => calculate(time, true), label: observer.label };
   } else {
     const startStudio=initializeProjects();
-    const updates = new EventSource('/api/updates');
-    updates.addEventListener('catalog',event=>catalogUpdates.offer(Number(event.data)));
+    if (staticSite) {
+      // The initial paint uses a local snapshot. Refresh via the same gate
+      // as the live host so an export never switches catalogs mid-frame.
+      const check = () => { if (!document.hidden && !refresh) catalogUpdates.offer(0); };
+      setTimeout(check,1500);
+      setInterval(check,300000);
+      document.addEventListener('visibilitychange',check);
+    } else {
+      const updates = new EventSource('/api/updates');
+      updates.addEventListener('catalog',event=>catalogUpdates.offer(Number(event.data)));
+    }
     if (versionedCatalog) {
       // Recover from a missed event or a failed snapshot without reloading.
       setInterval(async () => {

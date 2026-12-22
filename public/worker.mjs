@@ -5,6 +5,7 @@ import { catalogLayers, orbitalSnapshot, searchGlobe, catalogPage, matchFleets }
 import { catalogPropagator } from './sgp4-batch.mjs';
 import { skyEncoder } from './sky-packet.mjs';
 import { catalogReader } from './catalog-delivery.mjs';
+import {staticSite} from './site-mode.mjs';
 const loadRevision = catalogReader();
 
 let catalog = new Map(),overlayIds=new Set();
@@ -23,7 +24,14 @@ self.onmessage = async ({ data }) => {
     }
     if (data.type === 'catalog' || data.type === 'scenario') {
       let feed, save;
-      if (data.type === 'catalog' && data.versioned) {
+      if (data.type === 'catalog' && staticSite) {
+        const {staticCatalog} = await import('./static-catalog.mjs');
+        feed = await staticCatalog(data.first,layers.metadata.version);
+        if (!feed) {
+          self.postMessage({id:data.id,result:{unchanged:true}});
+          return;
+        }
+      } else if (data.type === 'catalog' && data.versioned) {
         try {
           ({save,...feed} = await loadRevision(data.first));
         } catch (error) {

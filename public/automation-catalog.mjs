@@ -1,3 +1,4 @@
+import {staticSite} from './site-mode.mjs';
 // Discoverable from the local bridge. Feed access, search and SGP4 comparisons
 // all run in one private browser worker per paired session.
 const label=description=>({type:'string',minLength:1,description});
@@ -66,12 +67,16 @@ function checkSnapshot(info,policy,now){
 function metadata(feed,observed,sha256,total,facets){
   const feeds=(feed.sources??[]).map(s=>{
     const publishedAt=typeof s.publishedAt==='string'?Date.parse(s.publishedAt):s.publishedAt;
-    return {name:String(s.label??s.key??'').slice(0,140),cached:!!s.error,publishedAt:Number.isFinite(publishedAt)?publishedAt:null};
+    return {name:String(s.label??s.key??'').slice(0,140),cached:!!s.error||!!s.cached,publishedAt:Number.isFinite(publishedAt)?publishedAt:null};
   });
-  return {origin:'/api/catalog',observed,sha256,version:String(feed.version??''),offline:feed.offline===true,
+  return {origin:staticSite?'/feeds/catalog.json':'/api/catalog',observed,sha256,version:String(feed.version??''),offline:feed.offline===true,
     rejectedPushes:feed.rejectedPushes??0,feeds,total,facets};
 }
 async function localFeed(){
+  if (staticSite) {
+    const {staticCatalog}=await import('./static-catalog.mjs');
+    return new TextEncoder().encode(JSON.stringify(await staticCatalog(true)));
+  }
   // Do not follow redirects, send a referring URL or consult /api/config.
   const response=await fetch('/api/catalog',{method:'GET',cache:'no-store',credentials:'omit',
     referrerPolicy:'no-referrer',redirect:'error',mode:'same-origin'});

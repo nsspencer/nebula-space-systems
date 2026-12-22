@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {reliefGrid} from './site-mode.mjs';
 
 // NOAA ETOPO 2022, one arc minute. Each 10° cell carries a 12-texel
 // apron on every side for interpolation and low-Sun shadow lookups.
@@ -152,9 +153,7 @@ function makeGrid(steps) {
 }
 
 async function readGrid(name,size) {
-  const response = await fetch('/orbit-relief/'+name, {priority:'high',signal:AbortSignal.timeout(15000)});
-  if (!response.ok) throw Error('Missing elevation grid '+name);
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const bytes = await reliefGrid(name,{priority:'high',signal:AbortSignal.timeout(15000)});
   if (bytes.length !== size) throw Error('Incorrect elevation grid size');
   return bytes;
 }

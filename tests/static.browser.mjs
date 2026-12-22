@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import sharp from 'sharp';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
+import {preview} from '../hosting/preview.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+import {launchOptions,globeReady} from './live-navigation-fixture.mjs';
+
+guardGraphics(import.meta.url);
+const local=process.env.ORBIT_TEST_GLOBE==='local';
+const app=local?await (await import('../server.mjs')).start({host:'127.0.0.1',port:0,
+  offline:true,preloadCatalog:false,cache:'.orbital-cache/hosting-test'}):await preview();
+const browser=await chromium.launch(launchOptions);
+const errors=[], requests=[];
+try {
+  if(!local)for(const path of ['/api/catalog','/observer.json','/server.mjs','/.git/config']) {
+    assert.equal((await fetch(app.url+path)).status,404);
+  }
+  const page=await browser.newPage({viewport:{width:960,height:640},reducedMotion:'reduce'});
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{if(r.url().startsWith(app.url)&&r.status()>=400)errors.push(r.status()+' '+r.url());});
+  page.on('request',r=>{if(r.url().startsWith(app.url))requests.push(new URL(r.url()).pathname);});
+  page.on('console',m=>{if(m.type()==='error'&&!/net::ERR|403 \(Forbidden\)/.test(m.text()))console.log(m.text().slice(0,200));});
+  await page.route('**/*',r=>r.request().url().startsWith(app.url+'/')?r.continue():r.abort());
+  if(local || process.env.ORBIT_TEST_GLOBE==='1') {
+    const mode=local?'local':'static';
+    const now=Date.UTC(2026,11,22,15),publishedAt=new Date(now).toISOString();
+    await page.clock.setFixedTime(now);
+    const seed={publishedAt,fetchedAt:publishedAt,elements:[]};
+    const full={...seed,elements:[['25544','ISS',now,15.5,.001,51,40,0,0,0,0,0]]};
+    if(local){
+      await page.route('**/api/catalog',r=>r.fulfill({json:{elements:full.elements,objects:{},owners:{},sources:[],offline:true,version:now}}));
+      await page.route('**/api/config',r=>r.fulfill({json:{observer:{label:'Greenwich',latitude:51.4779,longitude:-.0015,heightKm:.046},imagery:'direct'}}));
+      await page.route('**/api/updates',r=>r.fulfill({status:204}));
+    }
+    await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{full,active:seed,labels:{objects:{},owners:{}},version:now}}));
+    await mkdir('output/static-preview',{recursive:true});
+    for(const view of ['globe','map']) {
+      await page.goto(app.url+'/?earthMemory=compact&view='+view);
+      await globeReady(page);
+      if(view==='map')await page.locator('#world-map').waitFor({timeout:15000});
+      await page.waitForTimeout(1600);
+      await page.screenshot({path:'output/static-preview/'+mode+'-'+view+'.png'});
+      assert.deepEqual(errors,[]);
+      console.log(mode+' '+view+' ready');
+    }
+  } else {
+    await page.goto(app.url+'/?view=sky');
+    await page.locator('canvas[data-propagator]').first().waitFor({state:'attached',timeout:25000});
+    await page.locator('[data-projects]:visible').first().click({timeout:5000});
+    await page.locator('#mission[open]').waitFor({timeout:10000});
+    assert.ok(requests.includes('/feeds/catalog.json'));
+    await page.evaluate(async()=>{
+      await import('/studio.mjs');
+      await import('/orbit-scene.mjs');
+      const {staticSite,reliefGrid}=await import('/site-mode.mjs');
+      if(!staticSite || (await reliefGrid('overview')).length<100000)throw Error('Relief grid not ready');
+    });
+    console.log('Static bundled catalog, sky, editor, scene modules and terrain OK');
+    await page.goto(app.url+'/404.html');
+    // Exercise the worker's actual parser and cache, including a failed
+    // provider and a second tab reopening with no provider access.
+    const old=new Date(Date.now()-72*3600000).toISOString();
+    const seed={publishedAt:old,fetchedAt:old,elements:[]};
+    const full={...seed,elements:[['25544','ISS',Date.parse(old),15.5,.001,51,40,0,0,0,0,0]]};
+    const headers={'Access-Control-Allow-Origin':'*'};
+    let downloads=0;
+    await page.evaluate(()=>caches.delete('orbital-static-feeds-v1'));
+    await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{full,active:seed,labels:{objects:{},owners:{}},version:Date.parse(old)}}));
+    await page.route('https://celestrak.org/NORAD/elements/jsonDir.php',r=>r.fulfill({headers,
+      json:[{FILE_NAME:'gp-data.csv',FILE_MTIME:new Date().toISOString().slice(0,19).replace('T',' ')+' UTC'}]}));
+    await page.route('https://celestrak.org/NORAD/elements/gp.php*',r=>{
+      downloads++;
+      return r.fulfill({headers,body:'OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY\nISS,25544,'+new Date().toISOString()+',15.5,.001,51,40,0,0'});
+    });
+    await page.evaluate(async()=>{
+      const {staticCatalog}=await import('/static-catalog.mjs');
+      const base=await staticCatalog(true);
+      const live=await staticCatalog(false,base.version);
+      if(!(live.elements[0][2]>base.elements[0][2]) || !live.sources[0].cached || live.sources[1].cached)
+        throw Error('Expected updated active catalog and cached full catalog');
+      if(await staticCatalog(false,live.version)!==null)throw Error('Unexpected duplicate update');
+      const reopened=await (await import('/static-catalog.mjs?tab=2')).staticCatalog(true);
+      if(reopened.elements[0][2]!==live.elements[0][2])throw Error('Lost cached update');
+    });
+    assert.equal(downloads,1);
+    console.log('Catalog refresh, partial outage and cached restart OK');
+    const archive=gzipSync('OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY\nHST,20580,'+new Date().toISOString()+',15.1,.001,28,40,0,0');
+    const url='/api/v1/catalog/snapshots/12345678-0000-0000-0000-123456789abc/spacetrack.csv.gz';
+    await page.route('https://aboveus.space/api/v1/catalog/manifest.json',r=>r.fulfill({headers,
+      json:{version:'test',generatedAt:new Date().toISOString(),files:[{name:'spacetrack.csv.gz',url,sha256:createHash('sha256').update(archive).digest('hex')}]}}));
+    await page.route('https://aboveus.space'+url,r=>r.fulfill({headers,body:archive}));
+    await page.route('https://celestrak.org/NORAD/elements/gp.php*',r=>{downloads++;return r.fulfill({headers,status:403});});
+    await page.route('https://celestrak.org/spacedata/*',r=>r.fulfill({headers,body:'DATE,VALUE\n2025-01-01,123'}));
+    await page.evaluate(async()=>{
+      await caches.delete('orbital-static-feeds-v1');
+      const {staticCatalog,environmentTable}=await import('/static-catalog.mjs?tab=3');
+      const live=await staticCatalog(false);
+      if(live.elements[0][0]!=='20580'||!live.sources[1].error?.includes('403'))throw Error('Archive or failure handling');
+      const store=await caches.open('orbital-static-feeds-v1');
+      if(!(await (await store.match('/feeds/cached-active')).json()).paused)throw Error('HTTP error did not pause refresh');
+      for(const key of ['space','eop'])if(!(await (await environmentTable(key)).text()).includes('123'))throw Error('Missing daily values');
+    });
+    assert.equal(downloads,2);
+    console.log('Compressed catalog integrity, provider refusal and environment tables OK');
+    const width=1380, height=3200, pixels=Buffer.alloc(width*height);
+    for(let i=0;i<pixels.length;i++)pixels[i]=i%width<700?80:220;
+    const png=await sharp(pixels,{raw:{width,height,channels:1}}).png().toBuffer();
+    const time=new Date(Date.now()-600000).toISOString();
+    const xml=['ir108','clm'].map(k=>'<Layer><Name>msg_fes:'+k+'</Name><Dimension name="time" default="'+time+'"/></Layer>').join('');
+    await page.route('https://view.eumetsat.int/**',r=>r.fulfill({
+      headers:{'Access-Control-Allow-Origin':'*'},
+      ...(r.request().url().includes('GetCapabilities')?{body:xml}:{body:png,contentType:'image/png'})
+    }));
+    await page.evaluate(async()=>{
+      const worker=new Worker('/weather-tracker.mjs',{type:'module'});
+      try {
+        const receive=msg=>new Promise((resolve,reject)=>{
+          worker.onerror=e=>reject(Error(e.message));
+          worker.onmessage=e=>resolve(e.data);
+          worker.postMessage(msg);
+        });
+        const {weather}=await receive({acquire:true});
+        if(!weather?.observations?.Meteosat)throw Error('No Meteosat observation');
+        const {raster}=await receive({...weather.tracking,compact:true,textureLimit:2048});
+        if(!raster?.coverage?.some(x=>x))throw Error('No cloud image');
+      } finally {worker.terminate();}
+      const {default:h5}=await import('/vendor/h5/hdf5_hl.js');
+      const {FS}=await h5.ready;
+      const file=new h5.File('/scan.nc','w');
+      const start=Date.UTC(2025,0,1);
+      file.create_attribute('platform_ID','G19');
+      file.create_attribute('time_coverage_start',new Date(start).toISOString());
+      file.create_attribute('time_coverage_end',new Date(start+20000).toISOString());
+      for(const name of ['lat','lon','quality_flag','time_offset_of_first_event','time_offset_of_last_event','area','energy']){
+        file.create_dataset({name:'flash_'+name,data:[12]});
+      }
+      file.close();
+      const {decodeFlashes}=await import('/lightning.mjs');
+      const scan=await decodeFlashes(FS.readFile('/scan.nc'),19,start);
+      if(scan.lat[0]!==12)throw Error('Missing flash');
+    });
+    console.log('Browser weather worker, cloud raster and HDF5 lightning decoder OK');
+  }
+  if(!local)assert.deepEqual(requests.filter(p=>/^\/(api|orbit-tiles|orbit-weather)\//.test(p)),[]);
+  assert.deepEqual(errors,[]);
+} catch(e) {console.error(errors.slice(0,6),requests.slice(-8));throw e;}
+finally {await browser.close();await app.close();}

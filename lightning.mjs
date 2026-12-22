@@ -17,7 +17,7 @@ function granulePrefix(id, time) {
 }
 
 async function download(url, limit) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(6500), redirect: 'error' });
+  const response = await fetch(url, { signal: AbortSignal.timeout(6500), redirect: 'error',credentials:'omit',referrerPolicy:'no-referrer' });
   if (!response.ok || Number(response.headers.get('content-length')) > limit) throw Error('GLM download unavailable');
   const pieces = [];
   let length = 0;
@@ -26,7 +26,10 @@ async function download(url, limit) {
     if (length > limit) throw Error('Unexpected GLM response size');
     pieces.push(chunk);
   }
-  return Buffer.concat(pieces);
+  const bytes=new Uint8Array(length);
+  let offset=0;
+  for(const piece of pieces){bytes.set(piece,offset);offset+=piece.length;}
+  return bytes;
 }
 
 // Extract only NOAA's NetCDF columns and packing metadata. Keep all rows,
@@ -45,7 +48,7 @@ function column(file, name) {
 }
 
 export async function decodeFlashes(bytes, id, start) {
-  if (bytes.length < 8 || bytes.readBigUInt64BE() !== 0x894844460d0a1a0an) throw Error('Invalid GLM file');
+  if (bytes.length < 8 || new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getBigUint64(0) !== 0x894844460d0a1a0an) throw Error('Invalid GLM file');
   const { default: h5 } = await import('h5wasm');
   const { FS } = await h5.ready;
   // Use the isolated in-memory filesystem. All HDF5 operations below are synchronous.
@@ -82,7 +85,7 @@ async function collect(id, starts, cache) {
   const listing = new URL(bucket(id));
   listing.search = new URLSearchParams({ 'list-type': '2', prefix: 'GLM-L2-LCFA/',
     'start-after': granulePrefix(id, needed[0]), 'max-keys': '12' });
-  const xml = (await download(listing, 75000)).toString();
+  const xml = new TextDecoder().decode(await download(listing, 75000));
   const keys = [...xml.matchAll(/<Key>(GLM-L2-LCFA\/[0-9/]+\/OR_GLM-L2-LCFA_G\d{2}_s\d{14}_e\d{14}_c\d{14}\.nc)<\/Key>/g)].map(m => m[1]);
   const queue = needed.reverse().map(start => ({ start, key: keys.find(k => k.startsWith(granulePrefix(id, start))) }))
     .filter(entry => entry.key);

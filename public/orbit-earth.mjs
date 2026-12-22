@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {staticSite} from './site-mode.mjs';
 import { createTerrain, terrainSampling } from './orbit-terrain.mjs';
 import { createRelief, reliefLighting } from './orbit-relief.mjs';
 import { createMoon } from './orbit-moon.mjs';
@@ -1312,7 +1313,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         tracker = null;
         resolve(null);
       };
-      const timeout = setTimeout(stop, 90000);
+      const timeout = setTimeout(stop, tracking.acquire ? 180000 : 90000);
       try {
         tracker ??= new Worker(new URL('./weather-tracker.mjs', import.meta.url), { type: 'module' });
         tracker.onerror = tracker.onmessageerror = stop;
@@ -1363,10 +1364,16 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
     const quality = compact ? 'small' : 'large';
     nextCheck = now + 60000;
     checking = (async () => {
-      const response = await fetch(`/api/weather?quality=${quality}`, { signal: AbortSignal.timeout(18000) });
-      if (!response.ok) throw new Error('Weather feed unavailable');
-      const latest = await response.json();
-      latest.serverTime += (Number(response.headers?.get('age')) || 0)*1000;
+      let latest;
+      if (staticSite) {
+        latest = (await trackClouds({acquire:true}))?.weather;
+        if (!latest) throw Error('Browser cloud acquisition unavailable');
+      } else {
+        const response = await fetch(`/api/weather?quality=${quality}`, { signal: AbortSignal.timeout(18000) });
+        if (!response.ok) throw Error('Weather feed unavailable');
+        latest = await response.json();
+        latest.serverTime += (Number(response.headers?.get('age')) || 0)*1000;
+      }
       latest.receivedAt = performance.now();
       if (latest.refreshing) nextCheck = now + 8000;
       if (!latest.revision) {

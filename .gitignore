@@ -2,6 +2,7 @@ node_modules/
 .npm-cache/
 .orbital-cache/
 .orbital-release/
+.orbital-static/
 output/
 observer.json
 lan.local.txt

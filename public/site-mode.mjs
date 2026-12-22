@@ -1,0 +1,13 @@
+// Replaced by the file-only build. No hostname or network probes.
+export const staticSite = false;
+
+export async function reliefGrid(key,options) {
+  const response=await fetch('/orbit-relief/'+key+(staticSite?'.bin.gz':''),options);
+  if(!response.ok)throw Error('Missing elevation grid '+key);
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(staticSite && bytes[0]===31 && bytes[1]===139){
+    const raw=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(raw).arrayBuffer());
+  }
+  return bytes;
+}

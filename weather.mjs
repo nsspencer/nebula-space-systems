@@ -2,37 +2,13 @@ import { Worker } from 'node:worker_threads';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { CLOUD_REGIONS } from './public/orbit-imagery.mjs';
+import {liveCloudTime, latestRegionalTime, cloudStatus} from './public/cloud-times.mjs';
+export {liveCloudTime,cloudStatus};
 
 const MINUTE = 60000;
 const GLOBAL_CHECK = 5 * MINUTE;
 const REGIONAL_CHECK = 10 * MINUTE;
 const sizes = { small: '4096x2048', large: '8192x4096' };
-const gibs = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
-
-const isoSecond = time => new Date(Math.floor(time / 1000) * 1000).toISOString().replace('.000', '');
-
-export function liveCloudTime(value, time = Date.now()) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d0:00Z$/.test(value ?? '')) return false;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) && isoSecond(parsed) === value && time - parsed >= 0 && time - parsed <= 4 * 60 * MINUTE;
-}
-
-async function latestRegionalTime(product, now) {
-  const window = `${isoSecond(now - 4 * 60 * MINUTE)}--${isoSecond(now)}`;
-  const response = await fetch(`${gibs}/1.0.0/${product}/default/1km/all/${window}.xml`, {
-    signal: AbortSignal.timeout(6500),
-  });
-  if (!response.ok) throw new Error(`GIBS cloud timing HTTP ${response.status}`);
-  const data = await response.text();
-  let latest = '';
-  for (const value of data.match(/<Domain>([^<]*)<\/Domain>/)?.[1].split(',') ?? []) {
-    // A range contains start/end/cadence. A single entry is itself the observation time.
-    const [start, end] = value.trim().split('/');
-    const time = end ?? start;
-    if (time > latest && liveCloudTime(time, now)) latest = time;
-  }
-  return latest || null;
-}
 
 function jpegSize(bytes) {
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return '';
@@ -66,11 +42,6 @@ function assemble(directory, known, weatherLimit) {
   });
 }
 
-export function cloudStatus(observations, now, offline) {
-  const times = Object.values(observations ?? {});
-  if (offline || !times.length || times.some(t => !Number.isFinite(t) || t > now || now - t >= 60 * MINUTE)) return 'cached';
-  return times.length === 5 ? 'live' : 'partial';
-}
 
 export async function createWeather(cache, offline, storeAtomically, weatherLimit=0) {
   const directory = join(cache, 'weather');

@@ -37,6 +37,7 @@ for(const [path,[file,type]] of entries) {
   let bytes = await readFile(src);
   if (/^text\/(?:html|css|javascript)/.test(type) && !file.startsWith('node_modules/')) {
     bytes = Buffer.from(rewrite(bytes.toString()));
+    if (path === '/weather-tracker.mjs') bytes = Buffer.from(bytes.toString().replace('../cloud-motion.mjs','./cloud-motion.mjs'));
   }
   await writeFile(dest,bytes);
   if (bytes.length < 512) continue;

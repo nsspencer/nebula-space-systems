@@ -2,6 +2,7 @@
 // tiles. Each cell has 600 samples plus an apron on each edge. The blue
 // channel stores a quantized nonnegative height, in steps of 32 m.
 import {RAD} from './component-math.mjs';
+import {reliefGrid} from './site-mode.mjs';
 import {pairedProfile,interpolateProfile} from './instrument-math.mjs';
 const radius=6371.0088;
 const tile=(lat,lon)=>[Math.min(17,Math.floor((90-lat)/10)),Math.floor((lon+180)/10)];
@@ -142,9 +143,7 @@ export function inspectPathLimits(project,g,source){
   return rows;
 }
 export async function terrainHorizon(point,load=async key=>{
-  const r=await fetch('/orbit-relief/'+key,{signal:AbortSignal.timeout(20000)});
-  if(!r.ok)throw new Error('Missing local elevation data for '+key+'.');
-  return new Uint8Array(await r.arrayBuffer());
+  return reliefGrid(key,{signal:AbortSignal.timeout(20000)});
 }){
   const {latitude,longitude,heightKm=0}=point;
   const lat=latitude*RAD,lon=longitude*RAD;

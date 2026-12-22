@@ -1,5 +1,7 @@
 # Orbital Field hosting
 
+For a website served entirely as files, use [the static build](STATIC.md). This guide covers the separate Node service with shared feed ingestion, caching and server-sent updates.
+
 ## Preview without a public host
 
 Use Node 24 (or Node 22.18+) from the repository root. Local development still uses `npm start`. The LAN command and optional tile proxy are unchanged. Nothing in this guide calls a hosting API.

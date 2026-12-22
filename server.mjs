@@ -8,7 +8,8 @@ import { networkInterfaces } from 'node:os';
 import { createGzip, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
-import { catalogInputs, mergeElements, parseElements } from './elements.mjs';
+import { mergeElements, parseElements } from './elements.mjs';
+import { catalogRecords } from './catalog-records.mjs';
 import { tileArgs, tileSource } from './public/orbit-imagery.mjs';
 import { createWeather, liveCloudTime } from './weather.mjs';
 import { createLightning } from './lightning.mjs';
@@ -146,6 +147,7 @@ export const assets = new Map([
   ['/orbit-imagery.mjs', ['public/orbit-imagery.mjs', 'text/javascript; charset=utf-8']],
   ['/earth-tiles.mjs', ['public/earth-tiles.mjs', 'text/javascript; charset=utf-8']],
   ['/catalog-delivery.mjs', ['public/catalog-delivery.mjs', 'text/javascript; charset=utf-8']],
+  ['/site-mode.mjs', ['public/site-mode.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-catalog.mjs', ['public/orbit-catalog.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-objects.mjs', ['public/orbit-objects.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit.css', ['public/orbit.css', 'text/css; charset=utf-8']],
@@ -213,7 +215,7 @@ async function request(url, headers = {}) {
   return fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'OrbitalField/1.0', ...headers }, signal: AbortSignal.timeout(120000) });
 }
 
-async function fetchFull(previous) {
+export async function fetchFull(previous) {
   const response = await request(`${aboveUs}/api/v1/catalog/manifest.json`, previous.etag ? { 'If-None-Match': previous.etag } : {});
   if (response.status === 304) return null;
   if (response.status !== 200) throw responseError(response, 'Above Us manifest');
@@ -231,7 +233,7 @@ async function fetchFull(previous) {
     publishedAt: manifest.sources?.spaceTrack?.fetchedAt ?? manifest.generatedAt, fetchedAt: new Date().toISOString() };
 }
 
-async function fetchActive(previous) {
+export async function fetchActive(previous) {
   const directory = await request(`${celesTrak}/NORAD/elements/jsonDir.php`);
   if (directory.status !== 200) throw responseError(directory, 'CelesTrak GP directory');
   const files = await directory.json();
@@ -245,7 +247,7 @@ async function fetchActive(previous) {
   return { elements: parseElements(await download.text()), version: modified, publishedAt: new Date(published).toISOString(), fetchedAt: new Date().toISOString() };
 }
 
-async function readSeeds(directory) {
+export async function readSeeds(directory) {
   const catalogs = {};
   const fullPath = join(directory, 'full-seed.csv.gz');
   const activePath = join(directory, 'active-seed.csv');
@@ -443,20 +445,8 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
   let pushQueue = Promise.resolve();
 
   function publish() {
-    const { elements, pushFallbacks } = catalogInputs(sources.full.elements, sources.active.elements, sources.push.elements);
-    const fullDetails = new Map(sources.full.elements.map(record => [record[0], record]));
-    const objects = Object.create(null);
-    for (const record of elements) {
-      const id = record[0];
-      const full = fullDetails.get(id);
-      const [owner, type, purposes] = labels.objects[id] ?? [];
-      objects[id] = [owner || full?.[13] || '', type || full?.[12] || '', purposes ?? [], full?.[14] || ''];
-    }
-    const metadata = Object.entries(sources).filter(([key, source]) => key !== 'push' || source.elements.length).map(([key, source]) => ({
-      key, label: source.label, count: source.elements.length, publishedAt: source.publishedAt, error: source.error,
-    }));
     version += 1;
-    snapshots.publish({ elements, pushFallbacks, objects, owners: labels.owners, labelsDate: labels.generatedAt, sources: metadata, offline, version }, production);
+    snapshots.publish(catalogRecords(sources,labels,offline,version),production);
     for (const client of listeners) if (!client.write(`event: catalog\ndata: ${version}\n\n`)) client.destroy();
   }
   publish();
