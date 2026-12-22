@@ -1,5 +1,16 @@
 // Replaced by the file-only build. No hostname or network probes.
 export const staticSite = false;
+export const feedOrigin = '';
+
+export async function launchSites(){
+  if(feedOrigin){
+    const sites=await (await import('./published-feeds.mjs')).published('sites');
+    if(sites)return sites.value;
+  }
+  const response=await fetch('/orbit-assets/spaceports/sites.geojson');
+  if(!response.ok)throw Error('Missing spaceport catalog');
+  return response.json();
+}
 
 export async function reliefGrid(key,options) {
   const response=await fetch('/orbit-relief/'+key+(staticSite?'.bin.gz':''),options);

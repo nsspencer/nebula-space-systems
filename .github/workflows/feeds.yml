@@ -1,0 +1,46 @@
+name: Orbital Field data refresh
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      resume:
+        description: Resume a paused source only after reviewing the refusal
+        required: false
+        type: choice
+        options: [none, celestrak, spacetrack]
+        default: none
+permissions:
+  contents: read
+concurrency:
+  group: orbital-data
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.ORBIT_PUBLISH == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: hosting/tools
+      - name: Refresh validated R2 snapshots
+        env:
+          ORBIT_PUBLISH: ${{ vars.ORBIT_PUBLISH }}
+          ORBIT_DATA_REVIEWED: ${{ vars.ORBIT_DATA_REVIEWED }}
+          ORBIT_RESUME: ${{ inputs.resume != 'none' && inputs.resume || '' }}
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
+          R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SPACE_TRACK_IDENTITY: ${{ secrets.SPACE_TRACK_IDENTITY }}
+          SPACE_TRACK_PASSWORD: ${{ secrets.SPACE_TRACK_PASSWORD }}
+        run: node hosting/publish.mjs --publish

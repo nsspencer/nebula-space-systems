@@ -6,7 +6,7 @@ import {extname,join} from 'node:path';
 import {once} from 'node:events';
 import {pipeline} from 'node:stream/promises';
 
-export async function preview(port=0) {
+export async function preview(port=0,root='.orbital-static') {
   const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html',
     '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.jpg':'image/jpeg',
     '.png':'image/png','.glb':'model/gltf-binary','.gz':'application/gzip','.svg':'image/svg+xml'};
@@ -15,7 +15,7 @@ export async function preview(port=0) {
     if(!/^\/[a-zA-Z0-9_.\/-]*$/.test(path)||path.includes('..')||!['HEAD','GET'].includes(req.method)){
       res.writeHead(400);res.end();return;
     }
-    const file=join('.orbital-static',path==='/'?'index.html':path);
+    const file=join(root,path==='/'?'index.html':path);
     try{
       const info=await stat(file);
       if(!info.isFile())throw Error();

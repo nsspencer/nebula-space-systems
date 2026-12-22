@@ -6,10 +6,17 @@ import {dirname,join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 
-const root='.orbital-static';
+const root=process.argv.includes('--publisher-test')?'.orbital-cache/publisher-preview':'.orbital-static';
+const feedOrigin=process.env.ORBIT_FEED_ORIGIN||'';
+if(feedOrigin){
+  const url=new URL(feedOrigin);
+  if(url.origin!==feedOrigin || (url.protocol!=='https:' && !(url.protocol==='http:'&&url.hostname==='127.0.0.1')))
+    throw Error('ORBIT_FEED_ORIGIN must be a bare HTTPS origin without a trailing slash');
+  if(process.argv.includes('--refresh'))throw Error('Published builds use the scheduled publisher for refreshes');
+}
 const files=new Map();
 for(const [url,[src]] of assets)files.set(url==='/'?'index.html':url.slice(1),src.replace(/^output\//,'examples/bundled/'));
-for(const name of ['static-catalog','static-weather','cloud-sources','cloud-times'])files.set(name+'.mjs','public/'+name+'.mjs');
+for(const name of ['static-catalog','static-weather','cloud-sources','cloud-times','published-feeds'])files.set(name+'.mjs','public/'+name+'.mjs');
 for(const file of ['catalog-records.mjs','elements.mjs','lightning.mjs'])files.set(file,file);
 for(const file of await readdir('public/orbit-assets/relief')){
   if(/^(overview|\d+-\d+)\.bin\.gz$/.test(file))files.set('orbit-relief/'+file,'public/orbit-assets/relief/'+file);
@@ -73,7 +80,8 @@ for(const [name,source] of files){
     const [from,to]=transforms[name];
     const text=await readFile(source,'utf8');
     if(!text.includes(from))throw Error('Build input changed: '+source);
-    await writeFile(dest,text.replace(from,to));
+    const result=text.replace(from,to);
+    await writeFile(dest,name==='site-mode.mjs'?result.replace("feedOrigin = ''","feedOrigin = "+JSON.stringify(feedOrigin)):result);
   }else await copyFile(source,dest);
 }
 for(const [file,body] of generated){

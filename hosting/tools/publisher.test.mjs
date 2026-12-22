@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
+import {readFileSync} from 'node:fs';
+import {parse} from 'yaml';
+import {fixture} from './fixture.mjs';
+import {preflight} from '../preflight.mjs';
+import {buckets} from './r2.mjs';
+
+const asset=(f,key)=>JSON.parse(gunzipSync(f.files.get('/public-data/feeds/blobs/'+f.head().files[key].sha256+'.gz').body));
+const state='/private-data/publisher/state.json';
+const calls=(f,path)=>f.requests.filter(url=>url.includes(path)).length;
+const first=async f=>assert.deepEqual((await f.run()).issues,[]);
+
+test('only reviewed, explicitly enabled main jobs can write, no data publish on push',()=>{
+  const workflow=name=>parse(readFileSync('.github/workflows/'+name+'.yml','utf8'));
+  const feeds=workflow('feeds'),app=workflow('production');
+  assert.deepEqual(Object.keys(feeds.on),['schedule','workflow_dispatch']);
+  assert.equal(feeds.on.schedule[0].cron,'17 * * * *');
+  for(const w of [feeds,app]){
+    assert.deepEqual(w.permissions,{contents:'read'});
+    assert.equal(w.concurrency['cancel-in-progress'],false);
+  }
+  const node=app.jobs.verify.steps.at(-1),pages=app.jobs.pages,data=feeds.jobs.publish;
+  for(const [job,flag] of [[data,'PUBLISH'],[pages,'PAGES'],[node,'DEPLOY']]){
+    assert.ok(job.if.includes("vars.ORBIT_"+flag+" == 'enabled'"));
+    assert.match(job.if,/vars.ORBIT_DATA_REVIEWED == 'yes'/);
+    assert.match(job.if,/github.ref == 'refs\/heads\/main'/);
+    if(job!==data)assert.ok(job.if.includes("!contains(github.event.head_commit.message, '[no deploy]')"));
+  }
+  assert.equal(pages.needs,'verify');
+  assert.ok(data['timeout-minutes']<30);
+  for(const job of [data,app.jobs.verify,pages]){
+    assert.doesNotMatch(JSON.stringify(job.steps.slice(0,-1)),/secrets\./);
+  }
+  assert.throws(()=>buckets({}),/distinct/);
+});
+
+test('signed publication, source schedules across runners, 304, no unchanged uploads and seven-day cleanup',async()=>{
+  const f=fixture();
+  await first(f);
+  assert.equal(f.head().sequence,1);
+  assert.deepEqual(asset(f,'catalog').labels.objects[25544],['US','payload',['Science']]);
+  assert.equal(asset(f,'sites').features[0].properties.attempts,1);
+  assert.equal(asset(f,'provenance').version,'v1');
+  const old='/public-data/feeds/blobs/'+f.head().files.catalog.sha256+'.gz';
+  for(const k of f.files.keys())assert.match(k,/^\/(public-data\/feeds\/|private-data\/publisher\/)/);
+  assert.equal(f.files.get(old).headers['cache-control'],'public, max-age=31536000, immutable');
+  f.requests.length=0;f.operations.length=0;
+  assert.equal((await f.run()).changed,false);
+  assert.equal(f.requests.length,0);
+  assert.ok(!f.operations.some(([op,k])=>k.startsWith('/public-data')&&op!=='GET'));
+  f.advance(2);
+  await first(f);
+  assert.equal(calls(f,'gp.php'),0);
+  assert.equal(calls(f,'manifest.json'),1);
+  assert.equal(calls(f,'Last5Years'),0);
+  f.advance(1);f.epoch=f.time;
+  await first(f);
+  assert.equal(calls(f,'Last5Years'),1);
+  assert.equal(f.head().sequence,2);
+  assert.ok(f.files.has(old));
+  f.advance(24*7);
+  await first(f);
+  assert.ok(!f.files.has(old));
+  assert.equal(calls(f,'launch.tsv'),0);
+  assert.equal(calls(f,'active.tsv'),1);
+  assert.equal(calls(f,'EOP-'),1);
+  assert.equal(f.head().sequence,2);
+});
+
+test('CelesTrak refusal is durable, never leaks the body, manual resume respects the prior reservation',async()=>{
+  const f=fixture();
+  f.respond=url=>url.includes('gp.php')?new Response('private diagnostic',{status:403}):null;
+  assert.match((await f.run()).issues.join(),/paused.*403/);
+  assert.doesNotMatch(JSON.stringify(f.ledger()),/private diagnostic/);
+  assert.equal(calls(f,'Last5Years'),0);
+  f.advance(4);f.respond=null;
+  assert.ok((await f.run()).issues.length);
+  assert.equal(calls(f,'gp.php'),1);
+  assert.equal((await f.run({resume:'celestrak'})).changed,true);
+  assert.equal(calls(f,'gp.php'),2);
+  f.advance(2);f.epoch=f.time;
+  f.respond=url=>url.includes('gp.php')?new Response(null,{status:403}):null;
+  await f.run();
+  await f.run({resume:'celestrak'});
+  assert.equal(calls(f,'gp.php'),3);
+  assert.equal(f.head().sequence,1);
+});
+
+test('partial or bad initial downloads cannot become a release on retry',async()=>{
+  const f=fixture();
+  f.respond=url=>url.includes('SW-')?new Response('invalid'):null;
+  assert.match((await f.run()).issues.join(),/columns/);
+  assert.equal((await f.run()).changed,false);
+  assert.equal(f.files.has('/public-data/feeds/revision.json'),false);
+  f.advance(3);f.respond=null;
+  await first(f);
+  f.advance(2);f.epoch=f.time;
+  f.respond=url=>url.includes('gp.php')?new Response('invalid'):null;
+  assert.ok((await f.run()).issues.length);
+  assert.equal(f.head().sequence,1);
+});
+
+test('failed head write preserves old release, staged snapshots recover without duplicate fetch',async()=>{
+  const f=fixture();
+  await first(f);
+  f.advance(2);f.epoch=f.time;
+  f.fail=(method,key)=>method==='PUT'&&key.endsWith('revision.json');
+  await assert.rejects(f.run(),/503/);
+  assert.equal(f.head().sequence,1);
+  f.requests.length=0;f.fail=null;
+  await first(f);
+  assert.equal(f.head().sequence,2);
+  assert.equal(f.requests.length,0);
+  f.files.delete(state);
+  for(let i=0;i<2;i++)await assert.rejects(f.run(),/ledger/);
+  assert.equal(f.requests.length,0);
+});
+
+test('two concurrent cold starts permit only one writer and one Active request',async()=>{
+  const f=fixture();
+  const results=await Promise.allSettled([f.run(),f.run()]);
+  const failures=results.filter(r=>r.status==='rejected');
+  assert.equal(failures.length,1);
+  assert.match(failures[0].reason.message,/412|already running/);
+  assert.equal(calls(f,'gp.php'),1);
+});
+
+test('optional direct Space-Track login is private and never redirects or falls back on refusal',async()=>{
+  const f=fixture();
+  const credentials={identity:'fake-login',password:'fake-secret'};
+  f.respond=(url,o)=>{
+    if(o.body){
+      assert.equal(url,'https://www.space-track.org/ajaxauth/login');
+      assert.equal(o.redirect,'manual');
+      assert.equal(o.body.get('password'),credentials.password);
+    }
+  };
+  assert.deepEqual((await f.run({credentials})).issues,[]);
+  assert.equal(asset(f,'catalog').full.provider,'space-track');
+  for(const [key,obj] of f.files)assert.doesNotMatch((key.endsWith('.gz')?gunzipSync(obj.body):obj.body).toString(),/fake-login|fake-secret/);
+  f.advance(2);
+  f.respond=url=>url.endsWith('/login')?new Response(null,{status:302}):null;
+  assert.match((await f.run({credentials})).issues.join(),/paused/);
+  assert.equal(calls(f,'aboveus.space'),0);
+});
+
+test('public preflight checks actual cross-origin headers and every blob, including provenance',async()=>{
+  const f=fixture();
+  await first(f);
+  const server=await f.serve();
+  const check=()=>preflight(server.url,'https://app.example.org',{local:true});
+  try{
+    assert.equal(await check(),1);
+    f.cors='https://wrong.example.org';
+    await assert.rejects(check(),/CORS/);
+    f.cors='*';f.corrupt=true;
+    await assert.rejects(check(),/integrity/);
+    await assert.rejects(preflight(server.url,'https://app.example.org'),/HTTPS/);
+  }finally{await server.close();}
+});

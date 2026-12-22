@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {launchSites} from './site-mode.mjs';
 import { globeRotation, orbitControl } from './orbit-camera.mjs';
 
 const base = '/orbit-assets/spaceports/';
@@ -236,9 +237,7 @@ function vegetation() {
 }
 
 export async function createSpaceports(deselect, center) {
-  const response = await fetch(base+'sites.geojson');
-  if (!response.ok) throw Error('Missing spaceport catalog');
-  const catalog = await response.json();
+  const catalog = await launchSites();
   const get = id => document.getElementById('site-'+id);
   const pins = get('pins'), directory = get('directory'), browser = get('browser');
   const results = get('results'), query = get('query'), type = get('type'), era = get('era');

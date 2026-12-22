@@ -244,9 +244,8 @@ export function vehicleEditor(host, { record, project, site, onSave, cancel, say
   const sequence = createSequenceEditor(el('sequence'), {previous:custom?.sequence,previousForces:custom?.forces,build,refresh:update,project,fillDefinition});
   let sites;
   const loadSites = async () => {
-    const response = await fetch('/orbit-assets/spaceports/sites.geojson');
-    if (!response.ok) throw new Error('Launch sites unavailable.');
-    sites = (await response.json()).features.map(({geometry,properties})=>({
+    const {launchSites}=await import('./site-mode.mjs');
+    sites = (await launchSites()).features.map(({geometry,properties})=>({
       id:properties.id,label:properties.name,longitude:geometry.coordinates[0],latitude:geometry.coordinates[1],
     })).sort((a,b)=>a.label.localeCompare(b.label));
     f.site.replaceChildren(...sites.map(s => new Option(s.label,s.id)));

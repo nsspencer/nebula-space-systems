@@ -217,6 +217,7 @@ export function createForceEditor(host, { previous, build, epoch, refresh, proje
         tables[key] = rows;
         if(key==='eop')field('iau').checked=true;
         describe(key);
+        if(response?.headers.get('x-orbit-source')==='cached')span.textContent+=' · Cached snapshot';
         refresh();
       } catch (error) {
         describe(key);

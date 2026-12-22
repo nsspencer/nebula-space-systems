@@ -63,37 +63,43 @@ export async function refreshActive(cache,seed,request,{now=Date.now,store}={}){
     const poll=await read(path('active-poll'));
     const disk=await read(path('active'));
     const previous=disk && (!seed?.elements?.length || Date.parse(disk.publishedAt)>=Date.parse(seed.publishedAt)) ? disk : seed;
-    if(poll?.paused)throw Object.assign(Error(poll.paused),{paused:true});
-    let next=Math.max(poll?.next||0,previous?.next||0,(Date.parse(previous?.fetchedAt)||0)+2*hour);
-    if(next>now())return {source:previous,next};
-    next=now()+hour;
-    await store('active-poll',{next});
-    try{
-      const directory=await checked(await request(base+'jsonDir.php'),'GP directory');
-      const version=(await directory.json()).find(row=>row.FILE_NAME==='gp-data.csv')?.FILE_MTIME;
-      const stamp=publication(version);
-      if(!Number.isFinite(stamp))throw Error('Missing CelesTrak GP publication time');
-      if(version===previous?.version || stamp<=Date.parse(previous?.publishedAt))return {source:previous,next};
-      // Reserve the full interval before reading the CSV, including if the
-      // process exits after the provider counted the download.
-      next=now()+2*hour;
-      await store('active-poll',{next});
-      const response=await checked(await request(base+'gp.php?GROUP=active&FORMAT=csv'),'Active');
-      const elements=parseElements(await response.text());
-      const fetched=now();
-      next=fetched+2*hour;
-      const source={elements,version,publishedAt:new Date(stamp).toISOString(),fetchedAt:new Date(fetched).toISOString(),next};
-      await store('active',source);
-      return {source,next};
-    }catch(error){
-      if(error.status){
-        error.paused=true;
-        await store('active-poll',{next,paused:error.message});
-      }
-      throw error;
-    }
+    return await pollActive(previous,poll,request,store,now);
   }finally{
     await handle.close();
     await fs.unlink(lock);
+  }
+}
+
+// The R2 publisher uses the same reservation and refusal rules, with an
+// object-store lease instead of the LAN file lock.
+export async function pollActive(previous,poll,request,store,now=Date.now){
+  if(poll?.paused)throw Object.assign(Error(poll.paused),{paused:true});
+  let next=Math.max(poll?.next||0,previous?.next||0,(Date.parse(previous?.fetchedAt)||0)+2*hour);
+  if(next>now())return {source:previous,next};
+  next=now()+hour;
+  await store('active-poll',{next});
+  try{
+    const directory=await checked(await request(base+'jsonDir.php'),'GP directory');
+    const version=(await directory.json()).find(row=>row.FILE_NAME==='gp-data.csv')?.FILE_MTIME;
+    const stamp=publication(version);
+    if(!Number.isFinite(stamp))throw Error('Missing CelesTrak GP publication time');
+    if(version===previous?.version || stamp<=Date.parse(previous?.publishedAt))return {source:previous,next};
+    // Reserve the full interval before reading the CSV, including if the
+    // process exits after the provider counted the download.
+    next=now()+2*hour;
+    await store('active-poll',{next});
+    const response=await checked(await request(base+'gp.php?GROUP=active&FORMAT=csv'),'Active');
+    const elements=parseElements(await response.text());
+    const fetched=now();
+    next=fetched+2*hour;
+    const source={elements,version,publishedAt:new Date(stamp).toISOString(),fetchedAt:new Date(fetched).toISOString(),next};
+    await store('active',source);
+    return {source,next};
+  }catch(error){
+    if(error.status){
+      error.paused=true;
+      await store('active-poll',{next,paused:error.message});
+    }
+    throw error;
   }
 }

@@ -21,12 +21,18 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: hosting/tools
       - run: npm run build:production
       - run: npm run build:static
       - run: bash -n hosting/receive.sh
       - run: node --test --test-concurrency=1 tests/hosting.test.mjs tests/earth-tiles.test.mjs tests/observations.test.mjs tests/performance.test.mjs tests/ground-map.test.mjs tests/observer.test.mjs tests/cloud-coverage.test.mjs tests/cloud-motion.test.mjs tests/globe.test.mjs tests/orbit-lighting.test.mjs tests/spacecraft.test.mjs
       - run: node tests/hosting.browser.mjs
       - run: npm run test:static
+      - run: npm run test:publisher
+      - name: Check hosting target
+        if: vars.ORBIT_DEPLOY == 'enabled' && vars.ORBIT_PAGES == 'enabled'
+        run: exit 1
       - name: Send verified release to the restricted receiver
         if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[no deploy]') && vars.ORBIT_DEPLOY == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes'
         env:
@@ -41,5 +47,38 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/orbit.key" "$RUNNER_TEMP/orbit.hosts"' EXIT
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/orbit.key"
           printf '%s\n' "$HOST_KEY" > "$RUNNER_TEMP/orbit.hosts"
-          tar -czf - package.json package-lock.json server.mjs elements.mjs catalog-records.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
+          tar --exclude=hosting/tools/node_modules -czf - package.json package-lock.json server.mjs elements.mjs catalog-records.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
             ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/orbit.hosts" -i "$RUNNER_TEMP/orbit.key" "orbit-deploy@$HOST" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+  pages:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[no deploy]') && vars.ORBIT_PAGES == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes' && vars.ORBIT_DEPLOY != 'enabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: hosting/tools
+      - name: Check public feeds and build the static app
+        env:
+          ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
+          ORBIT_SITE_ORIGIN: ${{ vars.ORBIT_SITE_ORIGIN }}
+        run: |
+          node hosting/preflight.mjs
+          npm run build:static
+      - name: Upload verified site to Cloudflare Pages
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.ORBIT_PAGES_PROJECT }}
+        run: |
+          set -euo pipefail
+          [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]+$ && -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]
+          node hosting/tools/node_modules/wrangler/bin/wrangler.js pages deploy .orbital-static --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"

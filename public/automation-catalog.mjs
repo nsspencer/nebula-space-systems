@@ -69,7 +69,7 @@ function metadata(feed,observed,sha256,total,facets){
     const publishedAt=typeof s.publishedAt==='string'?Date.parse(s.publishedAt):s.publishedAt;
     return {name:String(s.label??s.key??'').slice(0,140),cached:!!s.error||!!s.cached,publishedAt:Number.isFinite(publishedAt)?publishedAt:null};
   });
-  return {origin:staticSite?'/feeds/catalog.json':'/api/catalog',observed,sha256,version:String(feed.version??''),offline:feed.offline===true,
+  return {origin:staticSite?(feed.origin??'/feeds/catalog.json'):'/api/catalog',observed,sha256,version:String(feed.version??''),offline:feed.offline===true,
     rejectedPushes:feed.rejectedPushes??0,feeds,total,facets};
 }
 async function localFeed(){

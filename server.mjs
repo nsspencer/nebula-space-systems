@@ -227,8 +227,8 @@ async function request(url, headers = {}) {
   return fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'OrbitalField/1.0', ...headers }, signal: AbortSignal.timeout(120000) });
 }
 
-export async function fetchFull(previous) {
-  const response = await request(`${aboveUs}/api/v1/catalog/manifest.json`, previous.etag ? { 'If-None-Match': previous.etag } : {});
+export async function fetchFull(previous, load=request) {
+  const response = await load(`${aboveUs}/api/v1/catalog/manifest.json`, previous.etag ? { 'If-None-Match': previous.etag } : {});
   if (response.status === 304) return null;
   if (response.status !== 200) throw responseError(response, 'Above Us manifest');
   const manifest = await response.json();
@@ -237,7 +237,7 @@ export async function fetchFull(previous) {
   if (!/^\/api\/v1\/catalog\/snapshots\/[0-9a-f-]{36}\/spacetrack\.csv\.gz$/.test(archive?.url ?? '') || !/^[a-f0-9]{64}$/.test(archive?.sha256 ?? '')) {
     throw new Error('The Above Us manifest did not contain a valid Space-Track download');
   }
-  const download = await request(aboveUs + archive.url);
+  const download = await load(aboveUs + archive.url);
   if (download.status !== 200) throw responseError(download, 'Above Us catalog');
   const gzip = Buffer.from(await download.arrayBuffer());
   if (digest(gzip) !== archive.sha256) throw new Error('Space-Track archive checksum mismatch');

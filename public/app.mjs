@@ -604,7 +604,7 @@ function describeCatalog() {
   write('feed-label', names.join(' / ') || 'ORBITAL ELEMENTS');
   write('feed-detail', (metadata.cached ? 'Cached · ' : '') + (when.join(' · ') || 'Waiting for catalog'));
   const errors = metadata.sources.map(source => source.error).filter(Boolean);
-  document.querySelector('.source').title = ['Space-Track data provided via Above Us. Dates are UTC.', ...errors].join(' ');
+  document.querySelector('.source').title = [(full?.label||'Space-Track')+'. Dates are UTC.', ...errors].join(' ');
   if (errors.length && !staticSite) el('feed-detail').textContent += ' · Cached';
   if (metadata.rejectedPushes) el('feed-detail').textContent += ' · Skipped pushes ' + metadata.rejectedPushes;
 }

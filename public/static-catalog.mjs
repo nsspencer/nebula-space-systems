@@ -1,13 +1,15 @@
 // Static sites have no push endpoint. Coordinate refreshes across open tabs.
 import {parseElements} from './elements.mjs';
 import {catalogRecords} from './catalog-records.mjs';
+import {feedOrigin} from './site-mode.mjs';
+import {published} from './published-feeds.mjs';
 
 const hour=3600000;
 const ttl={full:hour,space:3*hour,eop:24*hour};
 const celes='https://celestrak.org';
 const above='https://aboveus.space';
 const storage=globalThis.caches?.open('orbital-static-feeds-v1').catch(()=>null);
-let seed, revision, last;
+let seed, revision, last, remote;
 const memory=new Map();
 const path=key=>'/feeds/cached-'+key;
 async function get(url) {
@@ -73,8 +75,16 @@ async function refresh(key,base={},initial=false) {
 
 export async function staticCatalog(initial,knownVersion) {
   if(!initial && last && last.version===knownVersion && last.next>Date.now()) return null;
-  const head=await get('/feeds/revision.json').then(r=>r.json()).catch(()=>revision);
-  if(!seed || head!==revision) {
+  if(feedOrigin){
+    const next=await published('catalog',{localOnly:initial,prior:remote});
+    if(next&&(!remote||next.sequence>=remote.sequence)){
+      remote=next;
+      seed=next.value;
+      revision=next.sha256;
+    }
+  }
+  const head=feedOrigin?revision:await get('/feeds/revision.json').then(r=>r.json()).catch(()=>revision);
+  if(!seed || (!feedOrigin&&head!==revision)) {
     const data=await (await get('/feeds/catalog.json')).json();
     if(!data?.full?.elements?.length || !Array.isArray(data.active?.elements) || !data.labels?.objects ||
        !Number.isFinite(data.version)) throw Error('Invalid static catalog');
@@ -83,12 +93,12 @@ export async function staticCatalog(initial,knownVersion) {
     seed=data;
     revision=head;
   }
-  const full=await refresh('full',seed.full,initial);
+  const full=feedOrigin?seed.full:await refresh('full',seed.full,initial);
   const active=seed.active;
   seed.full=full;
-  const sources={full:{...full,label:'Space-Track via Above Us'},active:{...active,label:'CelesTrak Active'},push:{elements:[]}};
+  const sources={full:{...full,label:full.provider==='space-track'?'Space-Track GP':'Space-Track via Above Us'},active:{...active,label:'CelesTrak Active'},push:{elements:[]}};
   const version=Math.max(Date.parse(full.publishedAt),Date.parse(active.publishedAt),seed.version);
-  const stale=s=>!!s.error||Date.now()-Date.parse(s.publishedAt)>24*hour;
+  const stale=s=>!!s.error||!!feedOrigin&&(!remote||remote.cached===true)||Date.now()-Date.parse(s.publishedAt)>24*hour;
   const id=JSON.stringify([full.publishedAt,active.publishedAt,full.error,active.error,revision,stale(full),stale(active)]);
   if(last?.id!==id) {
     last={version:Math.max(version,(last?.version??0)+1),id};
@@ -96,11 +106,17 @@ export async function staticCatalog(initial,knownVersion) {
   last.next=initial?0:Date.now()+5*60000-1000;
   if(last.version===knownVersion) return null;
   const feed=catalogRecords(sources,seed.labels,false,last.version);
+  if(remote)feed.origin=feedOrigin+'/feeds/blobs/'+remote.sha256+'.gz';
   for(const source of feed.sources)source.cached=stale(source);
   return feed;
 }
 
 export async function environmentTable(key) {
+  if(feedOrigin){
+    const result=await published(key);
+    if(!result)throw Error('Published table unavailable. Import a saved CSV.');
+    return new Response(result.value,{headers:{'x-orbit-source':result.cached?'cached':'published'}});
+  }
   const result=await refresh(key);
   if(!result.body || result.error) throw Error('CelesTrak unavailable. '+(result.error??'')+' Import a saved CSV.');
   return new Response(result.body);

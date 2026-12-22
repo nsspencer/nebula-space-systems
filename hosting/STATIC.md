@@ -15,7 +15,11 @@ npm run preview:static
 
 Open [the globe](http://127.0.0.1:4180/), [the map](http://127.0.0.1:4180/?view=map) or [the sky](http://127.0.0.1:4180/?view=sky). Stop the preview with Ctrl+C. The preview reads files from `.orbital-static/` and listens only on loopback. No application API runs on that port. For the existing local application use `npm start` on port 4173. Existing LAN and offline launchers still use Node.
 
-## What changes
+## Scheduled updates
+
+For the [Pages and R2 pipeline](PIPELINE.md), a dedicated Actions workflow updates the catalog, owner and purpose labels, launch sites, Earth orientation and space weather. The site uses a fixed HTTPS feed origin. Browsers check the release pointer every five minutes while visible, verify compressed files and retain good copies. They never request CelesTrak or Above Us directly in this configuration. The packaged catalog and sites still work on a cold start without the data domain. Daily tables need one successful load or a CSV import. Weather imagery, lightning and Earth tiles keep their direct browser paths.
+
+## What changes with a standalone static build
 
 | Feature | Static behavior |
 | --- | --- |
@@ -35,7 +39,7 @@ Static mode needs a modern browser with module workers, WebGL 2, WASM, Offscreen
 2. Use `npm ci` and `npm run build:static` from the repository root. The normal build uses the tracked seeds and makes no feed requests. The output includes allowlisted assets, notices, the matching Above Us manifest, bundled examples and public inputs. The default observer is Greenwich. Private observer settings, user projects, push data, server code and cache directories are excluded.
 3. Serve **only** `.orbital-static/` at the root of its own HTTPS origin. A subdirectory or a file URL will break absolute paths. Preserve URLs, query strings, case, the custom 404 page and the rules in `_headers`. On other hosts configure the equivalent headers, especially the network restrictions for the inspection and extension workers. Serve JS and MJS as JavaScript and WASM as `application/wasm`. Enable text compression and ETag revalidation. Do not rewrite missing modules to HTML.
 4. Publish a complete directory atomically. The build rejects unexpected files, symbolic links in output and files above 25 MiB. The tested export was about 398 MB across 1,130 files, with a largest file of about 19.1 MB. This includes optional examples, models and global elevation cells loaded on demand.
-5. The repository workflow verifies both builds. It has no static publishing step. Set up a separate static host connection only after approval. A commit marked `[no deploy]` also skips the existing Node release step on push.
+5. The repository workflow verifies both builds. The optional Cloudflare Pages and Node delivery paths are mutually exclusive and disabled by default. A commit marked `[no deploy]` skips both delivery paths on push. Data refresh has separate controls.
 
 ## Data freshness and provider limits
 
