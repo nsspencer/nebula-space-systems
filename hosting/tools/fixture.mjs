@@ -6,6 +6,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {buckets} from './r2.mjs';
 import {publish} from '../publish.mjs';
+import {guardedStores} from './usage.mjs';
 
 const hour=3600000;
 const env={R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'demo',R2_SECRET_ACCESS_KEY:'test-only',
@@ -40,6 +41,11 @@ export function fixture(){
     assert.equal(request.redirect,'error');
     operations.push([method,key]);
     if(f.fail?.(method,key))return new Response(null,{status:503});
+    if(new URL(request.url).searchParams.get('list-type')==='2'){
+      const keys=[...files.keys()].filter(k=>k.startsWith(key+'/'));
+      const sizes=keys.map(k=>'<Contents><Size>'+files.get(k).body.length+'</Size></Contents>').join('');
+      return new Response(f.inventory??'<ListBucketResult><IsTruncated>false</IsTruncated><KeyCount>'+keys.length+'</KeyCount>'+sizes+'</ListBucketResult>');
+    }
     const old=files.get(key);
     if(method==='GET')return old?new Response(old.body,{headers: {...old.headers,etag:old.etag}}):new Response(null,{status:404});
     if(method==='DELETE'){files.delete(key);return new Response(null,{status:204});}
@@ -76,12 +82,13 @@ export function fixture(){
     throw Error('Unexpected provider '+url);
   }
   f.stores=()=>buckets(env,transport);
+  f.guarded=()=>guardedStores(env,buckets,transport);
   f.run=options=>publish({...f.stores(),baseline,load,now:()=>f.time,...options});
-  f.serve=async()=>{
+  f.serve=async(staticFiles)=>{
     f.publicReads=[];
     const server=createServer((req,res)=>{
       f.publicReads.push(req.url);
-      const record=files.get('/public-data'+req.url);
+      const record=staticFiles?staticFiles.get(req.url):files.get('/public-data'+req.url);
       if(!record||f.down){res.writeHead(503);res.end();return;}
       res.writeHead(200,{...record.headers,'Access-Control-Allow-Origin':f.cors});
       res.end(f.corrupt&&req.url.endsWith('.gz')?'broken':record.body);

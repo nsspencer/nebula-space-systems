@@ -99,9 +99,14 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
     }
     state.sequence=(prior?.sequence??0)+Number(changed);
     const retained=new Set([...Object.values(state.inputs).map(privatePath),...Object.values(files).map(f=>publicPath(f.sha256))]);
+    // Drain a backlog over several runs so cleanup cannot starve the
+    // checkpoint, lease release and Pages export of storage requests.
+    let deletesLeft=24;
     for(const [key,time] of Object.entries(state.retired)){
       if(!retained.has(key)){
         if(now()-time<7*day)continue;
+        if(!deletesLeft)break;
+        deletesLeft--;
         if(!/^(feeds\/blobs|publisher\/inputs)\/[a-f0-9]{64}\.gz$/.test(key))throw Error('Invalid retired object path');
         await (key.startsWith('feeds/')?publicStore:privateStore).remove(key);
       }
@@ -117,17 +122,23 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
 if(import.meta.main){
   const env=process.env;
   if(process.argv[2]!=='--publish'||env.GITHUB_ACTIONS!=='true'||env.GITHUB_REF!=='refs/heads/main'||
-     env.ORBIT_PUBLISH!=='enabled'||env.ORBIT_DATA_REVIEWED!=='yes')
+     env.ORBIT_DATA_MODE!=='scheduled'||env.ORBIT_PUBLISH!=='enabled'||env.ORBIT_DATA_REVIEWED!=='yes')
     throw Error('Remote publishing disabled. Run npm run test:publisher for local verification.');
   const {buckets}=await import('./tools/r2.mjs');
+  const {guardedStores}=await import('./tools/usage.mjs');
+  const {prepareDelivery}=await import('./feed-pages.mjs');
+  if(!env.RUNNER_TEMP||!env.GITHUB_OUTPUT||!env.ORBIT_SITE_ORIGIN||!env.ORBIT_FEED_ORIGIN)
+    throw Error('Missing Pages delivery configuration');
   const credentials=env.SPACE_TRACK_IDENTITY&&env.SPACE_TRACK_PASSWORD?
     {identity:env.SPACE_TRACK_IDENTITY,password:env.SPACE_TRACK_PASSWORD}:undefined;
   if(!credentials&&(env.SPACE_TRACK_IDENTITY||env.SPACE_TRACK_PASSWORD))throw Error('Incomplete Space-Track credentials');
-  const result=await publish({...buckets(env),credentials,resume:env.ORBIT_RESUME});
+  const stores=await guardedStores(env,buckets);
+  const result=await publish({...stores,credentials,resume:env.ORBIT_RESUME});
   console.log(result);
   for(const key of ['active','full']){
     if(Date.now()-Date.parse(result[key])>day)
       console.warn('::warning::'+key+' publication is over 24 hours old. Check source freshness.');
   }
-  if(result.issues.length)process.exitCode=1;
+  await prepareDelivery(env,stores.publicStore,result);
+  console.log('Private R2 usage including conservative write reservations',stores.usage());
 }

@@ -7,7 +7,7 @@ export function buckets(env,transport=fetch){
     R2_PUBLIC_BUCKET:pub,R2_PRIVATE_BUCKET:priv}=env;
   if(!/^[a-f0-9]{32}$/.test(account)||!accessKeyId||!secretAccessKey||
      ![pub,priv].every(n=>n && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(n))||pub===priv)
-    throw Error('Configure distinct public and private buckets and scoped R2 credentials');
+    throw Error('Configure two distinct private buckets and scoped R2 credentials');
   const client=new AwsClient({accessKeyId,secretAccessKey,service:'s3',region:'auto',retries:0});
   function bucket(name){
     async function call(key,method,body,headers={}){
@@ -25,6 +25,13 @@ export function buckets(env,transport=fetch){
       return {etag,body:Buffer.from(await response.arrayBuffer())};
     }
     return {
+      async list(){
+        const url='https://'+account+'.r2.cloudflarestorage.com/'+name+'?list-type=2&max-keys=1000';
+        const request=await client.sign(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(30000)});
+        const response=await transport(request);
+        if(response.status!==200)throw Error('R2 inventory unavailable: HTTP '+response.status);
+        return response.text();
+      },
       get:key=>call(key,'GET'),
       async put(key,bytes,{match,immutable=false}={}){
         const condition=match===null?{'if-none-match':'*'}:match?{'if-match':match}:{};

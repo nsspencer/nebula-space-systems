@@ -65,12 +65,22 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: hosting/tools
-      - name: Check public feeds and build the static app
+      - name: Build the selected static site
         env:
+          ORBIT_DATA_MODE: ${{ vars.ORBIT_DATA_MODE }}
+          ORBIT_PUBLISH: ${{ vars.ORBIT_PUBLISH }}
           ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
           ORBIT_SITE_ORIGIN: ${{ vars.ORBIT_SITE_ORIGIN }}
         run: |
-          node hosting/preflight.mjs
+          set -euo pipefail
+          case "$ORBIT_DATA_MODE" in
+            standalone)
+              [[ "$ORBIT_PUBLISH" == disabled ]]
+              unset ORBIT_FEED_ORIGIN
+              ;;
+            scheduled) node hosting/preflight.mjs ;;
+            *) echo 'Select standalone or scheduled in ORBIT_DATA_MODE'; exit 1 ;;
+          esac
           npm run build:static
       - name: Upload verified site to Cloudflare Pages
         env:

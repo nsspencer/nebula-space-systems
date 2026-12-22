@@ -11,7 +11,7 @@ export async function preflight(origin,site,{local=false}={}){
   async function get(path){
     const response=await fetch(origin+'/feeds/'+path,{headers:{Origin:site},redirect:'error',signal:AbortSignal.timeout(30000)});
     if(response.status!==200||!['*',site].includes(response.headers.get('access-control-allow-origin')))
-      throw Error('Check R2 domain, read access and CORS for '+path);
+      throw Error('Check the data Pages domain, read access and CORS for '+path);
     return response;
   }
   const revision=await get('revision.json');

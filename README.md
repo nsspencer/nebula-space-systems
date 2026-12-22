@@ -35,7 +35,7 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
 
-The optional [GitHub Actions, Cloudflare Pages and R2 pipeline](hosting/PIPELINE.md) refreshes shared orbital and environmental data independently of app releases. It needs no running application server. Publishing is disabled by default.
+The [Cloudflare Pages pipeline](hosting/PIPELINE.md) can serve the standalone app without R2. Optional scheduled GitHub Actions refresh shared orbital and environmental data using private R2 storage. Visitors download static files from Pages in both modes. Publishing is disabled by default.
 
 For a server installation, see the [production preview and hosting guide](hosting/README.md). The GitHub workflow checks both builds on main. Publishing requires explicit deployment settings and a provisioned host.
 

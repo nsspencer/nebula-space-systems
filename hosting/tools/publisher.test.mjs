@@ -16,7 +16,7 @@ test('only reviewed, explicitly enabled main jobs can write, no data publish on 
   const workflow=name=>parse(readFileSync('.github/workflows/'+name+'.yml','utf8'));
   const feeds=workflow('feeds'),app=workflow('production');
   assert.deepEqual(Object.keys(feeds.on),['schedule','workflow_dispatch']);
-  assert.equal(feeds.on.schedule[0].cron,'17 * * * *');
+  assert.equal(feeds.on.schedule[0].cron,'17 */2 * * *');
   for(const w of [feeds,app]){
     assert.deepEqual(w.permissions,{contents:'read'});
     assert.equal(w.concurrency['cancel-in-progress'],false);
@@ -29,10 +29,18 @@ test('only reviewed, explicitly enabled main jobs can write, no data publish on 
     if(job!==data)assert.ok(job.if.includes("!contains(github.event.head_commit.message, '[no deploy]')"));
   }
   assert.equal(pages.needs,'verify');
-  assert.ok(data['timeout-minutes']<30);
-  for(const job of [data,app.jobs.verify,pages]){
+  assert.equal(data['timeout-minutes'],4);
+  assert.match(data.if,/vars.ORBIT_DATA_MODE == 'scheduled'/);
+  const build=pages.steps.at(-2).run;
+  assert.match(build,/standalone\)\s+\[\[ "\$ORBIT_PUBLISH" == disabled \]\]\s+unset ORBIT_FEED_ORIGIN/);
+  assert.match(build,/scheduled\) node hosting\/preflight.mjs/);
+  for(const job of [app.jobs.verify,pages]){
     assert.doesNotMatch(JSON.stringify(job.steps.slice(0,-1)),/secrets\./);
   }
+  assert.doesNotMatch(JSON.stringify(data.steps.slice(0,-3)),/secrets\./);
+  assert.doesNotMatch(JSON.stringify(data.steps.at(-3)),/CLOUDFLARE_API_TOKEN/);
+  assert.doesNotMatch(JSON.stringify(data.steps.at(-2)),/R2_|SPACE_TRACK/);
+  assert.match(data.if,/ORBIT_FEED_PROJECT != vars.ORBIT_PAGES_PROJECT/);
   assert.throws(()=>buckets({}),/distinct/);
 });
 

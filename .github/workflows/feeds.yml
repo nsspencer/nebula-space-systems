@@ -1,7 +1,7 @@
 name: Orbital Field data refresh
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       resume:
@@ -17,9 +17,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && vars.ORBIT_PUBLISH == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes'
+    if: github.ref == 'refs/heads/main' && vars.ORBIT_DATA_MODE == 'scheduled' && vars.ORBIT_PUBLISH == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes' && vars.ORBIT_FEED_PROJECT != '' && vars.ORBIT_PAGES_PROJECT != '' && vars.ORBIT_FEED_PROJECT != vars.ORBIT_PAGES_PROJECT
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,9 +31,13 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: hosting/tools
-      - name: Refresh validated R2 snapshots
+      - name: Refresh private snapshots and prepare data files
+        id: feeds
         env:
+          ORBIT_SITE_ORIGIN: ${{ vars.ORBIT_SITE_ORIGIN }}
+          ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
           ORBIT_PUBLISH: ${{ vars.ORBIT_PUBLISH }}
+          ORBIT_DATA_MODE: ${{ vars.ORBIT_DATA_MODE }}
           ORBIT_DATA_REVIEWED: ${{ vars.ORBIT_DATA_REVIEWED }}
           ORBIT_RESUME: ${{ inputs.resume != 'none' && inputs.resume || '' }}
           R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -44,3 +48,19 @@ jobs:
           SPACE_TRACK_IDENTITY: ${{ secrets.SPACE_TRACK_IDENTITY }}
           SPACE_TRACK_PASSWORD: ${{ secrets.SPACE_TRACK_PASSWORD }}
         run: node hosting/publish.mjs --publish
+      - name: Publish changed static data only
+        if: steps.feeds.outputs.directory != ''
+        env:
+          FEEDS: ${{ steps.feeds.outputs.directory }}
+          PROJECT: ${{ vars.ORBIT_FEED_PROJECT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]+$ && -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]
+          [[ "$FEEDS" == "$RUNNER_TEMP"/orbital-feeds-* && -f "$FEEDS/feeds/revision.json" ]]
+          node hosting/tools/node_modules/wrangler/bin/wrangler.js pages deploy "$FEEDS" --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+      - name: Report any degraded providers
+        if: steps.feeds.outputs.issues == 'yes'
+        run: exit 1

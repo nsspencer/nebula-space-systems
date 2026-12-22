@@ -15,7 +15,7 @@
     "build:static": "node hosting/static.mjs",
     "preview:static": "node hosting/preview.mjs",
     "test:static": "node --test --test-concurrency=1 tests/active-publisher.test.mjs tests/static.test.mjs && node tests/static.browser.mjs",
-    "test:publisher": "node --max-old-space-size=192 --test --test-concurrency=1 hosting/tools/publisher.test.mjs && node tests/publisher.browser.mjs",
+    "test:publisher": "node --max-old-space-size=192 --test --test-concurrency=1 hosting/tools/publisher.test.mjs hosting/tools/feed-pages.test.mjs && node tests/publisher.browser.mjs",
     "start:production": "node server.mjs --production",
     "test:hosting": "node --test --test-concurrency=1 tests/hosting.test.mjs",
     "lan": "node server.mjs --lan",

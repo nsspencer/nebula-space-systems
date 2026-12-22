@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {readFile,readdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {exportFeeds} from '../hosting/feed-pages.mjs';
 import {chromium} from 'playwright-core';
 import {guardGraphics} from './guard-graphics.mjs';
 import {launchOptions} from './live-navigation-fixture.mjs';
@@ -9,12 +13,28 @@ import {preview} from '../hosting/preview.mjs';
 guardGraphics(import.meta.url);
 const f=fixture();
 assert.deepEqual((await f.run()).issues,[]);
-const data=await f.serve();
+const files=new Map();
+async function release(previous){
+  const dir=await exportFeeds({publicStore:f.stores().publicStore,previous,site:'https://app.example.org',parent:tmpdir()});
+  try{
+    const next=new Map();
+    for(const key of await readdir(join(dir,'feeds'),{recursive:true})){
+      if(!/\.(json|gz)$/.test(key))continue;
+      next.set('/feeds/'+key.replaceAll('\\','/'),{body:await readFile(join(dir,'feeds',key))});
+    }
+    files.clear();
+    for(const [key,value] of next)files.set(key,value);
+  }finally{await rm(dir,{recursive:true,force:true});}
+}
+const first=f.head();
+await release();
+const data=await f.serve(files);
 let browser,app;
 try{
   execFileSync(process.execPath,['--max-old-space-size=192','hosting/static.mjs','--publisher-test'],
     {env:{...process.env,ORBIT_FEED_ORIGIN:data.url},stdio:'inherit'});
   app=await preview(0,'.orbital-cache/publisher-preview');
+  f.cors=app.url;
   browser=await chromium.launch(launchOptions);
   const page=await browser.newPage({viewport:{width:920,height:600},reducedMotion:'reduce'});
   const errors=[];
@@ -48,6 +68,7 @@ try{
   assert.equal(f.publicReads.filter(k=>data.url+k===expected.origin).length,1);
   f.advance(2);f.epoch=f.time;
   assert.equal((await f.run()).sequence,2);
+  await release(first);
   f.corrupt=true;
   const read=()=>page.evaluate(async()=>{
     const {published}=await import('/published-feeds.mjs');
