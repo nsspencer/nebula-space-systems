@@ -13,13 +13,16 @@ import { tileArgs, tileSource } from './public/orbit-imagery.mjs';
 import { createWeather, liveCloudTime } from './weather.mjs';
 import { createLightning } from './lightning.mjs';
 import { modelFiles } from './public/spacecraft.mjs';
+import { catalogPublisher } from './hosting/catalog.mjs';
+import { boundedWriter, MiB } from './hosting/cache.mjs';
+import { accepts, productionAssets, sendFile, trafficGuard } from './hosting/http.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const hour = 3600000;
 const maxInput = 25 * 1024 * 1024;
 const aboveUs = 'https://aboveus.space';
 const celesTrak = 'https://celestrak.org';
-const assets = new Map([
+export const assets = new Map([
   ['/', ['public/index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['public/style.css', 'text/css; charset=utf-8']],
   ['/app.mjs', ['public/app.mjs', 'text/javascript; charset=utf-8']],
@@ -142,6 +145,7 @@ const assets = new Map([
   ['/orbit-relief.mjs', ['public/orbit-relief.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-imagery.mjs', ['public/orbit-imagery.mjs', 'text/javascript; charset=utf-8']],
   ['/earth-tiles.mjs', ['public/earth-tiles.mjs', 'text/javascript; charset=utf-8']],
+  ['/catalog-delivery.mjs', ['public/catalog-delivery.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-catalog.mjs', ['public/orbit-catalog.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-objects.mjs', ['public/orbit-objects.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit.css', ['public/orbit.css', 'text/css; charset=utf-8']],
@@ -288,9 +292,23 @@ function listen(server, port, address) {
 }
 
 export async function start({ port = Number(process.env.PORT ?? 4173), offline = false,
-  host = process.env.HOST || '127.0.0.1', cache = process.env.CATALOG_CACHE || join(root, '.orbital-cache'),
+  host = process.env.HOST || '127.0.0.1', cache = process.env.CATALOG_CACHE,
   token = process.env.ORBIT_PUSH_TOKEN, lanAddress, preloadCatalog = true,
-  imagery = process.env.ORBIT_IMAGERY || 'direct' } = {}) {
+  imagery = process.env.ORBIT_IMAGERY || 'direct', production = false,
+  shared = process.env.ORBIT_PUBLIC === '1' } = {}) {
+  if (production && (host !== '127.0.0.1' || lanAddress || imagery !== 'direct'))
+    throw Error('Production requires loopback and direct imagery.');
+  cache ||= join(root,'.orbital-cache',production?'production':'');
+  const scope = production && !shared ? 'private' : 'public';
+  const release = production && await productionAssets(root,scope);
+  const guard = trafficGuard();
+  const snapshots = catalogPublisher();
+  const budget = Number(process.env.ORBIT_CACHE_MIB || 1024);
+  if (production && (!Number.isSafeInteger(budget) || budget<512)) throw Error('Set ORBIT_CACHE_MIB to at least 512 for the live feed cache');
+  const weatherLimit = production ? (budget-128)*MiB : 0;
+  const catalogWrite = boundedWriter(production ? 128*MiB : 0);
+  const weatherWrite = boundedWriter(weatherLimit);
+  const livePolicy = production && shared ? 'public, max-age=0, s-maxage=3' : 'no-store';
   if (offline) imagery = 'proxy';
   if (!['direct', 'proxy'].includes(imagery)) throw Error('ORBIT_IMAGERY must be direct or proxy.');
   // Offline browser fixtures supply their own catalog. Avoid materializing
@@ -299,7 +317,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     throw Error('Skipping the catalog requires an ephemeral offline loopback server.');
   }
   const subnet = lanAddress ? localSubnet(lanAddress) : null;
-  const observer = await readJson(join(root, 'observer.json')) ?? await readJson(join(root, 'observer.example.json'));
+  const observer = (production ? null : await readJson(join(root, 'observer.json'))) ?? await readJson(join(root, 'observer.example.json'));
   await fs.mkdir(cache, { recursive: true });
   const tileCache = join(cache, 'earth-tiles');
   if (imagery === 'proxy') await fs.mkdir(tileCache, { recursive: true });
@@ -343,11 +361,11 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
 
   async function storeAtomically(target, bytes) {
     const temporary = `${target}.${cacheWriter}.part`;
-    await fs.writeFile(temporary, bytes);
+    await (target.endsWith('current.json') ? weatherWrite : catalogWrite)(temporary,bytes);
     await fs.rename(temporary, target);
   }
 
-  const weather = await createWeather(cache, offline, storeAtomically);
+  const weather = await createWeather(cache, offline, storeAtomically,weatherLimit);
   const lightning = createLightning(offline);
 
   async function earthTile(layer, z, y, x, weatherTime, cancelled = () => false) {
@@ -411,7 +429,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     .catch(error => { if (error.code !== 'ENOENT') console.error(error.message); return { owners: {}, objects: {} }; });
   const sources = {};
   for (const [key, label] of [['full', 'Space-Track via Above Us'], ['active', 'CelesTrak Active'], ['push', 'Pushed feed']]) {
-    const disk = !preloadCatalog ? null : await readJson(join(cache, `${key}.json`)).catch(error => { console.error(error.message); return null; });
+    const disk = !preloadCatalog || (production && key==='push') ? null : await readJson(join(cache, `${key}.json`)).catch(error => { console.error(error.message); return null; });
     const poll = await readJson(join(cache, `${key}-poll.json`)).catch(() => null);
     const seedNext = seed[key] ? Date.parse(seed[key].fetchedAt) + hour : 0;
     sources[key] = { elements: [], ...seed[key], ...disk, label, error: null,
@@ -420,8 +438,6 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
 
   const listeners = new Set();
   let version = Date.now();
-  let payload;
-  let compressed;
   let timer;
   let closed = false;
   let pushQueue = Promise.resolve();
@@ -440,9 +456,8 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
       key, label: source.label, count: source.elements.length, publishedAt: source.publishedAt, error: source.error,
     }));
     version += 1;
-    payload = Buffer.from(JSON.stringify({ elements, pushFallbacks, objects, owners: labels.owners, labelsDate: labels.generatedAt, sources: metadata, offline, version }));
-    compressed = null;
-    for (const client of listeners) client.write(`event: catalog\ndata: ${version}\n\n`);
+    snapshots.publish({ elements, pushFallbacks, objects, owners: labels.owners, labelsDate: labels.generatedAt, sources: metadata, offline, version }, production);
+    for (const client of listeners) if (!client.write(`event: catalog\ndata: ${version}\n\n`)) client.destroy();
   }
   publish();
 
@@ -479,16 +494,29 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     if (!closed) timer = setTimeout(check, Math.min(hour, ...Object.keys(schedules).map(key => Math.max(1000, sources[key].next - Date.now()))));
   }
 
-  function json(response, body, status = 200) {
-    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  function json(response, body, status = 200, policy = 'no-store') {
+    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': policy });
     response.end(JSON.stringify(body));
   }
 
   const spaceTables = new Map();
+  const flashes = new Map();
   async function handle(req, res) {
-    const address = new URL(req.url, 'http://localhost');
-    const { pathname } = address;
     try {
+      let address;
+      try { address = new URL(req.url, 'http://localhost'); }
+      catch { return json(res,{error:'Invalid URL'},400); }
+      const { pathname } = address;
+      if (production) {
+        if (!guard.allow(req,res,pathname)) return;
+        if (req.method !== 'GET' && req.method !== 'HEAD') return json(res,{error:'Read only'},405);
+        if (pathname === '/healthz') return json(res,{release:release.id,ready:!!snapshots.head,objects:snapshots.head.count});
+        if (pathname === '/internal/metrics') {
+          if (req.headers['x-orbit-peer']) return json(res,{error:'Not found'},404);
+          return json(res,{...guard.stats,uptime:process.uptime(),memory:process.memoryUsage(),version,
+            sources:Object.values(sources).map(s=>({label:s.label,publishedAt:s.publishedAt,failed:!!s.error}))});
+        }
+      }
       if (req.method === 'POST' && pathname === '/api/elements') {
         if (!token) return json(res, { error: 'Push feed is disabled' }, 404);
         if (!timingSafeEqual(Buffer.from(digest(req.headers.authorization ?? '')), Buffer.from(digest(`Bearer ${token}`)))) {
@@ -520,42 +548,70 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
         if (!['space','eop'].includes(type)) return json(res,{error:'Expected space or eop'},400);
         if (offline) return json(res,{error:'Offline. Import a saved CSV.'},503);
         let table=spaceTables.get(type);
-        if (!table || Date.now()-table.time>hour) {
+        const lifetime = (type==='space' ? 3 : 24)*hour;
+        if (!table || Date.now()>=table.expires) {
           const url=celesTrak+'/spacedata/'+(type==='space'?'SW':'EOP')+'-Last5Years.csv';
-          const csv=request(url).then(async response=>{
+          const file=join(cache,type+'-table.json');
+          table={expires:Date.now()+lifetime};
+          spaceTables.set(type,table);
+          table.csv=(async()=>{
+            const saved=await readJson(file).catch(()=>null);
+            if(saved?.expires>Date.now() && /^DATE,/i.test(saved.body?.trimStart())) {
+              table.expires=saved.expires;
+              return saved.body;
+            }
+            const response=await request(url);
             if(!response.ok) throw responseError(response,'CelesTrak');
             const body=await response.text();
             if(!/^DATE,/i.test(body.trimStart()) || body.length>maxInput) throw new Error('Unexpected table format.');
+            await storeAtomically(file,JSON.stringify({expires:table.expires,body}))
+              .catch(error=>console.warn('Cannot persist space data:',error.message));
             return body;
+          })().catch(error=>{
+            table.expires=Date.now()+hour;
+            throw error;
           });
-          spaceTables.set(type,table={time:Date.now(),csv});
         }
         try {
           const body=await table.csv;
           res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'private,max-age=1800'});
           res.end(body);
         } catch {
-          spaceTables.delete(type);
           return json(res,{error:'CelesTrak data unavailable. Import a saved CSV.'},502);
         }
         return;
       }
-      if (pathname === '/api/lightning') return json(res, await lightning(address.searchParams.get('revision')));
+      if (pathname === '/api/lightning') {
+        const known = address.searchParams.get('revision') || '';
+        if (known.length>256) return json(res,{error:'Invalid revision'},400);
+        const {serverTime,...data} = await lightning(known);
+        const key = data.revision+'|'+known;
+        let body = flashes.get(key);
+        if (!body) {
+          body = JSON.stringify(data).slice(1);
+          if (flashes.size >= 6) flashes.delete(flashes.keys().next().value);
+          if (body.length < 2000000) flashes.set(key,body);
+        }
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':livePolicy});
+        return res.end('{"serverTime":'+serverTime+','+body);
+      }
       if (pathname === '/api/weather') {
         const type = address.searchParams.get('quality') === 'small' ? 'small' : 'large';
-        return json(res, await weather.latest(type));
+        return json(res, await weather.latest(type),200,livePolicy);
       }
       const weatherImage = pathname.match(/^\/orbit-weather\/(small|large)\/([a-f0-9]{24})\.jpg$/)
         ?? pathname.match(/^\/orbit-weather\/(scan)\/([a-f0-9]{24})\.bin$/);
       if (weatherImage) {
-        const picture = await weather.image(weatherImage[1], weatherImage[2]);
-        if (!picture) return json(res, { error: 'Unknown cloud frame' }, 404);
         const scan = weatherImage[1] === 'scan';
         const type = scan ? 'application/octet-stream' : 'image/jpeg';
-        res.writeHead(200, { 'Content-Type': type, 'Content-Length': picture.length,
-          ...(scan ? { 'Content-Encoding': 'gzip' } : {}),
-          'Cache-Control': 'public, max-age=2592000, immutable' });
-        return res.end(picture);
+        try {
+          return await sendFile(res,weather.imagePath(weatherImage[1],weatherImage[2]),{
+            'Content-Type': type, ...(scan ? { 'Content-Encoding': 'gzip' } : {}),
+            'Cache-Control': scope+', max-age=2592000, immutable' });
+        } catch (error) {
+          if(error.code==='ENOENT'&&!res.headersSent) return json(res,{error:'Unknown cloud frame'},404);
+          throw error;
+        }
       }
       // Offline ETOPO relief is local, independent of the imagery request budget.
       const relief = pathname.match(/^\/orbit-relief\/(overview|(?:[0-9]|1[0-7])-(?:[0-9]|[12][0-9]|3[0-5]))$/);
@@ -564,7 +620,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
         const info = await fs.stat(file).catch(() => null);
         if (!info) return json(res, { error: 'No local elevation data' }, 404);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip',
-          'Content-Length': info.size, 'Cache-Control': 'public, max-age=604800' });
+          'Content-Length': info.size, 'Cache-Control': scope+', max-age=604800' });
         return createReadStream(file).pipe(res);
       }
       if (imagery === 'direct' && pathname.startsWith('/orbit-tiles/')) {
@@ -598,32 +654,28 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
           'Content-Length': image.length, 'Cache-Control': 'public, max-age=2592000' });
         return res.end(image);
       }
-      if (pathname === '/api/config') return json(res, { observer, imagery });
-      if (pathname === '/api/catalog') {
-        const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
-        if (!/\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
-          res.writeHead(200, headers);
-          return res.end(payload);
-        }
-        if (compressed) {
-          res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
-          return res.end(compressed);
-        }
-        const revision = version;
-        const parts = [];
-        const gzip = createGzip();
-        for await (const part of gzip.end(payload)) parts.push(part);
-        const bytes = Buffer.concat(parts);
-        if (revision === version) compressed = bytes;
-        res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
+      if (pathname === '/api/config') return json(res, { observer, imagery, ...(production && { versionedCatalog:true }) });
+      if (production && pathname === '/api/catalog/head') return json(res,snapshots.head);
+      if (pathname === '/api/catalog' || (production && pathname.startsWith('/catalog/'))) {
+        const item = snapshots.find(pathname);
+        if (!item) return json(res,{error:'Revision expired'},404);
+        const encoded = accepts(req,'gzip');
+        const bytes = encoded ? await item.gzip() : item.bytes;
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Length':bytes.length,
+          'Cache-Control':pathname==='/api/catalog'?'no-store':scope+', max-age=86400, immutable',
+          Vary:'Accept-Encoding',...(encoded && {'Content-Encoding':'gzip'})});
         return res.end(bytes);
       }
       if (pathname === '/api/updates') {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-        res.write(`event: catalog\ndata: ${version}\n\n`);
+        if (req.method !== 'GET') return json(res,{error:'GET required'},405);
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering':'no' });
+        res.write(`retry: ${3000+Math.floor(Math.random()*7000)}\nevent: catalog\ndata: ${version}\n\n`);
         listeners.add(res);
-        const heartbeat = setInterval(() => res.write(': keepalive\n\n'), 25000);
-        res.on('close', () => { clearInterval(heartbeat); listeners.delete(res); });
+        res.on('close', () => listeners.delete(res));
+        return;
+      }
+      if (production) {
+        if (!await release.serve(req,res,pathname)) return json(res,{error:'Not found'},404);
         return;
       }
       const asset = assets.get(pathname);
@@ -667,7 +719,11 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
       throw error;
     }
   }
-  server.on('close', () => { closed = true; clearTimeout(timer); });
+  const heartbeat = setInterval(()=>{
+    for(const client of listeners) if (!client.write(': keepalive\n\n')) client.destroy();
+  },25000);
+  heartbeat.unref();
+  server.on('close', () => { closed = true; clearTimeout(timer); clearInterval(heartbeat); });
   const url = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${boundPort}`;
   const lanUrl = lanServer ? `http://${lanAddress}:${boundPort}` : undefined;
   console.log(`Orbital Field · ${url}${offline ? ' · saved elements' : ''}`);
@@ -687,6 +743,6 @@ if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1]) === fileURL
   const lanFlag = process.argv.indexOf('--lan');
   const lanAddress = lanFlag === -1 ? undefined : process.argv[lanFlag + 1];
   if (lanFlag !== -1 && !lanAddress) throw new Error('Supply the host IPv4 address after --lan.');
-  await start({ offline: process.argv.includes('--offline'), lanAddress,
+  await start({ offline: process.argv.includes('--offline'), production:process.argv.includes('--production'), lanAddress,
     ...(lanAddress && { host: '127.0.0.1' }) });
 }

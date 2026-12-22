@@ -4,6 +4,8 @@ import { catalogFacets, celestialBodies, skyFrame, skyHistory } from './astro.mj
 import { catalogLayers, orbitalSnapshot, searchGlobe, catalogPage, matchFleets } from './orbit-catalog.mjs';
 import { catalogPropagator } from './sgp4-batch.mjs';
 import { skyEncoder } from './sky-packet.mjs';
+import { catalogReader } from './catalog-delivery.mjs';
+const loadRevision = catalogReader();
 
 let catalog = new Map(),overlayIds=new Set();
 const layers = catalogLayers(satellite);
@@ -20,8 +22,15 @@ self.onmessage = async ({ data }) => {
       return;
     }
     if (data.type === 'catalog' || data.type === 'scenario') {
-      let feed;
-      if (data.type === 'catalog') {
+      let feed, save;
+      if (data.type === 'catalog' && data.versioned) {
+        try {
+          ({save,...feed} = await loadRevision(data.first));
+        } catch (error) {
+          if (!data.first) throw error;
+        }
+      }
+      if (data.type === 'catalog' && !feed) {
         const response = await fetch('/api/catalog', { cache: 'no-store' });
         if (!response.ok) throw new Error('Catalog server is unavailable');
         feed = await response.json();
@@ -29,6 +38,7 @@ self.onmessage = async ({ data }) => {
       if(data.records?.some(r=>r[16]?.attitudeInputs))await import('./components.mjs');
       await ready;
       const next = feed ? layers.refresh(feed,true) : layers.scenario(data.records,data.isolated);
+      if (save && layers.live.size && !layers.metadata.rejectedPushes) void save();
       // Keep initialized WASM batches across identical Studio view changes.
       if(next!==catalog)engine.setCatalog(next);
       if(!feed)overlayIds=new Set(data.markerIds);

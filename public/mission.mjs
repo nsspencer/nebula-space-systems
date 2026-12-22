@@ -249,7 +249,6 @@ export function createMissions(api) {
     const stored = await saveScenario(data, {copy});
     await activate(stored, focus && !data.camera);
   }
-  for (const trigger of document.querySelectorAll('[data-projects]')) trigger.addEventListener('click', open);
   on('mission-close', () => modal.close());
   on('mission-new', () => { load(current(true)); name.select(); });
   on('mission-example',async () => {
@@ -263,7 +262,6 @@ export function createMissions(api) {
   on('mission-objects', () => tab(false));
   on('mission-points', () => tab(true));
   on('mission-study', () => tab('coverage'));
-  on('analysis-coverage', () => { open(); tab('coverage'); });
   async function report(run, resume = null, trade=false) {
     const project = run ? readDraft() : null;
     if(trade&&!project.coverageDefinitions.find(row=>row.id===project.activeCoverageId)?.sweep) throw new Error('Enter trade values separated by commas.');
@@ -300,7 +298,6 @@ export function createMissions(api) {
   }
   on('mission-pin', () => review(api.record()?.[0]));
   on('mission-design', () => design());
-  on('site-mission', () => { open(); return design(null, api.site()); });
   on('mission-search', async () => {
     const request = ++serial;
     matches.replaceChildren();
@@ -369,6 +366,11 @@ export function createMissions(api) {
     get('mission-apply')?.remove();
   });
   return {
+    open(trigger) {
+      open();
+      if (trigger === 'analysis-coverage') tab('coverage');
+      if (trigger === 'site-mission') return design(null,api.site());
+    },
     get active() { return active; },
     find:api.find,latest:api.latest,pick:api.pick,proposal:api.proposal,liveSelection:api.liveSelection,
     async openStudy(project,id) {

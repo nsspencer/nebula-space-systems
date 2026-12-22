@@ -2,7 +2,6 @@ import { createTimeline } from './timeline.mjs';
 import { configureTiles } from './earth-tiles.mjs';
 import {plotCSV} from './figures.mjs';
 import {annualExamples} from './meridian-examples.mjs';
-import { createMissions } from './mission.mjs';
 import { trajectoryBounds } from './trajectory.mjs';
 import { createAtlas } from './art.mjs';
 import {graphicsThemes,pathEventSnapshot,editVertices,rotateGuide,estimatePathWork} from './workspace-view.mjs';
@@ -30,7 +29,7 @@ const speed = 24;
 let id = 0;
 let observer, defaultObserver, localClock;
 const observerKey = 'orbital-field-observer';
-let metadata;
+let metadata, versionedCatalog = false;
 let view;
 let chosen;
 let suggested;
@@ -155,7 +154,10 @@ function styleSky(data,replaceElements=false){
 }
 const loadPins=ids=>talk('live-records',{ids});
 const catalogUpdates=catalogGate(async version=>{
-  if(version===metadata?.version)return;
+  if(version===metadata?.version){
+    if(metadata.cached){ metadata.cached=false; describeCatalog(); }
+    return;
+  }
   await loadCatalog();
   if(metadata.version<version)await loadCatalog();
   if(metadata.version<version)throw Error('The latest announced revision is not available yet.');
@@ -599,7 +601,7 @@ function describeCatalog() {
   const when = [active && `Active ${date(active)}`, full && `Full sky ${date(full)}`, push && `Push ${date(push)}`].filter(Boolean);
   const names = [active && 'CELESTRAK', full && 'SPACE-TRACK', push && 'PUSH'].filter(Boolean);
   write('feed-label', names.join(' / ') || 'ORBITAL ELEMENTS');
-  write('feed-detail', when.join(' · ') || 'Waiting for catalog');
+  write('feed-detail', (metadata.cached ? 'Cached · ' : '') + (when.join(' · ') || 'Waiting for catalog'));
   const errors = metadata.sources.map(source => source.error).filter(Boolean);
   document.querySelector('.source').title = ['Space-Track data provided via Above Us. Dates are UTC.', ...errors].join(' ');
   if (errors.length) el('feed-detail').textContent += ' · Cached';
@@ -608,7 +610,7 @@ function describeCatalog() {
 
 async function loadCatalog() {
   if (!refresh) {
-    refresh = talk('catalog').then(async result => {
+    refresh = talk('catalog',{versioned:versionedCatalog,first:!metadata && !film}).then(async result => {
       invalidateSky();
       skyDictionary.length = 0;
       canvas.dataset.propagator = result.propagator;
@@ -1450,24 +1452,37 @@ async function applyScenario(project, focus) {
 }
 
 function initializeProjects() {
-  let studio;
+  let studio, loading;
+  function ensureProjects() {
+    return loading ??= import('./mission.mjs').then(({createMissions}) => {
+      projects = createMissions(api);
+      return projects;
+    }).catch(error=>{loading=null;throw error;});
+  }
   const startStudio=async (example=false) => {
     try {
-      studio ??= (await import('./studio.mjs')).createStudio({
+      const [,module] = await Promise.all([ensureProjects(),import('./studio.mjs')]);
+      studio ??= module.createStudio({
         projects, timeNow, setPlaybackRate, playbackRate, flight:()=>flight,
       });
       await studio.open(example);
     } catch (error) { showFlightError(error.message); }
   };
   el('studio-open').addEventListener('click',()=>startStudio());
+  for (const trigger of document.querySelectorAll('[data-projects],#analysis-coverage,#site-mission')) {
+    trigger.addEventListener('click',async () => {
+      try { await (await ensureProjects()).open(trigger.id); }
+      catch(error) { showFlightError(error.message); }
+    });
+  }
   document.addEventListener('scenariochange',()=>{
-    if(projects.active?.workspace&&!document.body.classList.contains('studio-open'))void startStudio();
+    if(projects?.active?.workspace&&!document.body.classList.contains('studio-open'))void startStudio();
   });
   timeline = createTimeline({
     timeNow, playbackRate, isLive, setPlaybackRate, observer: getObserver,
     record: currentRecord, window: scenarioWindow, elevation,
   });
-  projects = createMissions({
+  const api = {
     timeNow, observer:getObserver, record:currentRecord, elevation, site:() => flight?.site,
     camera: () => flight?.active ? flight.camera : { view:'sky' },
     find: query => talk('globe-find', {query,live:true}),
@@ -1484,7 +1499,7 @@ function initializeProjects() {
       if (!flight?.active) return callback(null);
       flight.pickLocation(callback);
     },
-  });
+  };
   return startStudio;
 }
 
@@ -1493,6 +1508,7 @@ async function boot() {
   mode(film ? 'TIME-LAPSE' : 'LOADING', film ? 'replay' : 'loading');
   const config = await fetch('/api/config').then(response => response.json());
   configureTiles(config.imagery);
+  versionedCatalog = config.versionedCatalog === true;
   defaultObserver = normalizeObserver(config.observer);
   observer = (!film && getSavedObserver()) || { ...defaultObserver };
   displayLocation();
@@ -1518,6 +1534,16 @@ async function boot() {
     const startStudio=initializeProjects();
     const updates = new EventSource('/api/updates');
     updates.addEventListener('catalog',event=>catalogUpdates.offer(Number(event.data)));
+    if (versionedCatalog) {
+      // Recover from a missed event or a failed snapshot without reloading.
+      setInterval(async () => {
+        if (document.hidden || refresh) return;
+        try {
+          const response = await fetch('/api/catalog/head',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+          if (response.ok) catalogUpdates.offer((await response.json()).version);
+        } catch { /* Keep the last usable revision through outages. */ }
+      }, 60000 + Math.random()*15000);
+    }
     mode('LIVE SKY', 'live');
     earthButton.disabled = el('open-world').disabled = false;
     const requested = route.get('fly');

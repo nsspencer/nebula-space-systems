@@ -8,3 +8,4 @@
 *.png binary
 *.zip binary
 *.wasm binary
+hosting/*.sh text eol=lf

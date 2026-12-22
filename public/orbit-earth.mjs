@@ -1366,6 +1366,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
       const response = await fetch(`/api/weather?quality=${quality}`, { signal: AbortSignal.timeout(18000) });
       if (!response.ok) throw new Error('Weather feed unavailable');
       const latest = await response.json();
+      latest.serverTime += (Number(response.headers?.get('age')) || 0)*1000;
       latest.receivedAt = performance.now();
       if (latest.refreshing) nextCheck = now + 8000;
       if (!latest.revision) {

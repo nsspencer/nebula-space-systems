@@ -1,0 +1,17 @@
+app.nebulaspacesystems.com {
+    # Do not activate until a hash has been set in Caddy's environment.
+    basic_auth {
+        explorer {$ORBIT_PASSWORD_HASH}
+    }
+    @internal path /internal/* /api/elements /orbit-tiles/*
+    respond @internal 404
+    header {
+        -Server
+        Strict-Transport-Security "max-age=86400"
+        Permissions-Policy "camera=(), microphone=()"
+    }
+    reverse_proxy 127.0.0.1:4173 {
+        header_up X-Orbit-Peer {http.request.remote.host}
+        header_up -Authorization
+    }
+}

@@ -5,6 +5,8 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import {boundedWriter} from './hosting/cache.mjs';
+const write = boundedWriter(workerData?.weatherLimit);
 
 const compress = promisify(gzip);
 const MINUTE = 60000;
@@ -200,10 +202,10 @@ async function updateSector(directory, s, capabilities, now) {
         const header = Buffer.alloc(8);
         header.writeDoubleLE(time);
         const temp = file + '.' + randomUUID() + '.part';
-        await fs.writeFile(temp, Buffer.concat([header, data]));
+        await write(temp, Buffer.concat([header, data]));
         if (previous && time - previous <= 30 * MINUTE) {
           const backup = history + '.' + randomUUID() + '.part';
-          await fs.writeFile(backup, cached);
+          await write(backup, cached);
           await fs.rename(backup, history);
         }
         await fs.rename(temp, file);
@@ -234,7 +236,7 @@ async function packScan(directory, bytes) {
   const target = join(directory, 'scan-' + id + '.bin.gz');
   if (!await fs.stat(target).catch(() => null)) {
     const temp = target + '.' + randomUUID() + '.part';
-    await fs.writeFile(temp, await compress(bytes, { level: 3 }));
+    await write(temp, await compress(bytes, { level: 3 }));
     await fs.rename(temp, target);
   }
   return id;

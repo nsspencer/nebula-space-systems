@@ -165,7 +165,7 @@ export function createLightningLayer(scene) {
     }
     // Anchor playback to the server's UTC, independent of orbit time-lapse and
     // local clock skew. Keep the offset stable during ordinary LAN jitter.
-    const offset = data.serverTime - performance.now() - data.delay;
+    const offset = data.serverTime + (Number(response.headers?.get('age')) || 0)*1000 - performance.now() - data.delay;
     const previous = interval?.offset;
     const reset = previous == null || Math.abs(offset - previous) > 1000;
     if (reset) cursor = 0;

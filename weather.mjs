@@ -48,10 +48,10 @@ function jpegSize(bytes) {
   return '';
 }
 
-function assemble(directory, known) {
+function assemble(directory, known, weatherLimit) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./cloud-mosaic.mjs', import.meta.url), {
-      workerData: { clouds: true, directory, known },
+      workerData: { clouds: true, directory, known, weatherLimit },
     });
     const timeout = setTimeout(() => {
       reject(new Error('Cloud acquisition timed out'));
@@ -72,7 +72,7 @@ export function cloudStatus(observations, now, offline) {
   return times.length === 5 ? 'live' : 'partial';
 }
 
-export async function createWeather(cache, offline, storeAtomically) {
+export async function createWeather(cache, offline, storeAtomically, weatherLimit=0) {
   const directory = join(cache, 'weather');
   await fs.mkdir(directory, { recursive: true });
   let maps = {};
@@ -108,7 +108,7 @@ export async function createWeather(cache, offline, storeAtomically) {
   // acquire immutable URLs for their original scan pairs.
   function restoreSources() {
     const saved = maps.large ?? maps.small;
-    if (!saved || 'tracking' in saved) return;
+    if (!saved || 'tracking' in saved || weatherLimit) return;
     updating = import('./cloud-mosaic.mjs').then(async ({ restoreObservations }) => {
       const tracking = await restoreObservations(directory, saved.observations);
       for (const map of Object.values(maps)) map.tracking = tracking;
@@ -123,13 +123,20 @@ export async function createWeather(cache, offline, storeAtomically) {
   function refreshMap() {
     if (offline || updating || Date.now() < nextMapCheck) return;
     const known = maps.large?.native && maps.small?.native ? JSON.stringify(maps.large.observations) : null;
-    updating = assemble(directory, known).then(async next => {
+    updating = prune().then(()=>assemble(directory, known,weatherLimit)).then(async next => {
       nextMapCheck = Date.now() + GLOBAL_CHECK;
       if (!next) return;
       await storeAtomically(join(directory, 'current.json'), Buffer.from(JSON.stringify(next)));
       maps = next;
-      const keep = new Set(Object.values(next).map(map => map.revision));
-      for (const pair of next.large.tracking?.pairs ?? []) {
+    }).catch(error => {
+      console.warn('Weather acquisition unavailable:', error.message);
+      nextMapCheck = Date.now() + 2 * MINUTE;
+    }).finally(() => { updating = null; });
+  }
+
+  async function prune() {
+      const keep = new Set(Object.values(maps).map(map => map.revision));
+      for (const map of Object.values(maps)) for (const pair of map.tracking?.pairs ?? []) {
         keep.add(pair.current);
         keep.add(pair.prior);
       }
@@ -140,10 +147,6 @@ export async function createWeather(cache, offline, storeAtomically) {
         const age = await fs.stat(path).then(stat => Date.now() - stat.mtimeMs, () => 0);
         if (age > 2 * 60 * MINUTE) await fs.unlink(path).catch(() => {});
       }
-    }).catch(error => {
-      console.warn('Cloud update unavailable:', error.message);
-      nextMapCheck = Date.now() + 2 * MINUTE;
-    }).finally(() => { updating = null; });
   }
 
   async function refreshRegions() {
@@ -177,9 +180,12 @@ export async function createWeather(cache, offline, storeAtomically) {
         status: map ? cloudStatus(map.observations, serverTime, offline) : refreshing ? 'checking' : 'reference',
       };
     },
-    async image(type, revision) {
+    imagePath(type,revision) {
       const extension = type === 'scan' ? 'bin.gz' : 'jpg';
-      return fs.readFile(join(directory, `${type}-${revision}.${extension}`)).catch(error => {
+      return join(directory, `${type}-${revision}.${extension}`);
+    },
+    async image(type, revision) {
+      return fs.readFile(this.imagePath(type,revision)).catch(error => {
         if (error.code !== 'ENOENT') throw error;
         return null;
       });

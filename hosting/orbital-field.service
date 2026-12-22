@@ -1,0 +1,25 @@
+[Unit]
+Description=Orbital Field origin
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=orbital
+Group=orbital
+WorkingDirectory=/srv/orbital/current
+Environment=HOST=127.0.0.1 PORT=4173 CATALOG_CACHE=/var/cache/orbital-field ORBIT_PREVIOUS_RELEASE=/srv/orbital/previous/.orbital-release
+EnvironmentFile=-/etc/orbital-field.env
+CacheDirectory=orbital-field
+ExecStart=/usr/bin/node --max-old-space-size=640 server.mjs --production
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryHigh=1536M
+MemoryMax=2G
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target
