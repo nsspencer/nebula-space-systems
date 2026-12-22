@@ -6,6 +6,25 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resize} from '../public/static-weather.mjs';
 import {assets} from '../server.mjs';
+import {publicObserver,checkPublicFile} from '../hosting/release-privacy.mjs';
+
+test('public releases accept only the neutral observer and reject private fields',async()=>{
+  const example=JSON.parse(await readFile('observer.example.json'));
+  assert.equal(publicObserver(example).label,'Greenwich');
+  for(const field of [{latitude:0},{label:'Personal'},{address:'Hidden'},{longitude:1},{heightKm:0}]){
+    assert.throws(()=>publicObserver({...example,...field}),/Greenwich/);
+  }
+});
+
+test('static release checks do not print detected credentials',()=>{
+  for(const path of ['observer.json','data/.env','config/example.local.json','publisher/state.json','cert/key.pem'])
+    assert.throws(()=>checkPublicFile(path,null),/Private file/);
+  for(const value of ['C:/Users/demo/files','https://user:password@example.org','http://10.1.2.3:1234',
+    'apiKey="synthetic123456789"','-----BEGIN PRIVATE KEY-----']){
+    assert.throws(()=>checkPublicFile('app.js',value),e=>e.message==='Review possible private data in app.js');
+  }
+  checkPublicFile('app.js','https://data.example.com/feeds/revision.json');
+});
 
 test('browser cloud magnification agrees with the local image pipeline',async()=>{
   // Include sharp gradients in both axes and a subwindow with non-integer scaling.

@@ -26,12 +26,12 @@ In PowerShell, run the second command using `Push-Location hosting/tools`, then 
 
 1. Complete the [public data and asset review](PUBLIC-RELEASE.md) before exposing either bucket data or the site. Check the applicable source terms, caching and export rights. Even with direct GP credentials the website ships its Above Us and CelesTrak fallback seeds. Protect main, review changes to workflows and restrict who can change Actions variables and secrets.
 2. Create two **dedicated** R2 buckets. Keep the private bucket entirely private with no public domain or development URL. It holds the durable polling ledger and validated inputs. Do not apply a blanket expiry policy to either bucket. Back up the private state with the corresponding public revision. Give a dedicated S3 key object read/write access to only these two buckets.
-3. Connect the public bucket to a [custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/) such as `https://data.nebulaspacesystems.com`. Only the publisher should write here. Disable the development URL. Bypass edge caching for `/feeds/revision.json`. Cache `/feeds/blobs/*.gz` by hash. Serve gzip files as `application/gzip` with no Content-Encoding transformation. Set [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) for the actual app origin. CORS is a browser rule. Anyone with a public URL can still read the data.
+3. Connect the public bucket to a [custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/) such as `https://data.example.com`. Only the publisher should write here. Disable the development URL. Bypass edge caching for `/feeds/revision.json`. Cache `/feeds/blobs/*.gz` by hash. Serve gzip files as `application/gzip` with no Content-Encoding transformation. Set [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) for the actual app origin. CORS is a browser rule. Anyone with a public URL can still read the data.
 
 ```json
 [
   {
-    "AllowedOrigins": ["https://app.nebulaspacesystems.com"],
+    "AllowedOrigins": ["https://www.example.com"],
     "AllowedMethods": ["GET", "HEAD"],
     "MaxAgeSeconds": 3600
   }
@@ -47,7 +47,7 @@ In PowerShell, run the second command using `Push-Location hosting/tools`, then 
 | Variable | `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET` | Two distinct bucket names |
 | Secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 S3 credentials scoped to those buckets |
 | Optional secret pair | `SPACE_TRACK_IDENTITY`, `SPACE_TRACK_PASSWORD` | Authorized direct Space-Track GP download in place of the Above Us broad feed. Both or neither. Direct mode uses non-decayed objects with epochs in the past ten days. It can omit older records. A refusal never initiates an automatic source switch. |
-| Variable | `ORBIT_SITE_ORIGIN`, `ORBIT_FEED_ORIGIN` | Bare HTTPS origins without paths or trailing slashes, for example `https://app.nebulaspacesystems.com` and `https://data.nebulaspacesystems.com` |
+| Variable | `ORBIT_SITE_ORIGIN`, `ORBIT_FEED_ORIGIN` | Bare HTTPS origins without paths or trailing slashes, for example `https://www.example.com` and `https://data.example.com` |
 | Variable | `ORBIT_PAGES_PROJECT` | Existing Pages project name |
 | Secret | `CLOUDFLARE_API_TOKEN` | Pages job only |
 | Review | `ORBIT_DATA_REVIEWED=yes` | Shared approval for data, Pages and the legacy Node path. Check other switches before enabling. |

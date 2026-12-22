@@ -113,7 +113,7 @@ test('per-request MCP metadata and discovery work without a handshake',async t=>
 });
 
 test('only exact loopback origin and host accepted, preflight is narrow, no HTTP tool calls',async t=>{
-  for(const value of ['http://192.168.0.10:4173','https://example.org','http://127.0.0.1:4173/path','http://user@127.0.0.1:4173'])
+  for(const value of ['http://192.168.100.50:4173','https://example.org','http://127.0.0.1:4173/path','http://user@127.0.0.1:4173'])
     await assert.rejects(startBridge({origin:value}),/local Studio origin/);
   const {port,post,url,code}=await harness(t);
   const preflight=await fetch(url+'/pair',{method:'OPTIONS',headers:{origin,'access-control-request-method':'POST','access-control-request-headers':'authorization, content-type'}});

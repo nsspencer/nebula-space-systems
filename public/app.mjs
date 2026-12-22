@@ -1130,8 +1130,9 @@ document.addEventListener('keydown',event=>{
   }
 },true);
 
-async function flyAlongside(shortcut) {
-  const satelliteId = shortcut?.dataset.flight ?? chosen;
+async function flyAlongside(shortcutId, title) {
+  const satelliteId = shortcutId ?? chosen;
+  const shortcut = shortcutId != null;
   if (!satelliteId || film || flight?.active || el('fly-alongside').disabled || earthButton.disabled) return;
   const dialog = el('objects-dialog');
   let cancelled = false;
@@ -1139,7 +1140,7 @@ async function flyAlongside(shortcut) {
   const stillSelected = () => shortcut ? !cancelled && dialog.open : satelliteId === chosen;
   if (shortcut) {
     dialog.addEventListener('close', cancel);
-    write('shortcut-note', 'Preparing flight to ' + shortcut.textContent + '…');
+    write('shortcut-note', 'Preparing flight to ' + (title || 'NORAD ' + satelliteId) + '…');
   }
   for (const item of shortcuts) item.disabled = true;
   const button = el('fly-alongside');
@@ -1333,7 +1334,7 @@ el('browse-objects').addEventListener('click', () => {
   populateResults();
   el('objects-dialog').showModal();
 });
-for (const item of shortcuts) item.addEventListener('click', () => flyAlongside(item));
+for (const item of shortcuts) item.addEventListener('click', () => flyAlongside(item.dataset.flight,item.textContent));
 el('find-object').addEventListener('input', populateResults);
 el('close-objects').addEventListener('click', () => el('objects-dialog').close());
 canvas.addEventListener('click',event=>{
@@ -1567,10 +1568,10 @@ async function boot() {
         while(flight.active&&!flight.inOrbit) await new Promise(requestAnimationFrame);
         if(flight.active) await startStudio(example);
       }
-    } else if (shortcut && metadata?.total && !document.querySelector('dialog[open]')) {
+    } else if (/^[1-9]\d{0,8}$/.test(requested) && metadata?.total && !document.querySelector('dialog[open]')) {
       await calculate(timeNow(), true);
       el('browse-objects').click();
-      void flyAlongside(shortcut);
+      void flyAlongside(requested,shortcut?.textContent);
     }
     if (route.has('wall')) wallState(true);
     skyReady = true;

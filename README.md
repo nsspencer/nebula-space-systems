@@ -583,7 +583,7 @@ Run `npm run refresh-labels` after the source catalogs publish an update, then r
 
 The optional Windows validation scripts read the private host IPv4 address from `lan.local.txt` in the project root. This file stays local.
 
-Stop the running instance, then run `npm run lan -- 192.168.0.10` from this folder, substituting the host computer’s current private IPv4 address. On a device on that subnet, open the **Home network** URL printed by the server. The computer hosting the display needs to stay awake with the server running. The localhost address still works on the host computer.
+Stop the running instance, then run `npm run lan -- <LAN-IP>` from this folder, substituting the host computer’s current private IPv4 address. On a device on that subnet, open the **Home network** URL printed by the server. The computer hosting the display needs to stay awake with the server running. The localhost address still works on the host computer.
 
 LAN mode serves the display and its live updates. Orbital element uploads use the localhost listener. If Windows Firewall blocks the site, an administrator can allow inbound TCP port 4173 for Node.js on the host address, restricted to the home subnet and network interface. [Windows Firewall rules](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules)
 

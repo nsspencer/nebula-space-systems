@@ -1,4 +1,4 @@
-app.nebulaspacesystems.com {
+app.example.com {
     # Do not activate until a hash has been set in Caddy's environment.
     basic_auth {
         explorer {$ORBIT_PASSWORD_HASH}

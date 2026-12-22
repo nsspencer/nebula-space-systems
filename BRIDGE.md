@@ -14,7 +14,7 @@ The [bridge](bridge.mjs) is a local MCP server launched by the client over stand
   "mcpServers": {
     "orbital-field": {
       "command": "node",
-      "args": ["H:\\Orbital Field\\bridge.mjs", "--port", "0"]
+      "args": ["/absolute/path/to/orbital-field/bridge.mjs", "--port", "0"]
     }
   }
 }
@@ -94,7 +94,7 @@ The second link is a private loopback channel initiated by the tab. The listener
 
 ## Verification
 
-From `H:\Orbital Field`, run the first two checks with the normal project dependencies. The [independent check](bridge/verify-sdk.mjs) uses the [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) from a separate validation cache. The SDK is unnecessary for running the bridge.
+From the project root, run the first two checks with the normal project dependencies. The [independent check](bridge/verify-sdk.mjs) uses the [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) from a separate validation cache. The SDK is unnecessary for running the bridge.
 
 ```powershell
 node --test tests/bridge-transport.test.mjs

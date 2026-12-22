@@ -74,7 +74,7 @@ Try a [reference replay](http://127.0.0.1:4173/?studio=aurora&tool=validation). 
 
 ## Where the work happens
 
-The Windows project and its large application caches live under **H:\Orbital Field**. A Node host supplies the application, feeds, imagery, weather processing and cached reference files to the home network. The browser runs interactive mission calculations, workers and rendering. Selected computations have WebAssembly or GPU acceleration. Hardware, object count, grid spacing and time steps determine practical speed. Offline reference generation and optional scripts are distinct from running a study in the GUI.
+The default application cache is in the project `.orbital-cache` directory. A Node host supplies the application, feeds, imagery, weather processing and cached reference files to the home network. The browser runs interactive mission calculations, workers and rendering. Selected computations have WebAssembly or GPU acceleration. Hardware, object count, grid spacing and time steps determine practical speed. Offline reference generation and optional scripts are distinct from running a study in the GUI.
 
 Run the [device benchmark](http://127.0.0.1:4173/?studio=aurora&tool=compute) to compare the available engines. The [recorded coverage tests](COMPUTE.md) ran about three times faster with WebAssembly on this computer. Extra workers helped refined searches but slowed the simpler sampled workload. The GPU can screen candidates. The final contact checks still use double precision.
 

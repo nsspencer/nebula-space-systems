@@ -170,7 +170,7 @@ Use the [release review](output/Automation/Review.html), [operation inventory](o
 
 ```powershell
 $run = '2026-12-17T16-44-01.965Z-ZvwxFZ'  # replace with the new release folder name
-node output/Automation/check-deployment.mjs $run 192.168.0.10
+node output/Automation/check-deployment.mjs $run $lanAddress
 node output/Automation/export-reference.mjs
 python output/Automation/build-starter.py
 node output/Automation/check-additional.mjs $run

@@ -6,6 +6,8 @@ import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {brotliCompress,constants,gzip} from 'node:zlib';
 import {promisify} from 'node:util';
 import {dirname,join} from 'node:path';
+import {readPublicObserver} from './release-privacy.mjs';
+await readPublicObserver();
 const br = promisify(brotliCompress), gz = promisify(gzip);
 const target = '.orbital-release';
 const hash = createHash('sha256').update(await readFile(new URL(import.meta.url)));

@@ -117,6 +117,7 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
 .location-presets { display:flex; gap:7px; margin-bottom:19px; flex-wrap:wrap }
 .location-presets button { flex:auto; font-size:11px; padding:0 9px; color:#f3ca92; background:#dfae710a }
 .location-note { font-size:10px; color:#9fb3c6; line-height:1.6; margin:15px 0 20px }
+.location-note a { color:inherit; text-underline-offset:2px }
 #location-error:empty { display:none }
 #location-dialog .primary { color:#0c1728; background:#ffd39a }
 #location-dialog .primary:hover { background:#ffe0b6 }

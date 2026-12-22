@@ -5,6 +5,7 @@ import {mkdir,copyFile,readFile,readdir,writeFile,stat,lstat} from 'node:fs/prom
 import {dirname,join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {readPublicObserver,checkPublicFile} from './release-privacy.mjs';
 
 const root=process.argv.includes('--publisher-test')?'.orbital-cache/publisher-preview':'.orbital-static';
 const feedOrigin=process.env.ORBIT_FEED_ORIGIN||'';
@@ -46,7 +47,7 @@ const version=Math.max(...Object.values(seed).map(s=>Date.parse(s.publishedAt)))
 const catalog=JSON.stringify({...seed,labels,version});
 const generated=new Map([
   ['feeds/aboveus-manifest.json',JSON.stringify(manifest)],
-  ['feeds/config.json',JSON.stringify({observer:JSON.parse(await readFile('observer.example.json')),imagery:'direct'})],
+  ['feeds/config.json',JSON.stringify({observer:await readPublicObserver(),imagery:'direct'})],
   ['feeds/catalog.json',catalog],
   ['feeds/revision.json',JSON.stringify(createHash('sha256').update(catalog).digest('hex'))],
   ['_headers',`/*
@@ -95,5 +96,7 @@ for(const name of allowed){
   size+=bytes;
   largest=Math.max(largest,bytes);
   if(bytes>25*1024*1024)throw Error('Above Pages single-file limit: '+name);
+  const text=/\.(?:m?js|html|css|json|geojson|txt|csv)$|^_headers$/i.test(name);
+  checkPublicFile(name,text?await readFile(join(root,name),'utf8'):null);
 }
 console.log('Static export ready',{root,files:allowed.size,size,largest});
