@@ -3,7 +3,7 @@ import {parseElements} from './elements.mjs';
 import {catalogRecords} from './catalog-records.mjs';
 
 const hour=3600000;
-const ttl={full:hour,active:2*hour,space:3*hour,eop:24*hour};
+const ttl={full:hour,space:3*hour,eop:24*hour};
 const celes='https://celestrak.org';
 const above='https://aboveus.space';
 const storage=globalThis.caches?.open('orbital-static-feeds-v1').catch(()=>null);
@@ -32,15 +32,8 @@ async function download(key,prior) {
     if(!/^DATE,/i.test(body.trimStart())||body.length>8*1024*1024)throw Error('Invalid environment table');
     return {body};
   }
-  if(key==='active'){
-    const files=await (await get(celes+'/NORAD/elements/jsonDir.php')).json();
-    const version=files.find(f=>f.FILE_NAME==='gp-data.csv')?.FILE_MTIME;
-    const stamp=Date.parse(version?.replace(' ','T').replace(' UTC','Z'));
-    if(!Number.isFinite(stamp)) throw Error('Missing GP publication time');
-    if(version===prior.version || stamp<=Date.parse(prior.publishedAt)) return prior;
-    const csv=await (await get(celes+'/NORAD/elements/gp.php?GROUP=active&FORMAT=csv')).text();
-    return {elements:parseElements(csv),version,publishedAt:new Date(stamp).toISOString()};
-  }
+  // Active is published once with the site, never requested per viewer.
+  if(key!=='full')throw Error('Unknown catalog source');
   const manifest=await (await get(above+'/api/v1/catalog/manifest.json')).json();
   const publishedAt=manifest.sources?.spaceTrack?.fetchedAt??manifest.generatedAt;
   if(!Number.isFinite(Date.parse(publishedAt))) throw Error('Invalid publication date');
@@ -51,7 +44,7 @@ async function download(key,prior) {
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==file.sha256) throw Error('Invalid archive checksum');
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return {elements:parseElements(await new Response(stream).text()),version:manifest.version,publishedAt};
+  return {elements:parseElements(await new Response(stream).text()),version:manifest.version,publishedAt,manifest};
 }
 
 async function refresh(key,base={},initial=false) {
@@ -85,12 +78,14 @@ export async function staticCatalog(initial,knownVersion) {
     const data=await (await get('/feeds/catalog.json')).json();
     if(!data?.full?.elements?.length || !Array.isArray(data.active?.elements) || !data.labels?.objects ||
        !Number.isFinite(data.version)) throw Error('Invalid static catalog');
+    // Retain a newer Active release during a temporary CDN rollback.
+    if(seed && Date.parse(seed.active.publishedAt)>Date.parse(data.active.publishedAt))data.active=seed.active;
     seed=data;
     revision=head;
   }
-  const [full,active]=await Promise.all([refresh('full',seed.full,initial),refresh('active',seed.active,initial)]);
+  const full=await refresh('full',seed.full,initial);
+  const active=seed.active;
   seed.full=full;
-  seed.active=active;
   const sources={full:{...full,label:'Space-Track via Above Us'},active:{...active,label:'CelesTrak Active'},push:{elements:[]}};
   const version=Math.max(Date.parse(full.publishedAt),Date.parse(active.publishedAt),seed.version);
   const stale=s=>!!s.error||Date.now()-Date.parse(s.publishedAt)>24*hour;

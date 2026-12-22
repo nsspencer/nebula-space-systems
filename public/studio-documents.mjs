@@ -2,6 +2,7 @@
 // Background documents stay detached so a hidden map can't poll the worker.
 import {displayResult,displayGraph,iso,exportView,figureImage} from './studio-plot.mjs';
 import {coveragePanel} from './workspace-results.mjs';
+import {creditLandImage} from './orbit-imagery.mjs';
 import {findEntry} from './studio-browser.mjs';
 import {newId,SCENARIO_PROVENANCE} from './scenarios.mjs';
 import {download} from './studio-plot.mjs';
@@ -831,6 +832,7 @@ function fieldDesk(ctx,fold){
         const ink=document.getElementById(id);
         if(ink&&!ink.hidden&&ink.width&&ink.height)c.drawImage(ink,0,0,w,h);
       }
+      creditLandImage(out,canvas,h);
       out.toBlob(blob=>{
       if(!blob)return ctx.say('Could not encode the map.',true);
       const link=document.createElement('a');link.href=URL.createObjectURL(blob);

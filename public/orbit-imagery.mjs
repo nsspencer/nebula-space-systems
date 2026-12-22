@@ -1,3 +1,23 @@
+// Source credit stays in the bitmap even when annotations are turned off.
+export function creditLandImage(output,source,height=output.height){
+  if(!source?.dataset?.eox)return;
+  const c=output.getContext('2d'), w=output.width;
+  const size=Math.max(9,Math.min(24,w/94)),pad=size*.45;
+  const lines=['EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH',
+    '(Contains modified Copernicus Sentinel data 2016) · CC BY 4.0'];
+  if(w>=800)lines.splice(0,2,lines.join(' '));
+  c.save();
+  c.setTransform(1,0,0,1,0,0);
+  c.globalAlpha=1;c.globalCompositeOperation='source-over';
+  c.font=size+'px sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const width=Math.min(w,Math.max(...lines.map(s=>c.measureText(s).width))+pad*2);
+  const top=height-lines.length*size*1.3-pad;
+  c.fillStyle='#010714cf';c.fillRect((w-width)/2,top,width,height-top);
+  c.fillStyle='#f0f6ff';
+  lines.forEach((s,i)=>c.fillText(s,w/2,top+pad/2+size*1.3*(i+.5),Math.max(1,width-pad*2)));
+  c.restore();
+}
+
 // These daytime reference images are used when a current weather map is unavailable.
 export const CLOUD_REGIONS = [
   { west: -180, east: -108, longitude: -137.2, product: 'GOES-West_ABI_GeoColor', time: '2026-12-12T21:00:00Z' },

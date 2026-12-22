@@ -40,7 +40,8 @@ try {
     });
     await probe('Meteosat',async()=>iso(meteosatTime(await (await get(EUMET+'?service=WMS&version=1.3.0&request=GetCapabilities',15000)).text(),'msg_fes')));
     await probe('Above Us',async()=>(await (await get('https://aboveus.space/api/v1/catalog/manifest.json',15000)).json()).generatedAt);
-    await probe('CelesTrak',async()=>(await (await get('https://celestrak.org/NORAD/elements/jsonDir.php',15000)).json()).find(f=>f.FILE_NAME==='gp-data.csv').FILE_MTIME);
+    // Never spend a CelesTrak directory check outside the shared publisher.
+    await probe('Active snapshot',async()=>(await (await get('/feeds/catalog.json',15000)).json()).active.publishedAt);
     await probe('NOAA GLM',async()=>{
       const bucket='https://noaa-goes19.s3.amazonaws.com/';
       const xml=await (await get(bucket+'?list-type=2&prefix=GLM-L2-LCFA/&max-keys=1',15000)).text();

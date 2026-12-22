@@ -891,6 +891,9 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     image.close?.();
     const entry = { ...choice, slot, used: now, inserted: now };
     resident.set(key, entry);
+    // The atlas can keep displaying parent tiles through changes of zoom.
+    if(land && renderer.domElement?.dataset && !renderer.domElement.dataset.eox)
+      renderer.domElement.dataset.eox='2016';
     changed.add(entry);
   }
 

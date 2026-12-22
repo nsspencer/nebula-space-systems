@@ -55,26 +55,37 @@ try {
     await page.evaluate(async()=>{
       await import('/studio.mjs');
       await import('/orbit-scene.mjs');
+      const {creditLandImage}=await import('/orbit-imagery.mjs');
+      const canvas=document.createElement('canvas');
+      const hasInk=()=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(x=>x);
+      creditLandImage(canvas,canvas);
+      if(hasInk())throw Error('Unexpected land credit');
+      canvas.dataset.eox='2016';
+      creditLandImage(canvas,canvas);
+      if(!hasInk())throw Error('Missing land credit');
       const {staticSite,reliefGrid}=await import('/site-mode.mjs');
       if(!staticSite || (await reliefGrid('overview')).length<100000)throw Error('Relief grid not ready');
     });
     console.log('Static bundled catalog, sky, editor, scene modules and terrain OK');
-    await page.goto(app.url+'/404.html');
+    await page.goto(app.url+'/credits.html');
+    for(const link of await page.locator('a[href^="/"]').evaluateAll(links=>links.map(a=>a.href))){
+      assert.ok((await fetch(link)).ok,link);
+    }
     // Exercise the worker's actual parser and cache, including a failed
     // provider and a second tab reopening with no provider access.
     const old=new Date(Date.now()-72*3600000).toISOString();
     const seed={publishedAt:old,fetchedAt:old,elements:[]};
     const full={...seed,elements:[['25544','ISS',Date.parse(old),15.5,.001,51,40,0,0,0,0,0]]};
     const headers={'Access-Control-Allow-Origin':'*'};
-    let downloads=0;
+    let releases=0;
+    const fresh=new Date().toISOString();
+    const active={publishedAt:fresh,fetchedAt:fresh,elements:[['25544','ISS',Date.parse(fresh),15.5,.001,51,40,0,0,0,0,0]]};
+    const upstream=[];
+    page.on('request',r=>{if(r.url().startsWith('https://celestrak.org/NORAD/'))upstream.push(r.url());});
     await page.evaluate(()=>caches.delete('orbital-static-feeds-v1'));
-    await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{full,active:seed,labels:{objects:{},owners:{}},version:Date.parse(old)}}));
-    await page.route('https://celestrak.org/NORAD/elements/jsonDir.php',r=>r.fulfill({headers,
-      json:[{FILE_NAME:'gp-data.csv',FILE_MTIME:new Date().toISOString().slice(0,19).replace('T',' ')+' UTC'}]}));
-    await page.route('https://celestrak.org/NORAD/elements/gp.php*',r=>{
-      downloads++;
-      return r.fulfill({headers,body:'OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY\nISS,25544,'+new Date().toISOString()+',15.5,.001,51,40,0,0'});
-    });
+    await page.route('**/feeds/revision.json',r=>r.fulfill({json:Math.min(++releases,2)}));
+    await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{full,active:releases===1?seed:active,
+      labels:{objects:{},owners:{}},version:Date.parse(releases===1?old:fresh)}}));
     await page.evaluate(async()=>{
       const {staticCatalog}=await import('/static-catalog.mjs');
       const base=await staticCatalog(true);
@@ -85,26 +96,23 @@ try {
       const reopened=await (await import('/static-catalog.mjs?tab=2')).staticCatalog(true);
       if(reopened.elements[0][2]!==live.elements[0][2])throw Error('Lost cached update');
     });
-    assert.equal(downloads,1);
-    console.log('Catalog refresh, partial outage and cached restart OK');
+    assert.deepEqual(upstream,[]);
+    console.log('Active revision, partial outage and second tab without provider GP requests OK');
     const archive=gzipSync('OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY\nHST,20580,'+new Date().toISOString()+',15.1,.001,28,40,0,0');
     const url='/api/v1/catalog/snapshots/12345678-0000-0000-0000-123456789abc/spacetrack.csv.gz';
     await page.route('https://aboveus.space/api/v1/catalog/manifest.json',r=>r.fulfill({headers,
       json:{version:'test',generatedAt:new Date().toISOString(),files:[{name:'spacetrack.csv.gz',url,sha256:createHash('sha256').update(archive).digest('hex')}]}}));
     await page.route('https://aboveus.space'+url,r=>r.fulfill({headers,body:archive}));
-    await page.route('https://celestrak.org/NORAD/elements/gp.php*',r=>{downloads++;return r.fulfill({headers,status:403});});
     await page.route('https://celestrak.org/spacedata/*',r=>r.fulfill({headers,body:'DATE,VALUE\n2025-01-01,123'}));
     await page.evaluate(async()=>{
       await caches.delete('orbital-static-feeds-v1');
       const {staticCatalog,environmentTable}=await import('/static-catalog.mjs?tab=3');
       const live=await staticCatalog(false);
-      if(live.elements[0][0]!=='20580'||!live.sources[1].error?.includes('403'))throw Error('Archive or failure handling');
-      const store=await caches.open('orbital-static-feeds-v1');
-      if(!(await (await store.match('/feeds/cached-active')).json()).paused)throw Error('HTTP error did not pause refresh');
+      if(!live.elements.some(r=>r[0]==='20580')||live.sources[1].error)throw Error('Missing updated full catalog');
       for(const key of ['space','eop'])if(!(await (await environmentTable(key)).text()).includes('123'))throw Error('Missing daily values');
     });
-    assert.equal(downloads,2);
-    console.log('Compressed catalog integrity, provider refusal and environment tables OK');
+    assert.deepEqual(upstream,[]);
+    console.log('Compressed catalog integrity and environment tables OK');
     const width=1380, height=3200, pixels=Buffer.alloc(width*height);
     for(let i=0;i<pixels.length;i++)pixels[i]=i%width<700?80:220;
     const png=await sharp(pixels,{raw:{width,height,channels:1}}).png().toBuffer();

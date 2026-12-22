@@ -1,6 +1,6 @@
 // Plain origin-root export. Include only the server allowlist, bundled public
 // examples and explicitly named browser dependencies. No personal cache or output.
-import {assets,readSeeds,fetchFull,fetchActive} from '../server.mjs';
+import {assets,readSeeds,fetchFull,activeSnapshot} from '../server.mjs';
 import {mkdir,copyFile,readFile,readdir,writeFile,stat,lstat} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
@@ -21,22 +21,24 @@ files.set('vendor/csv/LICENSE.txt','node_modules/csv-parse/LICENSE');
 
 const seed=await readSeeds('data');
 if(!seed.active?.elements.length||!seed.full?.elements.length)throw Error('Missing verified catalog seeds');
-// Optional build-time refresh for a scheduled static rebuild. Never read
-// private pushes, observer settings, server caches or previous build output.
+let manifest=JSON.parse(await readFile('data/aboveus-manifest.json','utf8'));
+// The opt-in publisher shares only the public Active cache with Node.
+// Private observer, pushed elements and previous exports are never inputs.
 if(process.argv.includes('--refresh')){
-  for(const [key,load] of [['full',fetchFull],['active',fetchActive]]){
-    const source=await load(seed[key]);
-    if(source && Date.parse(source.publishedAt)>Date.parse(seed[key].publishedAt)){
-      const {elements,version,publishedAt,fetchedAt}=source;
-      seed[key]={elements,version,publishedAt,fetchedAt};
-    }
-    console.log(key,seed[key].publishedAt,seed[key].elements.length);
+  seed.active=await activeSnapshot(seed.active);
+  const source=await fetchFull(seed.full);
+  if(source && Date.parse(source.publishedAt)>Date.parse(seed.full.publishedAt)){
+    const {elements,version,publishedAt,fetchedAt}=source;
+    seed.full={elements,version,publishedAt,fetchedAt};
+    manifest=source.manifest;
   }
+  for(const key of ['full','active'])console.log(key,seed[key].publishedAt,seed[key].elements.length);
 }
 const labels=JSON.parse(gunzipSync(await readFile('data/catalog-labels.json.gz')));
 const version=Math.max(...Object.values(seed).map(s=>Date.parse(s.publishedAt)));
 const catalog=JSON.stringify({...seed,labels,version});
 const generated=new Map([
+  ['feeds/aboveus-manifest.json',JSON.stringify(manifest)],
   ['feeds/config.json',JSON.stringify({observer:JSON.parse(await readFile('observer.example.json')),imagery:'direct'})],
   ['feeds/catalog.json',catalog],
   ['feeds/revision.json',JSON.stringify(createHash('sha256').update(catalog).digest('hex'))],

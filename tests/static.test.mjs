@@ -27,6 +27,11 @@ test('static export preserves all served assets except transport switches',{skip
     assert.equal(await hash(dest),await hash(file.replace(/^output\//,'examples/bundled/')),url);
   }
   const root='.orbital-static/feeds/';
+  const manifest=JSON.parse(await readFile(root+'aboveus-manifest.json'));
+  const catalog=JSON.parse(await readFile(root+'catalog.json'));
+  assert.equal(manifest.version,catalog.full.version);
+  assert.ok(manifest.sources.spaceTrack);
+  assert.ok(!catalog.push && !catalog.active.next);
   assert.equal(await hash(root+'catalog.json'),JSON.parse(await readFile(root+'revision.json')));
   const config=JSON.parse(await readFile(root+'config.json'));
   assert.deepEqual(config.observer,JSON.parse(await readFile('observer.example.json')));

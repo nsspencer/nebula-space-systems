@@ -1,5 +1,6 @@
 import {sizeSurface,presentationPlan,presentationFrame,savedMovies,saveMovie,removeMovie,presentationBudget} from './display.mjs';
 import {plotCSV} from './figures.mjs';
+import {creditLandImage} from './orbit-imagery.mjs';
 import {trendReader,trendSchedule,readoutUnits,markerBindings,markerInputs,markerOutput,rampFraction,rampColor,shotTransitions,cameraTurns,pathEventModes,earthMemoryPreference,saveEarthMemory} from './workspace-view.mjs';
 import {locationAt,volumeAt} from './geography.mjs';
 import {geographicLayer} from './geography-layer.mjs';
@@ -5264,6 +5265,11 @@ export function displayOverlay(parent,comparison=false){
 // Composite at the end of the renderer's own frame, while the WebGL drawing
 // buffer is still valid. No screen sharing, foreignObject or server upload.
 export function compositeViewer(output,canvas,settings,scale,map,annotations,comparison=false,transparentHeads){
+  const result=composeLayers(output,canvas,settings,scale,map,annotations,comparison,transparentHeads);
+  if(settings.background==='scene'||comparison)creditLandImage(output,canvas);
+  return result;
+}
+function composeLayers(output,canvas,settings,scale,map,annotations,comparison,transparentHeads){
   const c=output.getContext('2d'),frame=canvas.getBoundingClientRect();
   if(!c)throw Error('Could not allocate the output canvas.');
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,output.width,output.height);

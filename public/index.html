@@ -105,7 +105,7 @@
         <button id="wall" type="button" aria-pressed="false"><span class="control-dot" aria-hidden="true">⛶</span> Wall mode</button>
       </div>
       <div class="source">
-        <span><span class="projection">SGP4</span> <span class="source-divider">·</span> <span id="feed-label">ORBITAL ELEMENTS</span></span>
+          <span><a class="projection" href="/credits.html" target="_blank" rel="noopener" title="Catalog sources and licenses">SGP4</a> <span class="source-divider">·</span> <span id="feed-label">ORBITAL ELEMENTS</span></span>
         <span id="feed-detail" class="subtle">Waiting for catalog</span>
       </div>
     </footer>
@@ -114,6 +114,7 @@
   <section id="orbit-view" class="orbit-view" aria-labelledby="orbit-name" hidden>
     <div id="orbit-window" class="orbit-window">
       <canvas id="orbit-canvas" tabindex="0" aria-label="Drag or use arrow keys to orbit the spacecraft. Pinch or scroll to zoom. Press R to reset."></canvas>
+      <a class="land-credit" href="/credits.html" target="_blank" rel="noopener">EOxCloudless · cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0</a>
       <div class="orbit-vignette" aria-hidden="true"></div>
       <div id="target-pin" hidden aria-hidden="true"></div>
       <div id="globe-reticle" hidden aria-hidden="true"></div>
@@ -385,7 +386,8 @@
               <p><a href="https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc%3AC01527/html" target="_blank" rel="noopener">NOAA GOES GLM</a> detects in-cloud and cloud-to-ground flashes across the Americas and nearby oceans. Glows mark each flash’s estimated center. Lightning keeps its real-world timing during time-lapse.</p>
             <p id="orbit-model"></p>
             <p>Land elevation from <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener">NOAA ETOPO 2022</a>. Slopes and shadows follow the simulated Sun.</p>
-            <p><a href="https://cloudless.eox.at/" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)</p>
+            <p><a href="https://cloudless.eox.at/" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016) · CC BY 4.0</p>
+            <p>Orbital data from USSPACECOM / Space-Track.org via Above Us and CelesTrak. <a href="/credits.html" target="_blank" rel="noopener">Data sources and licenses ↗</a></p>
             <p>Cloud coverage follows satellite imagery. Cloud height and shading are simulated.</p>
           </div>
         </div>

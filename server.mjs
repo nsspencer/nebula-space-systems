@@ -15,6 +15,7 @@ import { createWeather, liveCloudTime } from './weather.mjs';
 import { createLightning } from './lightning.mjs';
 import { modelFiles } from './public/spacecraft.mjs';
 import { catalogPublisher } from './hosting/catalog.mjs';
+import { refreshActive, publicActive } from './hosting/active.mjs';
 import { boundedWriter, MiB } from './hosting/cache.mjs';
 import { accepts, productionAssets, sendFile, trafficGuard } from './hosting/http.mjs';
 
@@ -25,6 +26,17 @@ const aboveUs = 'https://aboveus.space';
 const celesTrak = 'https://celestrak.org';
 export const assets = new Map([
   ['/', ['public/index.html', 'text/html; charset=utf-8']],
+  ['/credits.html', ['public/credits.html','text/html; charset=utf-8']],
+  ...Object.entries({
+    'three':'node_modules/three/LICENSE',
+    'satellite-js':'node_modules/satellite.js/LICENSE.md',
+    'satellite-bulk':'node_modules/satellite-bulk/LICENSE.md',
+    'ibm-plex-mono':'node_modules/@fontsource/ibm-plex-mono/LICENSE',
+    'cormorant-garamond':'node_modules/@fontsource/cormorant-garamond/LICENSE',
+    'h5wasm':'node_modules/h5wasm/LICENSE.txt',
+    'csv-parse':'node_modules/csv-parse/LICENSE',
+    'launch-sites':'public/orbit-assets/spaceports/README.txt',
+  }).map(([name,file])=>['/notices/'+name+'.txt',[file,'text/plain; charset=utf-8']]),
   ['/style.css', ['public/style.css', 'text/css; charset=utf-8']],
   ['/app.mjs', ['public/app.mjs', 'text/javascript; charset=utf-8']],
   ['/tidewatch.json', ['output/Tidewatch-study.json', 'application/json; charset=utf-8']],
@@ -229,22 +241,14 @@ export async function fetchFull(previous) {
   if (download.status !== 200) throw responseError(download, 'Above Us catalog');
   const gzip = Buffer.from(await download.arrayBuffer());
   if (digest(gzip) !== archive.sha256) throw new Error('Space-Track archive checksum mismatch');
-  return { elements: parseElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version,
+  return { elements: parseElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version, manifest,
     publishedAt: manifest.sources?.spaceTrack?.fetchedAt ?? manifest.generatedAt, fetchedAt: new Date().toISOString() };
 }
 
-export async function fetchActive(previous) {
-  const directory = await request(`${celesTrak}/NORAD/elements/jsonDir.php`);
-  if (directory.status !== 200) throw responseError(directory, 'CelesTrak GP directory');
-  const files = await directory.json();
-  const modified = files.find(file => file.FILE_NAME === 'gp-data.csv')?.FILE_MTIME;
-  const published = Date.parse(modified?.replace(' ', 'T').replace(' UTC', 'Z'));
-  if (!Number.isFinite(published)) throw new Error('CelesTrak did not report a GP publication time');
-  if (modified === previous.version) return null;
-  if (Date.now() - Date.parse(previous.fetchedAt) < 2 * hour) return null;
-  const download = await request(`${celesTrak}/NORAD/elements/gp.php?GROUP=active&FORMAT=csv`);
-  if (download.status !== 200) throw responseError(download, 'CelesTrak active catalog');
-  return { elements: parseElements(await download.text()), version: modified, publishedAt: new Date(published).toISOString(), fetchedAt: new Date().toISOString() };
+export async function activeSnapshot(seed) {
+  const cache=process.env.CATALOG_CACHE||join(root,'.orbital-cache');
+  const {source}=await refreshActive(cache,seed,request);
+  return publicActive(source);
 }
 
 export async function readSeeds(directory) {
@@ -434,8 +438,8 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     const disk = !preloadCatalog || (production && key==='push') ? null : await readJson(join(cache, `${key}.json`)).catch(error => { console.error(error.message); return null; });
     const poll = await readJson(join(cache, `${key}-poll.json`)).catch(() => null);
     const seedNext = seed[key] ? Date.parse(seed[key].fetchedAt) + hour : 0;
-    sources[key] = { elements: [], ...seed[key], ...disk, label, error: null,
-      next: Math.max(disk?.next ?? 0, poll?.next ?? 0, seedNext) };
+    sources[key] = { elements: [], ...seed[key], ...disk, label, error: poll?.paused ?? null,
+      next: poll?.paused ? Infinity : Math.max(disk?.next ?? 0, poll?.next ?? 0, seedNext) };
   }
 
   const listeners = new Set();
@@ -455,17 +459,26 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     await storeAtomically(join(cache, `${key}.json`), JSON.stringify(value));
   }
 
-  const schedules = { full: fetchFull, active: fetchActive };
+  const schedules = ['full','active'];
   async function check() {
     if (closed || offline) return;
-    for (const [key, getLatest] of Object.entries(schedules)) {
+    for (const key of schedules) {
       const source = sources[key];
       if (Date.now() < source.next) continue;
       const priorError = source.error;
-      source.next = Date.now() + hour;
       try {
+        if(key==='active'){
+          const {source:latest,next}=await refreshActive(cache,source,request,{store});
+          const changed=latest.publishedAt!==source.publishedAt;
+          if(changed)Object.assign(source,latest);
+          source.next=next;
+          source.error=null;
+          if(changed||priorError)publish();
+          continue;
+        }
+        source.next = Date.now() + hour;
         await store(`${key}-poll`, { next: source.next });
-        const next = await getLatest(source);
+        const next = await fetchFull(source);
         if (next) {
           await store(key, { ...next, next: source.next });
           Object.assign(source, next);
@@ -474,14 +487,17 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
         source.error = null;
         if (next || priorError) publish();
       } catch (error) {
-        const suspend = key === 'active' && [301, 403, 404].includes(error.status);
+        // Another publisher owns the file. Give it time to finish before
+        // reading its durable schedule and snapshot.
+        if(error.busy){source.next=Date.now()+60000;continue;}
+        const suspend = key === 'active' && error.paused;
         source.next = suspend ? Infinity : Date.now() + Math.max(2 * hour, error.wait || 0);
-        source.error = `${error.message}${suspend ? ' · refresh paused until restart' : ''}`;
+        source.error = `${error.message}${suspend ? ' · refresh paused for review' : ''}`;
         console.error(source.error);
         if (priorError !== source.error) publish();
       }
     }
-    if (!closed) timer = setTimeout(check, Math.min(hour, ...Object.keys(schedules).map(key => Math.max(1000, sources[key].next - Date.now()))));
+    if (!closed) timer = setTimeout(check, Math.min(hour, ...schedules.map(key => Math.max(1000, sources[key].next - Date.now()))));
   }
 
   function json(response, body, status = 200, policy = 'no-store') {

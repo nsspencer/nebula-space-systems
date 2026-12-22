@@ -28,11 +28,11 @@ The build creates one prefix from the complete asset graph and the build recipe.
 
 ## Before any external access
 
-The release gate starts closed. A private GitHub repository does not hide files sent to a viewer. Review each data source for the intended audience. These checks do not establish redistribution rights.
+The release gate starts closed. See the [public release review and action list](PUBLIC-RELEASE.md). A private GitHub repository does not hide files sent to a viewer.
 
 | Source | Review before opening access |
 | --- | --- |
-| [Above Us](https://aboveus.space/) and [Space-Track](https://www.space-track.org/documentation) | Verify downstream permission for raw OMM, labels, exports, snapshots, and the bundled seeds. Permission for this public service remains unconfirmed. |
+| [Above Us](https://aboveus.space/en/api/) and [Space-Track](https://www.space-track.org/documentation) | USSPACECOM permits basic SSA redistribution with citation. Retain manifests and field provenance. Check third-party labels and other additions separately. |
 | [CelesTrak usage policy](https://celestrak.org/usage-policy.php) | Keep a single ingestion host. Directory checks are hourly. Active CSV downloads are spaced at least two hours apart. Space weather and EOP refresh after three and 24 hours respectively. Preserve credits and confirm republication terms. |
 | [EOX 2016](https://cloudless.eox.at/documentation/faq) | Preserve attribution, CC BY 4.0 and Copernicus notices. Direct access is subject to fair use. Do not publish a standalone tile service. |
 | [EUMETSAT](https://user.eumetsat.int/resources/user-guides/data-registration-and-licensing), [NASA](https://www.earthdata.nasa.gov/data/tools/gibs), [NOAA](https://registry.opendata.aws/noaa-goes/) | Check product-specific terms, particularly redistribution of original weather samples. Keep source and observation times visible. |
