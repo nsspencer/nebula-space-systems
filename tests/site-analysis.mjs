@@ -84,6 +84,7 @@ export async function analyzeSite(invoke,names,page,checkMaps,blocked){
     assert.match(bytes.toString(),format==='svg'?/<svg/:/watts/i);
   }
   console.log('Named formulas and typed exports passed.');
+  await page.requestGC();
   const fields=['latitude','longitude','value','reference'];
   const ground=await complete('of_design',{sources:[{id:'stations',dataset:{
     version:1,columns:fields.map((id,i)=>({id,unit:i<2?'deg':'km'})),
@@ -106,6 +107,7 @@ export async function analyzeSite(invoke,names,page,checkMaps,blocked){
   assert.equal(await page.locator('.ai-result tbody tr').count(),3);
   await run('of_view',{window:'dismiss'});
   assert.equal(await page.locator('.ai-result').count(),0);
+  await page.requestGC();
   const render={mode:'start',time:start,width:900,height:540,columns:2,views:[
     ...geography,
     {projection:'plot',title:'Range by latitude',job:ground,...plot},

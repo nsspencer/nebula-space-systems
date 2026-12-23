@@ -19,8 +19,11 @@ const server=remote?null:pack?await preview(0,join(pack,'www'),JSON.parse(await 
 const origin=server?.url??'https://www.nebulaspacesystems.com';
 let browser;
 try{
-  browser=await chromium.launch({...launchOptions,args:[...launchOptions.args,'--enable-experimental-web-platform-features']});
-  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1330,height:880},reducedMotion:'reduce'});
+  // Keep the live 33k-object catalog, Codex and raster workers in the same
+  // guarded job. The viewport does not change export resolution.
+  browser=await chromium.launch({...launchOptions,args:[...launchOptions.args,
+    '--js-flags=--optimize-for-size','--enable-experimental-web-platform-features']});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:930,height:690},reducedMotion:'reduce'});
   const errors=[],bridge=[],charts=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('page error',e.message)});
   page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url().slice(0,120))});
@@ -41,7 +44,7 @@ try{
   if(blocked)await page.context().route('**/vendor/echarts/**',r=>r.abort());
   await page.goto(origin+'/?mode=analysis&tool=agent&client=codex&earthMemory=compact',{waitUntil:'domcontentloaded'});
   const panel=page.locator('#of-pair'),f=s=>panel.locator(s);
-  await panel.waitFor({timeout:14000}).catch(async e=>{console.error((await page.locator('body').innerText()).slice(0,460));throw e});
+  await panel.waitFor({timeout:remote?45000:14000}).catch(async e=>{console.error((await page.locator('body').innerText()).slice(0,460));throw e});
   const tools=()=>page.evaluate(async()=>(await document.modelContext.getTools()).map(t=>({
     name:t.name,description:t.description,inputSchema:t.inputSchema,outputSchema:t.outputSchema,annotations:t.annotations
   })));
@@ -58,6 +61,7 @@ try{
   assert.deepEqual(names,automationTools().map(t=>t.name).sort());
   console.log(browser.version(),origin,names.length,'native WebMCP registrations',Object.keys(registry[0]));
   await f('[data-hide]').click();
+  await page.requestGC();
   async function invoke(name,args={}){
     const res=await page.evaluate(async({name,args})=>{
       const ctx=document.modelContext,tool=(await ctx.getTools()).find(t=>t.name===name);

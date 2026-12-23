@@ -1,12 +1,22 @@
 # Agent platform validation · 23 December 2026
 
-The local candidate used Node 22.18 and Chrome 159. Tests launched one Windows Job Object at a time with the existing 2,048 MiB private commit limit and 6,144 MiB reserve. The largest successful final run used 1,499.5 MiB of private job memory across two browser tabs and two clients. These are measurements on one machine. Shared GPU memory is outside that measurement. The guarded launcher stopped an earlier full-globe workflow attempt. The automation tests now use the deferred-graphics route and exercise the isolated renderer separately. Hardware stress tests remain deferred.
+The local candidate used Node 22.18 and Chrome 159. Tests launched one Windows Job Object at a time with the existing 2,048 MiB private commit limit and 6,144 MiB reserve. The largest successful run in the original local campaign used 1,499.5 MiB of private job memory across two browser tabs and two clients. These are measurements on one machine. Shared GPU memory is outside that measurement. The guarded launcher stopped an earlier full-globe workflow attempt. The automation tests now use the deferred-graphics route and exercise the isolated renderer separately. Hardware stress tests remain deferred.
 
 ## Browser site tools
 
 The current [registry audit](MCP-COVERAGE.md) covers 52 tools, 27 commands, 19 object kinds, 185 operations and 98 Studio menu entries. Counts below describe earlier runs. The guarded [site test](../../tests/site-tools.browser.mjs) checks native registration, a 361-sample report, access and lighting tables, custom calibration and filtering, percentile and validation tables, Studio views, chart and geographic exports, file integrity and revocation. Chrome 159 on this machine needs its experimental platform flag for WebMCP.
 
 Run `node tests/site-tools.browser.mjs` locally with installed development dependencies. Set `NSS_BUNDLE` to a disconnected site directory to block external requests, or `NEBULA_CHART_OUTAGE=yes` to exercise a missing chart asset. Set `NEBULA_LIVE_SITE=yes` only for a production verification with synthetic data. With `NEBULA_SITE_CODEX=yes`, an installed Codex app-server uses a temporary test adapter between its MCP client and browser-native tool invocations. This verifies the protocol and the browser tools. It does not verify the desktop product's own browser handoff, model selection or prompt interpretation.
+
+### Production release check
+
+On 23 December 2026 [production checks and the Pages upload](https://github.com/nsspencer/orbital-field/actions/runs/51351520976) passed for `4586482`. Cloudflare confirmed that revision on `www.nebulaspacesystems.com`. A fresh session loaded the deployed modules over HTTPS. The installed Codex client discovered 52 authorized tools and made 98 calls across 18 of them using the temporary adapter. The [record of the run](site-live.json) includes the tool names and file digests. No local bridge or skill was downloaded. Revocation removed all registrations.
+
+The first browser check ran during propagation. A subsequent combined run reached the job guard's early stop. The successful run used a 930 × 690 test viewport, a memory-conscious Chrome profile and collection between stages. Peak private job memory was 1,516.4 MiB with the guard unchanged. The in-app browser could not start on this machine. A natural-language request through that app's built-in handoff remains unverified.
+
+![A synthetic mission with the custom map and globe, a range comparison and a table](site-dashboard.png)
+
+The 900 × 540 dashboard PNG and WebM matched the offline bundle byte for byte. The separate geography-only PNG matched across production, the disconnected bundle with all external requests blocked, and the local test with the ECharts asset deliberately blocked. No chart runtime was requested for the geography-only export. These are checks of the dedicated export renderer. Live view checks covered the selected camera mode, dashboard, layer controls and coverage display separately. The 175 focused tests included map projection, gap handling, linked report cursors and offline packaging.
 
 ## Earlier three mission studies
 
