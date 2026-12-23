@@ -44,12 +44,29 @@ test('mobile and desktop weather rasters are south-first, with north-up earthshi
     const px=resolution/360;
     assert.equal(raster.width,resolution);
     assert.equal(raster.height,resolution/2);
-    const x=west.west+180,y=top/20+10;
+    const x=west.west+180+5,y=top/20+10;
     assert.equal(raster.thumbnail[(y*360+x)*4],182);
     assert.equal(raster.thumbnail[((179-y)*360+x)*4],0);
     assert.equal(raster.coverage[((179-y)*px)*resolution+x*px],182);
     assert.equal(raster.coverage[(y*px)*resolution+x*px],0);
   }
+});
+
+test('cloud imagery crosses 90E continuously and feathers only an unobserved margin',()=>{
+  const india={west:80,width:360,data:new Uint8Array(360*3200).fill(201)};
+  const japan={west:90,width:360,data:new Uint8Array(360*3200).fill(161)};
+  const at=(r,lon)=>r.coverage[140*20*7200+(180+lon)*20];
+  const partial=cloudRaster([japan]);
+  assert.equal(at(partial,89),0);
+  assert.equal(at(partial,90),0);
+  assert.ok(at(partial,91)>0 && at(partial,91)<at(partial,92));
+  assert.equal(at(partial,93),160);
+  const both=cloudRaster([india,japan]);
+  assert.deepEqual([89,90,94,98].map(lon=>at(both,lon)),[200,200,180,160]);
+  assert.equal(japan.data[0],161);
+  india.data.fill(1);
+  const clear=cloudRaster([india,japan],true,2048);
+  assert.ok(clear.coverage[140*5*1800+271*5]>10);
 });
 
 test('worker sends imagery before motion, handles legacy prior coverage and reuses previous scans',async()=>{

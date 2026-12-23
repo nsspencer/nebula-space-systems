@@ -83,5 +83,7 @@ if(!releaseAssets.grab){
 }
 if(!releaseAssets.referenceClouds&&Object.keys(manifest.files).some(k=>/earth-(cloud|weather-reference)/.test(k)))throw Error('Unexpected reference weather');
 if(!releaseAssets.meteosat&&credits.includes('view.eumetsat.int'))throw Error('Incorrect weather notice');
+if(releaseAssets.meteosat && (!credits.includes('view.eumetsat.int') || !credits.includes('EUMETSAT Meteosat')))
+  throw Error('Missing Meteosat source credit');
 await writeFile('.orbital-cache/pages-review.json',JSON.stringify(manifest,null,2));
 console.log('Public candidate inventory',Object.keys(manifest.files).length,'files,',manifest.models,'models,',manifest.archiveMembers,'archive members',releaseAssets);

@@ -12,7 +12,9 @@ const root=process.argv.includes('--publisher-test')?(publicSite?'.orbital-cache
   :publicSite?'.orbital-cache/pages-public':'.orbital-static';
 const releaseAssets={
   grab:process.env.ORBIT_GRAB_CLEARED==='yes',
-  meteosat:process.env.ORBIT_METEOSAT_CLEARED==='yes',
+  // These are rendered WMS visualizations (Core), never Level 1 arrays.
+  // Keep the explicit opt-out for installations that block third-party maps.
+  meteosat:!process.env.ORBIT_METEOSAT_CLEARED || process.env.ORBIT_METEOSAT_CLEARED==='yes',
   referenceClouds:process.env.ORBIT_CLOUD_ASSETS_CLEARED==='yes',
 };
 const feedOrigin=process.env.ORBIT_FEED_ORIGIN||'';

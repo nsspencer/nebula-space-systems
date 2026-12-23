@@ -7,20 +7,21 @@ import {releaseAssets} from './site-mode.mjs';
 
 const minute=60000;
 const history=new Map();
-let next=0, regions={}, backfill=false;
+let next=0, regions={}, backfill=false, pending;
+const published=new Map();
 
-export async function decodePNG(response,width,height) {
+export async function decodePNG(response,width,height,outWidth=width,outHeight=height) {
   const blob=await response.blob();
   if(blob.size<24||blob.size>24000000)throw Error('Invalid cloud image size');
   const header=new DataView(await blob.slice(0,24).arrayBuffer());
   if(header.getUint32(0)!==0x89504e47 || header.getUint32(16)!==width || header.getUint32(20)!==height)
     throw Error('Invalid cloud dimensions');
   const image=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-  const canvas=new OffscreenCanvas(width,height);
+  const canvas=new OffscreenCanvas(outWidth,outHeight);
   try {
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
-    ctx.drawImage(image,0,0);
-    return ctx.getImageData(0,0,width,height).data;
+    ctx.drawImage(image,0,0,outWidth,outHeight);
+    return ctx.getImageData(0,0,outWidth,outHeight).data;
   } finally {image.close(); canvas.width=canvas.height=1;}
 }
 
@@ -46,15 +47,21 @@ export function resize(data,width,height,left,top,w,h,outWidth,outHeight) {
   return new Uint8Array(out.buffer);
 }
 
-async function observe(s,time) {
-  const raw=s.msg ? packChannels(await readMeteosat(decodePNG,s,time),await readMeteosat(decodePNG,s,time,true))
-    : await readGibs(decodePNG,resize,s,time);
-  const id=sectors.indexOf(s).toString(16)+time.toString(16).padStart(23,'0');
-  return {id,time,data:coverage(s,raw)};
+async function observe(s,time,scale=1) {
+  let raw;
+  if(s.msg){
+    // Wait for both requests to settle before starting another pair. A late
+    // or interrupted mask must never get paired with a different IR scan.
+    const pair=await Promise.allSettled([false,true].map(mask=>readMeteosat(decodePNG,s,time,mask,scale)));
+    for(const result of pair)if(result.status==='rejected')throw result.reason;
+    raw=packChannels(pair[0].value,pair[1].value);
+  } else raw=await readGibs(decodePNG,resize,s,time);
+  const id=sectors.indexOf(s).toString(16)+scale+time.toString(16).padStart(22,'0');
+  return {id,time,scale,data:coverage(s,raw)};
 }
 
 export async function readStaticScan(id) {
-  for (const scans of history.values()) for (const scan of scans) if(scan.id===id)return scan.data;
+  if(published.has(id))return published.get(id);
   throw Error('Expired observation');
 }
 
@@ -66,49 +73,79 @@ async function acquire(now) {
     if(time && now-Date.parse(time)<60*minute)regions[product]=time;
     else delete regions[product];
   }));
-  // Avoid simultaneous full-resolution MSG decodes. Backfill only after
-  // publishing the first image, so a slow prior scan cannot delay first paint.
-  for(const s of sectors){
-    if(s.msg&&!releaseAssets.meteosat)continue;
+  // One sector at a time per provider. Never stall the Pacific on an
+  // Atlantic map request, or let older scans delay the latest observations.
+  async function update(s,priors){
     const scans=(history.get(s.name)??[]).filter(item=>now-item.time<90*minute);
     history.set(s.name,scans);
     const times=await candidates(s,capabilities,now).catch(()=>[]);
     for(const time of times){
-      if(time<=scans[0]?.time) break;
+      const same=time===scans[0]?.time;
+      if(time<scans[0]?.time || (same && scans[0].scale===1))break;
+      // A small, current pair gets both MSG regions on screen first. Upgrade
+      // it in place on the next pass, never treating it as a motion baseline
+      // for its own higher-resolution replacement.
+      const scale=s.msg&&!scans.length&&!backfill?4:1;
       try {
-        const scan=await observe(s,time);
-        scans.splice(1);
-        scans.unshift(scan);
+        const scan=await observe(s,time,scale).catch(error=>{
+          if(!s.msg || same || scale!==1)throw error;
+          return observe(s,time,4);
+        });
+        if(same)scans[0]=scan;
+        else { scans.splice(1);scans.unshift(scan); }
         break;
       } catch { /* Newly indexed scans may not yet be complete. */ }
     }
     if(scans.length===2 && scans[0].time-scans[1].time>30*minute) scans.pop();
     if(backfill && scans.length===1) {
       const prior=times.find(t=>scans[0].time-t>=5*minute && scans[0].time-t<=30*minute);
-      if(prior)try {scans.push(await observe(s,prior));}catch { /* Motion starts at the next valid scan. */ }
+      if(prior)priors.push({s,prior,scans});
     }
   }
-  await detail;
+  async function group(msg){
+    const priors=[];
+    for(const s of sectors)if(s.msg===msg)await update(s,priors);
+    for(const {s,prior,scans} of priors){
+      try {scans.push(await observe(s,prior,scans[0].scale));}catch { /* Retry on next update. */ }
+    }
+  }
+  await Promise.all([detail,group(false),releaseAssets.meteosat && group(true)]);
 }
 
 export async function staticWeather() {
-  if(Date.now()>=next){
-    await acquire(Date.now());
-    next=Date.now()+(backfill?5*minute:8000);
-    backfill=true;
+  if(!pending && Date.now()>=next){
+    pending=acquire(Date.now()).finally(()=>{
+      next=Date.now()+(backfill?5*minute:8000);
+      backfill=true;
+      pending=null;
+    });
   }
-  const pairs=[],observations={},serverTime=Date.now();
+  // Publish complete sectors as they arrive. Polling shares the same work,
+  // even when the provider takes longer than one polling interval.
+  if(pending){
+    let timer;
+    try { await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(resolve,6000);})]); }
+    finally { clearTimeout(timer); }
+  }
+  // Pin the exact buffers in this manifest through the tracking call, even
+  // if another sector finishes or rotates its history in the meantime.
+  published.clear();
+  const pairs=[],observations={},previews=[],serverTime=Date.now();
   for(const s of sectors){
     const [current,prior]=history.get(s.name)??[];
     if(!current || serverTime-current.time>=90*minute)continue;
     observations[s.name]=current.time;
+    if(current.scale>1)previews.push(s.name);
+    published.set(current.id,current.data);
+    if(prior)published.set(prior.id,prior.data);
     pairs.push({...s,time:current.time,current:current.id,coverage:true,
       ...(prior && {from:prior.time,prior:prior.id,priorCoverage:true})});
   }
-  if(!pairs.length)return {status:'reference',serverTime};
+  const refreshing=!!pending||next-serverTime<=8000;
+  if(!pairs.length)return {status:pending?'checking':'reference',serverTime,refreshing};
   const epoch=Math.max(...Object.values(observations));
   const revision=pairs.map(s=>s.current).join('.');
   const tracking={native:true,pairs,epoch,revision:revision+'-'+pairs.map(s=>s.prior??'').join('.')};
-  return {serverTime,regions,observations,revision,tracking,native:true,
-    refreshing:next-serverTime<=8000,status:cloudStatus(observations,serverTime,false)};
+  return {serverTime,regions,observations,previews,revision,tracking,native:true,
+    refreshing,status:cloudStatus(observations,serverTime,false)};
 }

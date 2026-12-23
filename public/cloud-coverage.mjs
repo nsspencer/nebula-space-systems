@@ -97,6 +97,27 @@ export function merge(scans) {
 // north-first 1° average. Avoid an intermediate 100 MB RGBA canvas.
 export function cloudRaster(scans, compact = false, textureLimit = 8192) {
   const native = merge(scans);
+  // Only fade exposed crop boundaries. A valid clear-sky sample is 1,
+  // whereas 0 means no measurement. Never erase a seam's valid neighbor,
+  // including the two sides of the antimeridian. Keep tracking data intact.
+  const margin=3*PX;
+  const ramp=Float32Array.from({length:margin},(_,i)=>{
+    const t=i/margin;
+    return t*t*(3-2*t);
+  });
+  for(const s of scans){
+    const start=(s.west+180)*PX, end=start+s.width;
+    const span=Math.min(margin,s.width>>1);
+    for(let y=(90-LIMIT)*PX;y<(90+LIMIT)*PX;y++){
+      const row=y*WIDTH, left=row+start, right=row+end-1;
+      if(native[left] && !native[row+(start+WIDTH-1)%WIDTH]){
+        for(let i=0;i<span;i++)native[left+i]=Math.round(native[left+i]*ramp[i]);
+      }
+      if(native[right] && !native[row+end%WIDTH]){
+        for(let i=0;i<span;i++)native[right-i]=Math.round(native[right-i]*ramp[i]);
+      }
+    }
+  }
   const thumbnail = new Uint8ClampedArray(360 * 180 * 4);
   for (let y = 0; y < 180; y++) {
     for (let x = 0; x < 360; x++) {

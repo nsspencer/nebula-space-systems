@@ -1405,6 +1405,9 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
             uniforms.referenceClouds.value = uniforms.terrain.value;
           }
           uniforms.useWeather.value = true;
+          const msg=latest.observations?.Meteosat || latest.observations?.['Indian Ocean'];
+          if(msg && renderer.domElement?.dataset)
+            renderer.domElement.dataset.meteosat=String(new Date(msg).getUTCFullYear());
           revision = latest.revision;
         }
         if (!samePair) trackedRevision = null;

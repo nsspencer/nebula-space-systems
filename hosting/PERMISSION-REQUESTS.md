@@ -30,10 +30,6 @@ We are preparing Nebula Space Systems, a public web application at www.nebulaspa
 
 May we include these numerical coefficients in downloadable client-side source files and offline browser caches for public access, including potential commercial use and user exports of the calculated results? We are referring to the [August 2019 edition](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.676-12-201908-S%21%21PDF-E.pdf). If separate permission is necessary, please identify the applicable terms and how to obtain it. Please advise on the preferred wording for attribution.
 
-## EUMETSAT · optional sectors
+## EUMETSAT imagery
 
-**Subject — EUMETView WMS use for live cloud visualization**
-
-We would like to display cloud estimates in a public browser application at www.nebulaspacesystems.com. Each viewer would request EUMETView WMS PNGs from the msg_fes and msg_iodc services for ir108 and clm. A browser worker would use recent observations to estimate cloud movement and shadows. Visitors could export rendered images and videos, including for commercial use.
-
-Can you confirm the data classification and applicable rights for each exact WMS layer at the native update interval and for hourly observations? Please advise on any request limits, browser caching restrictions, preferred endpoints, attribution text and rules for the resulting images and videos. These layers are currently disabled for the public build.
+The rendered maps are covered by the [public release review](PUBLIC-RELEASE.md). Recheck before requesting any original numerical data.

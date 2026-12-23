@@ -48,7 +48,7 @@ Private repository Actions minutes are separate. Before enabling jobs, check the
 | Variable | `ORBIT_D1_ID` | Dedicated database UUID |
 | Secret | `ORBIT_D1_TOKEN` | D1 Edit for the publisher only |
 | Review | `ORBIT_D1_FREE_CONFIRMED=yes` | Set only after verifying Workers Free in Billing. Required for any provider poll. |
-| Optional reviews | `ORBIT_GRAB_CLEARED`, `ORBIT_METEOSAT_CLEARED`, `ORBIT_CLOUD_ASSETS_CLEARED` | Each needs an explicit `yes` to include its source. Unset values select a stand-in, omit the MSG sectors or omit reference clouds respectively. |
+| Optional reviews | `ORBIT_GRAB_CLEARED`, `ORBIT_METEOSAT_CLEARED`, `ORBIT_CLOUD_ASSETS_CLEARED` | GRAB and archived reference images need an explicit `yes`. The rendered Meteosat WMS layers are included by default. Set ORBIT_METEOSAT_CLEARED=no to disable them. |
 | Optional secret pair | `SPACE_TRACK_IDENTITY`, `SPACE_TRACK_PASSWORD` | Authorized direct Space-Track GP download in place of the Above Us broad feed. Both or neither. Direct mode uses non-decayed objects with epochs in the past ten days. It can omit older records. A refusal never initiates an automatic source switch. |
 | Variable | `ORBIT_SITE_ORIGIN`, `ORBIT_FEED_ORIGIN` | Bare HTTPS origins without paths or trailing slashes, for example `https://www.example.com` and `https://data.example.com` |
 | Variable | `ORBIT_PAGES_PROJECT`, `ORBIT_FEED_PROJECT` | Distinct app and data Pages projects, respectively |

@@ -2,8 +2,8 @@ import {releaseAssets} from './site-mode.mjs';
 
 // Source credit stays in the bitmap even when annotations are turned off.
 export function creditLandImage(output,source,height=output.height){
-  const {eox,geoColor,himawari}=source?.dataset??{};
-  if(!eox&&!geoColor&&!himawari)return;
+  const {eox,geoColor,himawari,meteosat}=source?.dataset??{};
+  if(!eox&&!geoColor&&!himawari&&!meteosat)return;
   const c=output.getContext('2d'), w=output.width;
   const size=Math.max(9,Math.min(24,w/94)),pad=size*.45;
   const lines=eox?['EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH',
@@ -11,6 +11,7 @@ export function creditLandImage(output,source,height=output.height){
   if(eox&&w>=800)lines.splice(0,2,lines.join(' '));
   const clouds=[geoColor&&'CIRA/NOAA GeoColor',himawari&&'JMA Himawari'].filter(Boolean);
   if(clouds.length)lines.push('Modified imagery via NASA GIBS · '+clouds.join(' · '));
+  if(meteosat)lines.push('Contains modified EUMETSAT Meteosat products '+meteosat+' · CC BY 4.0');
   c.save();
   c.setTransform(1,0,0,1,0,0);
   c.globalAlpha=1;c.globalCompositeOperation='source-over';
@@ -268,7 +269,10 @@ export function cloudReadout(weather, now, rate = 1) {
   const partial = entries.length < 5;
   const range = min === max ? String(max) : min + '–' + max;
   const prefix = cached ? 'Cached clouds' : partial ? 'Partial clouds' : 'Clouds';
-  const note = entries.map(([region, time]) => region + ' · ' + new Date(time).toISOString().slice(5, 16).replace('T', ' ') + ' UTC').join('\n');
+  const missing = ['GOES West','GOES East','Meteosat','Indian Ocean','Himawari'].filter(key=>!observations[key]);
+  const note = entries.map(([region, time]) => region + ' · ' + new Date(time).toISOString().slice(0, 16).replace('T', ' ') + ' UTC').join('\n')
+    + (weather.previews?.length ? '\nReduced resolution for '+weather.previews.join(', ')+'.' : '')
+    + (partial && missing.length ? '\nNo observations for '+missing.join(', ')+'. Missing coverage does not mean clear skies.' : '');
   if (weather.motion && weather.cloudMode !== 'observed') {
     const tracked = Object.keys(weather.motion.from);
     const loop = weather.cloudMode === 'replay';
@@ -282,12 +286,12 @@ export function cloudReadout(weather, now, rate = 1) {
     const name = loop ? 'Cloud loop' : cached ? 'Cached estimate' : partial ? 'Partial estimate' : 'Cloud estimate';
     return { status: cached ? 'cached' : status, label: name + ' · scans ' + range + 'm old',
       short: (loop ? 'Loop' : cached ? 'Cached' : 'Est.') + ' · ' + range + 'm',
-      note: 'Tracking ' + tracked.join(', ') + '.\n' + (partial ? 'Some regions are unavailable.\n' : '')
+      note: 'Tracking ' + tracked.join(', ') + '.\n'
         + (max >= 60 ? 'Older scans stop moving at 60 minutes.\n' : '') + note };
   }
   return { status: cached ? 'cached' : status,
     label: prefix + ' · ' + range + ' min old', short: cached ? 'Cached' : partial ? 'Partial' : range + 'm old',
-    note: (partial ? 'Some regions are unavailable.\n' : '') + note };
+    note };
 }
 // IGRF-14 centered dipole for 2025, 80.8 N 72.8 W, in viewer axes.
 export const auroraPole = [Math.cos(80.8*Math.PI/180)*Math.cos(72.8*Math.PI/180),

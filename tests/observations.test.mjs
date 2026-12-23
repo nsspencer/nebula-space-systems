@@ -86,3 +86,11 @@ test('cloud age spans the actual scans, rolls over at UTC midnight and ages duri
   assert.equal(cloudStatus({ East: ago(100) }, now, false), 'cached');
   assert.equal(cloudStatus(undefined, now, false), 'cached');
 });
+
+test('a missing sector is distinguished from observations at reduced resolution',()=>{
+  const observations={'GOES West':now,'GOES East':now,Himawari:now,Meteosat:now};
+  const readout=cloudReadout({observations,previews:['Meteosat'],serverTime:now,receivedAt:0,status:'partial'},0);
+  assert.match(readout.note,/No observations for Indian Ocean/);
+  assert.match(readout.note,/Reduced resolution for Meteosat/);
+  assert.match(readout.note,/does not mean clear skies/);
+});

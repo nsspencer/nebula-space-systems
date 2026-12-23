@@ -97,6 +97,11 @@ try {
       const hasInk=()=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(x=>x);
       creditLandImage(canvas,canvas);
       if(hasInk())throw Error('Unexpected land credit');
+      canvas.dataset.meteosat='2026';
+      creditLandImage(canvas,canvas);
+      if(!hasInk())throw Error('Missing cloud credit');
+      delete canvas.dataset.meteosat;
+      canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
       canvas.dataset.eox='2016';
       creditLandImage(canvas,canvas);
       if(!hasInk())throw Error('Missing land credit');
@@ -150,15 +155,24 @@ try {
     });
     assert.deepEqual(upstream,[]);
     console.log('Compressed catalog integrity and environment tables OK');
-    const width=1380, height=3200, pixels=Buffer.alloc(width*height);
-    for(let i=0;i<pixels.length;i++)pixels[i]=i%width<700?80:220;
-    const png=await sharp(pixels,{raw:{width,height,channels:1}}).png().toBuffer();
+    const images=new Map();
+    for(const [width,height] of [[345,800],[395,800],[1380,3200]]){
+      const pixels=Buffer.alloc(width*height);
+      for(let i=0;i<pixels.length;i++)pixels[i]=i%width<width/2?80:220;
+      images.set(width,await sharp(pixels,{raw:{width,height,channels:1}}).png().toBuffer());
+    }
     const time=new Date(Date.now()-600000).toISOString();
-    const xml=['ir108','clm'].map(k=>'<Layer><Name>msg_fes:'+k+'</Name><Dimension name="time" default="'+time+'"/></Layer>').join('');
-    await page.route('https://view.eumetsat.int/**',r=>r.fulfill({
-      headers:{'Access-Control-Allow-Origin':'*'},
-      ...(r.request().url().includes('GetCapabilities')?{body:xml}:{body:png,contentType:'image/png'})
-    }));
+    const xml=['msg_fes','msg_iodc'].flatMap(id=>['ir108','clm'].map(k=>
+      '<Layer><Name>'+id+':'+k+'</Name><Dimension name="time" default="'+time+'"/></Layer>')).join('');
+    await page.route('https://view.eumetsat.int/**',r=>{
+      const url=new URL(r.request().url());
+      const headers={'Access-Control-Allow-Origin':'*'};
+      if(url.href.includes('GetCapabilities'))return r.fulfill({headers,body:xml});
+      const width=Number(url.searchParams.get('WIDTH'));
+      // A missing full-resolution Indian Ocean pair must retain its preview.
+      if(!images.has(width))return r.abort();
+      return r.fulfill({headers,body:images.get(width),contentType:'image/png'});
+    });
     await page.evaluate(async()=>{
       const worker=new Worker('/weather-tracker.mjs',{type:'module'});
       try {
@@ -168,9 +182,19 @@ try {
           worker.postMessage(msg);
         });
         const {weather}=await receive({acquire:true});
-        if(!weather?.observations?.Meteosat)throw Error('No Meteosat observation');
+        if(!weather?.observations?.Meteosat || !weather.observations['Indian Ocean'])throw Error('Missing MSG region');
+        if(weather.previews.length!==2)throw Error('Missing initial reduced resolution flag');
         const {raster}=await receive({...weather.tracking,compact:true,textureLimit:2048});
         if(!raster?.coverage?.some(x=>x))throw Error('No cloud image');
+        await new Promise(resolve=>setTimeout(resolve,8100));
+        const {weather:updated}=await receive({acquire:true});
+        if(updated.previews.join()!=='Indian Ocean')throw Error('Incorrect reduced resolution region');
+        const [west,east]=updated.tracking.pairs;
+        if(west.current===weather.tracking.pairs[0].current || west.time!==weather.observations.Meteosat ||
+           east.current!==weather.tracking.pairs[1].current || west.from===west.time)
+          throw Error('Preview upgrade or failed-sector retention error');
+        const second=await receive({...updated.tracking,compact:true,textureLimit:2048});
+        if(!second.raster.coverage[450*1800+265*5])throw Error('Indian Ocean sector lost on upgrade');
       } finally {worker.terminate();}
       const {default:h5}=await import('/vendor/h5/hdf5_hl.js');
       const {FS}=await h5.ready;
