@@ -49,7 +49,7 @@ try{
   await panel.waitFor({timeout:live?45000:16000});
   const source=page.locator('#st-launch .repo-link[href]');
   if(pack)assert.equal(await source.count(),0);
-  else assert.equal(await source.first().getAttribute('href'),'https://github.com/nsspencer/orbital-field');
+  else assert.equal(await source.first().getAttribute('href'),'https://github.com/nsspencer/nebula-space-systems');
   const tools=()=>page.evaluate(async()=>(await document.modelContext.getTools()).map(t=>({
     name:t.name,description:t.description,inputSchema:t.inputSchema,outputSchema:t.outputSchema,annotations:t.annotations
   })));

@@ -35,9 +35,11 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 ## Quick start
 
-[Live Earth](https://www.nebulaspacesystems.com/) · [Analysis Studio](https://www.nebulaspacesystems.com/?mode=analysis) · [Connect AI](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent) · [Codex site tools](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=codex)
+[Live Earth](https://www.nebulaspacesystems.com/) · [Analysis Studio](https://www.nebulaspacesystems.com/?mode=analysis) · [Connect AI](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent) · [Codex in VS Code](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=vscode) · [Codex site tools](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=codex)
 
 Use **Connect AI** on the Studio start screen or **Utilities → Connect AI** in a mission. [Collaborate live](CONNECT-AI.md), inspect a mission in Observe mode or review a separate branch. A compatible browser agent and an [existing model service](AI-PROVIDERS.md) each work without an extra local installation. Conventional MCP clients can use a [shared relay](relay/README.md) or the [optional local bridge](BRIDGE.md). A [disconnected site](DISCONNECTED.md) works with approved internal services.
+
+**Using Codex in VS Code?** [Pair the extension with a Studio tab](BRIDGE.md#codex-in-vs-code) in your regular browser. Save one bridge file and copy the generated configuration into Codex settings. Supported VS Code builds run the bridge directly without the ChatGPT desktop app, a separate Codex CLI or a Node.js installation.
 
 On Windows, [Portable Studio](DISCONNECTED.md#portable-studio-for-windows) opens the offline app and **Connect AI** under your normal user account. Extract the bundle and run **Start Nebula.exe**. Choose an existing local model or a trusted LAN service without installing Node or configuring a web server.
 
@@ -634,21 +636,21 @@ curl.exe -X POST http://127.0.0.1:4173/api/elements `
 
 ## Film
 
-Select a title to **download the 1080p MP4**, then open it in a browser or video player. Sign in to GitHub with access to this private repository. You can also [browse all film downloads](https://github.com/nsspencer/orbital-field/releases/tag/orbital-field-films-v1).
+Select a title to **download the 1080p MP4**, then open it in a browser or video player. You can also [browse all film downloads](https://github.com/nsspencer/nebula-space-systems/releases/tag/orbital-field-films-v1).
 
 | Film | Length | What to look for |
 | --- | ---: | --- |
-| [Himalayas and Andes](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-relief.mp4) | 12 s | Terrain from the ISS at 24× on December 14, 2026. |
-| [ISS sunrise](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-atmosphere.mp4) | 15 s | Ocean reflections, cloud depth and exposure as the station crosses into sunlight at 24× on December 14, 2026. |
-| [Light and Motion](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-light-and-motion-sunlight.mp4) | 23 s | Sunrise with the ISS, clouds under GRAB-1 and dusk with Tiangong at 24× on December 13, 2026. |
-| [Earthshine and ocean glint](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-earthshine.mp4) | 21 s | Follow the ISS, Starlink and Tiangong at 24×. A manual orbit around Hubble frames the glint over the Pacific. |
-| [ISS solar tracking](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/solar-tracking.mp4) | 14 s | About 22 minutes of solar array motion at 96×. |
-| [GRAB-1 in orbit](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/grab-1-sunlight.mp4) | 14 s | A full look around the model during a daylight pass. |
-| [ISS flyaround](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/iss-orbit.mp4) | 25 s | One turn around the ISS, then shorter arcs around Hubble and Tiangong in daylight. |
-| [Lightning and attitude control](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-lightning.mp4) | 14 s | NOAA lightning over replayed Starlink passes, followed by a switch from LVLH to Sun pointing and back. The lightning and orbit clocks differ. |
-| [Four passes in changing light](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbit-light.mp4) | 21 s | Starlink from dawn through night at 24×. |
-| [Sky atlas](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-field.mp4) | 20 s | Eight simulated minutes using the live display’s SGP4 engine and renderer. [Download a still](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-field.png). |
-| [Starlink ride-along](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/orbital-ride.mp4) | 13 s | From the sky atlas into orbit, through day and night, and back to the ground. |
+| [Himalayas and Andes](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/iss-relief.mp4) | 12 s | Terrain from the ISS at 24× on December 14, 2026. |
+| [ISS sunrise](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/iss-atmosphere.mp4) | 15 s | Ocean reflections, cloud depth and exposure as the station crosses into sunlight at 24× on December 14, 2026. |
+| [Light and Motion](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-light-and-motion-sunlight.mp4) | 23 s | Sunrise with the ISS, clouds under GRAB-1 and dusk with Tiangong at 24× on December 13, 2026. |
+| [Earthshine and ocean glint](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-earthshine.mp4) | 21 s | Follow the ISS, Starlink and Tiangong at 24×. A manual orbit around Hubble frames the glint over the Pacific. |
+| [ISS solar tracking](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/solar-tracking.mp4) | 14 s | About 22 minutes of solar array motion at 96×. |
+| [GRAB-1 in orbit](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/grab-1-sunlight.mp4) | 14 s | A full look around the model during a daylight pass. |
+| [ISS flyaround](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/iss-orbit.mp4) | 25 s | One turn around the ISS, then shorter arcs around Hubble and Tiangong in daylight. |
+| [Lightning and attitude control](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-lightning.mp4) | 14 s | NOAA lightning over replayed Starlink passes, followed by a switch from LVLH to Sun pointing and back. The lightning and orbit clocks differ. |
+| [Four passes in changing light](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbit-light.mp4) | 21 s | Starlink from dawn through night at 24×. |
+| [Sky atlas](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-field.mp4) | 20 s | Eight simulated minutes using the live display’s SGP4 engine and renderer. [Download a still](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-field.png). |
+| [Starlink ride-along](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/orbital-ride.mp4) | 13 s | From the sky atlas into orbit, through day and night, and back to the ground. |
 
 These recordings use selected simulated passes and the catalog and weather imagery available at recording time. The two sky atlas recordings hide the original observer label and coordinates.
 
@@ -656,8 +658,8 @@ These recordings use selected simulated passes and the catalog and weather image
 
 Download either HTML file and open it locally in a browser. Drag the divider to compare the two views.
 
-- [Distant terrain](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/horizon-detail.html) shows the same ISS view with clouds and their shadows hidden to isolate surface detail.
-- [City lights under clouds](https://github.com/nsspencer/orbital-field/releases/download/orbital-field-films-v1/city-lights-through-clouds.html) uses the same GOES East scan over Northern Virginia and Washington, DC. Switch to the simulated layers to isolate the effect of cloud thickness.
+- [Distant terrain](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/horizon-detail.html) shows the same ISS view with clouds and their shadows hidden to isolate surface detail.
+- [City lights under clouds](https://github.com/nsspencer/nebula-space-systems/releases/download/orbital-field-films-v1/city-lights-through-clouds.html) uses the same GOES East scan over Northern Virginia and Washington, DC. Switch to the simulated layers to isolate the effect of cloud thickness.
 
 ### Record the sky atlas
 

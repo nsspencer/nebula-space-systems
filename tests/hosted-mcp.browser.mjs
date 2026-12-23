@@ -6,15 +6,21 @@ import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
 import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {unzipSync} from '../node_modules/three/examples/jsm/libs/fflate.module.js';
-import {resolve,join} from 'node:path';
+import {resolve,join,isAbsolute} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
 import {guardGraphics} from './guard-graphics.mjs';
 import {launchOptions} from './live-navigation-fixture.mjs';
 import {preview} from '../hosting/preview.mjs';
 import {webOrigin} from '../bridge.mjs';
+import {codexConfig} from '../public/codex-vscode.mjs';
 guardGraphics(import.meta.url);
 const live=process.env.NEBULA_CHECK_LIVE==='yes';
+const extension=process.env.NEBULA_VSCODE_CODEX;
+const executable=process.env.NEBULA_VSCODE;
+const vscode=!!(extension||executable);
+if(vscode)assert.ok(isAbsolute(extension??'') && isAbsolute(executable??''),
+  'Set NEBULA_VSCODE_CODEX to the extension binary and NEBULA_VSCODE to the VS Code executable, both absolute paths');
 const root=resolve('.orbital-cache/pages-public');
 const file=join(root,'nebula-mcp.mjs');
 const home=await mkdtemp(resolve('.orbital-cache/codex-test-'));
@@ -30,11 +36,22 @@ if(missions){
     await writeFile(dest,archive[skill+'/'+f]);
   }
 }
-const command=process.platform==='win32'?'codex.exe':'codex';
+const command=extension || (process.platform==='win32'?'codex.exe':'codex');
 const env={...process.env,CODEX_HOME:home};
 for(const k of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL'])delete env[k];
 const options={env,cwd:home,windowsHide:true};
-execFileSync(command,['mcp','add','nebula','--','node',file,'--port','0'],{...options,timeout:15000});
+const toml=vscode ? codexConfig({bridge:file,executable}) : '';
+if(vscode){
+  // Supply exactly the snippet the user copies. The extension launches
+  // Code's runtime with no CLI registration or Node/desktop app on PATH.
+  for(const k of Object.keys(env)){
+    if(/^(PATH|ELECTRON_RUN_AS_NODE|NODE_OPTIONS|NODE_PATH|NEBULA_VSCODE(_CODEX)?)$/i.test(k))delete env[k];
+  }
+  env.PATH=home;
+  await writeFile(join(home,'config.toml'),toml,{flag:'wx'});
+}else{
+  execFileSync(command,['mcp','add','nebula','--','node',file,'--port','0'],{...options,timeout:15000});
+}
 const cli=spawn(command,['app-server','--listen','stdio://'],{...options,stdio:['pipe','pipe','ignore']});
 let sequence=0,threadId,browser,server;
 const pending=new Map();
@@ -82,7 +99,7 @@ try{
     tools=Object.keys(entry?.tools??{});
     if(!tools.length)await sleep(350);
   }
-  console.log('Codex discovery',tools.length);
+  console.log(vscode?'VS Code extension discovery (isolated PATH)':'Codex discovery',tools.length);
   assert.ok(tools.includes('orbital_pairing') && tools.includes('of_run'));
   const pairing=await call('orbital_pairing');
   assert.equal(pairing.origin,webOrigin);
@@ -102,15 +119,27 @@ try{
         try{await r.fulfill({response});}finally{await response.dispose();}
       });
     }
-    await page.goto(webOrigin+'/?mode=analysis&tool=agent&earthMemory=compact',{waitUntil:'domcontentloaded'});
+    await page.goto(webOrigin+'/?mode=analysis&tool=agent&earthMemory=compact'+(vscode?'&client=vscode':''),{waitUntil:'domcontentloaded'});
     const panel=page.locator('#of-pair');
     await panel.waitFor();
-    if(await panel.locator('[name=provider]').count()){
+    if(vscode){
+      assert.equal(await panel.locator('[name=provider]').inputValue(),'vscode');
+      assert.ok(await panel.locator('[data-vscode]').isVisible());
+      assert.ok(await panel.locator('[data-setup]').isHidden());
+      if(!live)await page.screenshot({path:'.orbital-cache/vscode-setup.jpg',quality:85});
+      await panel.locator('[name=vsBridge]').fill(file);
+      await panel.locator('[name=vsExecutable]').fill(executable);
+      const snippet=panel.locator('[data-vs-config]');
+      assert.ok(await snippet.isVisible());
+      assert.equal((await snippet.textContent()).trim(),toml.trim());
+    }else if(await panel.locator('[name=provider]').count()){
       await panel.locator('[name=provider]').selectOption('bridge');
+    }
+    if(await panel.locator('[name=collaboration]').count()){
       await panel.locator('[name=collaboration]').selectOption('independent');
     }
-    await panel.locator('[data-setup] summary').click();
-    const link=panel.locator('a[download="nebula-mcp.mjs"]');
+    if(!vscode)await panel.locator('[data-setup] summary').click();
+    const link=panel.locator((vscode?'[data-vscode] ':'[data-setup] ')+'a[download="nebula-mcp.mjs"]');
     assert.ok(await link.isVisible());
     if(live){
       const response=await fetch(new URL(await link.getAttribute('href'),webOrigin));
@@ -118,7 +147,11 @@ try{
       const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
       assert.equal(digest(Buffer.from(await response.arrayBuffer())),digest(await readFile(file)));
     }
-    await panel.locator('[data-setup] summary').click();
+    if(!vscode)await panel.locator('[data-setup] summary').click();
+    else {
+      await panel.locator('[data-vs-skip]').click();
+      assert.ok(await panel.locator('[data-vs-prompt]').isVisible());
+    }
     const connect=async(grants)=>{
       const {port,code}=await call('orbital_pairing');
       await panel.locator('[name=port]').fill(String(port));
@@ -135,6 +168,7 @@ try{
       assert.equal((await call('of_status')).code,'PAIR_REQUIRED');
     };
     await connect([]);
+    if(vscode)assert.equal((await call('orbital_pairing')).schemaDrift,false);
     const first=await call('of_status');
     assert.deepEqual(first.data.grants,['read']);
     const catalog=(await call('of_catalog',{section:'examples'})).data;
@@ -186,6 +220,20 @@ try{
     await page.locator('#of-connected').click();
     await disconnect();
     assert.equal(await panel.locator('input[name]:checked').count(),0);
+    if(vscode){
+      await panel.locator('[name=collaboration]').selectOption('live');
+      await connect(['write']);
+      const id='panel:objects';
+      const current=async()=>(await run('of_live')).windows.find(w=>w.id===id);
+      assert.ok(await current(),'Object tree missing from the live MCP session');
+      await run('of_windows',{action:'minimize',id,revision});
+      assert.equal((await current()).folded,true);
+      await page.locator('#nss-shelf [data-restore-panel="panel:objects"]').waitFor({state:'attached'});
+      await run('of_windows',{action:'restore',id,revision});
+      assert.equal((await current()).folded,false);
+      await disconnect();
+      console.log('Extension controlled Studio panels through live MCP and revoked the second session');
+    }
     await panel.locator('[data-hide]').first().click();
     assert.deepEqual(errors,[]);
     await mkdir('output/launch-review',{recursive:true});

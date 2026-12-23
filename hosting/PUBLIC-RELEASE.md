@@ -6,7 +6,7 @@ Reviewed against the Nebula Space Systems export, provider documentation and ing
 
 **Public beta authorized by the operator.** Proceed with attribution, provider safeguards and the default exclusions. No permission requests were sent. The operator accepted the remaining uncertainty over catalog enrichment and numerical coefficients. The release switch records that decision, not provider consent. Reassess before commercializing or changing sources.
 
-The first scheduled [data release](https://github.com/nsspencer/orbital-field/actions/runs/51216243969) passed verification of revision 1, all five payloads, cache headers and CORS for www. The Active source was dated December 23 and the broad source December 1. Do not treat the entire catalog as current. The data host uses the dedicated Pages subdomain so the only required DNS change is www.
+The first scheduled [data release](https://github.com/nsspencer/nebula-space-systems/actions/runs/51216243969) passed verification of revision 1, all five payloads, cache headers and CORS for www. The Active source was dated December 23 and the broad source December 1. Do not treat the entire catalog as current. The data host uses the dedicated Pages subdomain so the only required DNS change is www.
 
 | Area | Decision and evidence |
 | --- | --- |

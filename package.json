@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "repository": "github:nsspencer/orbital-field",
+  "repository": "github:nsspencer/nebula-space-systems",
   "type": "module",
   "scripts": {
     "fixtures": "node validation/prepare-fixtures.mjs",
@@ -25,7 +25,7 @@
     "preview:static": "node hosting/preview.mjs",
     "build:pages": "node --max-old-space-size=192 hosting/static.mjs --public-site && node --max-old-space-size=192 hosting/audit-pages.mjs",
     "test:d1": "node --max-old-space-size=256 hosting/tools/d1.local.mjs",
-    "test:static": "node --test --test-concurrency=1 tests/active-publisher.test.mjs tests/static.test.mjs && node tests/static.browser.mjs",
+    "test:static": "node --test --test-concurrency=1 tests/active-publisher.test.mjs tests/static.test.mjs tests/codex-vscode.test.mjs tests/ride-clouds.test.mjs tests/static-weather.test.mjs && node tests/static.browser.mjs",
     "test:publisher": "node --max-old-space-size=192 --test --test-concurrency=1 hosting/tools/publisher.test.mjs hosting/tools/feed-pages.test.mjs hosting/tools/d1.test.mjs && node tests/publisher.browser.mjs",
     "start:production": "node server.mjs --production",
     "test:hosting": "node --test --test-concurrency=1 tests/hosting.test.mjs",

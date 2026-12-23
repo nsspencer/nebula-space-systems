@@ -3,6 +3,13 @@
 #of-pair details{border:1px solid #37536b;background:#081521;padding:10px 12px;border-radius:6px}
 #of-pair summary,#of-pair a{color:#f6cc92;cursor:pointer}
 #of-pair .pair-links{display:flex;flex-wrap:wrap;gap:6px 20px}
+#of-pair [data-vscode]{font-size:13px;border-color:#365061;margin-top:10px}
+#of-pair [data-vscode] b,#of-pair [data-vscode] summary{color:#f6cc92;font-weight:500}
+#of-pair [data-vscode] pre{border-left:2px solid #7edfcf;color:#bbefe8}
+#of-pair [data-vs-error]{color:#ffbd92}
+#of-pair [data-vs-skip]{padding:3px 0;color:#93e2e6;background:none;border:0}
+#of-pair [data-vs-status],#of-pair [data-vs-feedback]{color:#93e2e6}
+#of-pair [data-vs-status]:empty,#of-pair [data-vs-feedback]:empty,#of-pair [data-vs-error]:empty{display:none}
 #of-pair pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#030d16;padding:10px;font:12px/1.5 monospace}
 #of-pair strong{overflow-wrap:anywhere;color:#e4eff8}
 #of-pair header,.pair-connection,.pair-actions{display:flex;align-items:start;justify-content:space-between;gap:12px}

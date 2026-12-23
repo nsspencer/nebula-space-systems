@@ -16,7 +16,7 @@ try{
   await globeReady(page);
   const check=async selector=>{
     const link=page.locator(selector+' .repo-link');
-    assert.equal(await link.getAttribute('href'),'https://github.com/nsspencer/orbital-field');
+    assert.equal(await link.getAttribute('href'),'https://github.com/nsspencer/nebula-space-systems');
     assert.match(await link.getAttribute('rel'),/noopener/);
     await link.click({trial:true});
     const rect=await link.boundingBox();

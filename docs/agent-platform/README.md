@@ -2,6 +2,12 @@
 
 The local candidate used Node 22.18 and Chrome 159. Tests launched one Windows Job Object at a time with the existing 2,048 MiB private commit limit and 6,144 MiB reserve. The largest successful run in the original local campaign used 1,499.5 MiB of private job memory across two browser tabs and two clients. These are measurements on one machine. Shared GPU memory is outside that measurement. The guarded launcher stopped an earlier full-globe workflow attempt. The automation tests now use the deferred-graphics route and exercise the isolated renderer separately. Hardware stress tests remain deferred.
 
+## Codex extension in VS Code
+
+The Windows [extension test](../../tests/hosted-mcp.browser.mjs) used the installed extension's own Codex executable (0.164.0-alpha.11.1), VS Code's bundled Node runtime (24.22.1), a temporary Codex home and an isolated PATH containing neither the desktop app nor standalone Node. It verified the [generated configuration](../../BRIDGE.md#codex-in-vs-code), discovery of 53 mission tools plus pairing, matching schemas, read-only denial, a 361-sample look-angle report, CSV export, Studio handoff, live panel minimization and restoration, and revocation. It exercised the IDE's app-server protocol without a model turn. The VS Code chat UI, other operating systems, remote hosts and managed editor builds remain unverified.
+
+To reproduce, build the Pages candidate, set `NEBULA_VSCODE_CODEX` to the absolute extension backend path, `NEBULA_VSCODE` to the editor executable, and `NEBULA_VERIFY_SCHEMA=yes`. Run `node tests/hosted-mcp.browser.mjs`. The default serves the local candidate. Set `NEBULA_CHECK_LIVE=yes` only to check the deployed site and compare the served bridge with the local artifact.
+
 ## Browser site tools
 
 The current [registry audit](MCP-COVERAGE.md) covers 53 tools, 27 commands, 19 object kinds, 185 operations and 98 Studio menu entries. Counts below describe earlier runs. The guarded [site test](../../tests/site-tools.browser.mjs) checks native registration, a 361-sample report, access and lighting tables, custom calibration and filtering, percentile and validation tables, Studio views, chart and geographic exports, file integrity and revocation. Chrome 159 on this machine needs its experimental platform flag for WebMCP.
@@ -10,7 +16,7 @@ Run `node tests/site-tools.browser.mjs` locally with installed development depen
 
 ### Public release and result windows
 
-On 23 December 2026 [the production workflow](https://github.com/nsspencer/orbital-field/actions/runs/51377970352) published `6e33c52`. The public domain and the Cloudflare deployment matched after propagation. An anonymous GitHub request returned the repository, commit and Apache-2.0 license. [Desktop and mobile link checks](../../tests/public-links.browser.mjs) confirmed that showing the source link makes no GitHub request.
+On 23 December 2026 [the production workflow](https://github.com/nsspencer/nebula-space-systems/actions/runs/51377970352) published `6e33c52`. The public domain and the Cloudflare deployment matched after propagation. An anonymous GitHub request returned the repository, commit and Apache-2.0 license. [Desktop and mobile link checks](../../tests/public-links.browser.mjs) confirmed that showing the source link makes no GitHub request.
 
 The installed Codex client discovered 53 site tools. The [live plotting run](windows-live.json) exercised all eleven chart types, two SVG exports, a six-panel PNG, presentation in Studio tabs, paging, comparison, replacing one result, selecting Earth windows, releasing jobs and revoking tools. The [test](../../tests/plot-mcp.browser.mjs) made 79 calls using Chrome 159 with the experimental WebMCP flag and the temporary Codex adapter described above. Local, disconnected and production runs had identical export hashes. The browser job peaked at 1,462.9 MiB on production.
 
@@ -20,7 +26,7 @@ The [live mission run](windows-mission.json) made another 98 calls using the sam
 
 ### Earlier production release check
 
-On 23 December 2026 [production checks and the Pages upload](https://github.com/nsspencer/orbital-field/actions/runs/51351520976) passed for `4586482`. Cloudflare confirmed that revision on `www.nebulaspacesystems.com`. A fresh session loaded the deployed modules over HTTPS. The installed Codex client discovered 52 authorized tools and made 98 calls across 18 of them using the temporary adapter. The [record of the run](site-live.json) includes the tool names and file digests. No local bridge or skill was downloaded. Revocation removed all registrations.
+On 23 December 2026 [production checks and the Pages upload](https://github.com/nsspencer/nebula-space-systems/actions/runs/51351520976) passed for `4586482`. Cloudflare confirmed that revision on `www.nebulaspacesystems.com`. A fresh session loaded the deployed modules over HTTPS. The installed Codex client discovered 52 authorized tools and made 98 calls across 18 of them using the temporary adapter. The [record of the run](site-live.json) includes the tool names and file digests. No local bridge or skill was downloaded. Revocation removed all registrations.
 
 The first browser check ran during propagation. A subsequent combined run reached the job guard's early stop. The successful run used a 930 × 690 test viewport, a memory-conscious Chrome profile and collection between stages. Peak private job memory was 1,516.4 MiB with the guard unchanged. The in-app browser could not start on this machine. A natural-language request through that app's built-in handoff remains unverified.
 

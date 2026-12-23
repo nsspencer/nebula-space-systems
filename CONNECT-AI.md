@@ -10,6 +10,8 @@ For a first trial use a synthetic mission. A read grant can reveal locations, me
 
 ## Choose a connection
 
+**Codex extension in VS Code** · Open [Codex in VS Code · Local MCP](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=vscode) in your browser. Use the [one-time setup](BRIDGE.md#codex-in-vs-code) to save the bridge and generate the extension's configuration. You can use the VS Code app's bundled runtime without installing ChatGPT desktop. For later sessions choose **Already configured? Go to pairing**.
+
 For Codex in a compatible desktop browser, open [Connect AI for Codex](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=codex) in that browser. Select **Collaborate Live**, allow the scopes you need and choose **Allow site tools**. Leave **Export** off unless you want the agent to read files it generates. No bridge or skill download is required for this path. If the panel says site tools are unavailable, opening the same URL in a separate browser will not connect that tab to Codex.
 
 Try asking “Check the current mission and available tools. Preview the Look angle report example in a new mission. Wait for approval before applying it. Show elevation against UTC and mark the ground station on the 2D map.” See the [tool audit](docs/agent-platform/MCP-COVERAGE.md) for limits.

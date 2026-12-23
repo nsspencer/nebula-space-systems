@@ -6,7 +6,19 @@ The [bridge](bridge.mjs) is a local MCP server launched by the client over stand
 
 **Privacy.** Choose a trusted local MCP client. A client can retain messages or forward them to its model provider. Even a read grant can reveal locations, object properties and measurement data in a copied project. Use a new empty scenario for a first trial. Only authorize private inputs for a client allowed to receive them. Local transport cannot enforce the client’s retention or downstream network policy.
 
-## Hosted Studio with Codex
+## Codex in VS Code
+
+Use the **Codex extension** in a local VS Code window and open [Connect AI for VS Code](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=vscode) in a browser on the same computer. The extension can launch the bridge with VS Code’s own runtime. It needs no ChatGPT desktop app, separate Codex CLI, npm packages, administrator privileges or hosted relay. The one-time setup does require saving **one bridge file**. Use a local extension session. Cloud tasks and remote extension hosts in WSL, containers or SSH can have a different loopback interface. For those, use a [shared relay](relay/README.md) reachable by both parties.
+
+1. Select **Codex in VS Code · Local MCP**. Save `nebula-mcp.mjs` in a trusted permanent folder. Review the file and compare its SHA-256 to the linked checksum. Keep your copy current when Nebula's tool schemas change.
+2. Paste its full path in **Saved bridge**. On Windows, File Explorer's **Copy as path** works. Verify the suggested executable points to your installed VS Code application. On Windows choose `Code.exe`, on macOS the app's `Contents/MacOS/Electron`, and on Linux the actual Code binary. The helper generates the configuration in the page. It never reads your files.
+3. Choose **Copy configuration**. In the Codex extension open **Settings → Open config.toml**, or edit `~/.codex/config.toml` under your user account. Append the generated block, replacing any existing `[mcp_servers.nebula]` block. VS Code's Copilot `.vscode/mcp.json` is a separate configuration. Save, run **Developer: Reload Window** from the Command Palette and start a fresh local Codex chat.
+4. Choose **Copy pairing prompt** or ask Codex to call `orbital_pairing`. Verify the origin is exactly `https://www.nebulaspacesystems.com`, enter the returned port and one-time code in the tab, choose permissions and click **Connect locally**. Allow local network access if prompted. **Collaborate Live** shows edits in the open scenario. Use **Observe** to start read-only.
+5. Ask Codex to call `of_status` and `of_live` and confirm the mission title, revision and permissions. Keep the tab and chat open. Disconnect in Studio to revoke access. Use a fresh code when pairing again. To remove the integration delete the Nebula block in Codex settings and reload the window.
+
+If the server is missing, check for duplicate config entries, wrong paths or a managed MCP restriction. If an editor window opens instead of the bridge, your build may disable [Electron's Node mode](https://www.electronjs.org/docs/latest/api/environment-variables#electron_run_as_node). Enter `node` or its full executable path with Node.js 22.18+ installed, copy the updated block and reload. See [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=ide).
+
+## Hosted Studio with Codex CLI
 
 Open [Connect AI](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent) on the same computer as your local agent. This link delays 3D graphics until you open a project. You can also use **Utilities → Connect AI** in an existing Studio tab. Use the exact `www` address. Choose **Advanced · Local MCP bridge** and **Independent Study**.
 
@@ -40,7 +52,7 @@ See [operator controls and saved branches](AGENT-REVIEW.md), [dependencies and r
   "mcpServers": {
     "orbital-field": {
       "command": "node",
-      "args": ["/absolute/path/to/orbital-field/bridge.mjs", "--port", "0"]
+      "args": ["/absolute/path/to/nebula-space-systems/bridge.mjs", "--port", "0"]
     }
   }
 }

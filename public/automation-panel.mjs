@@ -16,11 +16,26 @@ export function createPairPanel({scenario,openProject,openReport,host}){
       <button type="button" aria-label="Close session window" data-hide>×</button></header>
     <form>
       <div data-bridge>
+      <button type="button" data-vs-skip hidden>Already configured? Go to pairing ↓</button>
+      <details data-vscode hidden open>
+        <summary>Set up the Codex extension in VS Code</summary>
+        <p data-vs-save><b>1 · Save the bridge</b> in a permanent folder on the computer running VS Code. Check the file against its SHA-256 before use.</p>
+        <div data-vs-links></div>
+        <p><b>2 · Paste the full file path.</b> Check the suggested VS Code executable. These paths stay in this tab.</p>
+        <label>Saved bridge<input name="vsBridge" autocomplete="off" spellcheck="false"></label>
+        <label>VS Code executable<input name="vsExecutable" autocomplete="off" spellcheck="false"></label>
+        <p data-vs-error aria-live="polite"></p>
+        <p><b>3 · Open Codex settings → config.toml</b> in VS Code. Append this block or replace the existing <code>[mcp_servers.nebula]</code> section. Save, reload the VS Code window and start a new local Codex chat.</p>
+        <pre data-vs-config hidden></pre>
+        <button type="button" data-vs-copy disabled>Copy configuration</button>
+        <p data-vs-status aria-live="polite"></p>
+        <p>Use the application executable. If your build disables the bundled runtime, enter <code>node</code> with Node.js 22.18+ installed. For a remote workspace, use the shared MCP relay.</p>
+      </details>
       <details data-setup>
         <summary>Set up Codex or another MCP client</summary>
         <div data-hosted hidden>
           <p>On this computer, use Node.js 22.18 or newer. Save the bridge in a permanent folder. It needs no npm packages. Review the file before running it.</p>
-          <div class="pair-links"><a href="/nebula-mcp.mjs" download="nebula-mcp.mjs">Download MCP bridge ↓</a>
+          <div class="pair-links" data-bridge-files><a href="/nebula-mcp.mjs" download="nebula-mcp.mjs">Download MCP bridge ↓</a>
             <a href="/nebula-mcp.sha256" download="nebula-mcp.sha256">SHA-256</a></div>
           <p>Optional Codex skill · Verify the archive, then extract its folder into <code>~/.codex/skills/</code>.</p>
           <div class="pair-links"><a href="/nebula-mission-analysis.zip" download="nebula-mission-analysis.zip">Mission analysis skill ↓</a>
@@ -32,6 +47,11 @@ export function createPairPanel({scenario,openProject,openReport,host}){
         <p>For other clients, choose stdio with the same Node command and arguments. Start a new agent session. Keep this tab open and allow local network access if your browser asks.</p>
       </details>
       <p>Ask your agent to call <code>orbital_pairing</code>. Check that it shows <strong data-origin></strong> and enter the port and one-time code below.</p>
+      <div data-vs-pair hidden>
+        <button type="button" data-vs-prompt>Copy pairing prompt</button>
+        <p data-vs-feedback aria-live="polite"></p>
+        <p>Keep this tab and chat open. Allow local network access if your browser asks.</p>
+      </div>
       <div class="pair-connection"><label>Port<input name="port" type="number" min="1" max="65535" step="1" value="4174" required></label>
         <label>Pairing code<input name="code" type="password" autocomplete="off" placeholder="24 characters" required></label></div>
       </div>
