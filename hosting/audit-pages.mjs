@@ -63,6 +63,9 @@ manifest.assets=releaseAssets;
 manifest.feedOrigin=feedOrigin;
 publicObserver(JSON.parse(await read('feeds/config.json')).observer);
 const credits=await read('credits.html');
+const inspector=await read('inspect.html');
+if(!inspector.includes('<title>Project inspector · Nebula Space Systems</title>'))
+  throw Error('Missing project inspector HTML page');
 if(!credits.includes('id="privacy"')||!credits.includes('USSPACECOM'))throw Error('Missing release notices');
 // Live cloud detail remains available even when archived weather is omitted.
 for(const page of [credits,await read('index.html')]){

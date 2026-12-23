@@ -19,6 +19,10 @@ try {
   if(!local)for(const path of ['/api/catalog','/observer.json','/server.mjs','/.git/config']) {
     assert.equal((await fetch(app.url+path)).status,404);
   }
+  const inspector=await fetch(app.url+'/inspect');
+  assert.equal(inspector.status,200);
+  assert.match(inspector.headers.get('content-type'),/^text\/html/);
+  assert.match(await inspector.text(),/<title>Project inspector · Nebula Space Systems<\/title>/);
   const page=await browser.newPage({viewport:{width:960,height:640},reducedMotion:'reduce'});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.url().startsWith(app.url)&&r.status()>=400)errors.push(r.status()+' '+r.url());});

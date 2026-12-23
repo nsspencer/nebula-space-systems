@@ -15,11 +15,12 @@ export async function preview(port=0,root='.orbital-static') {
     if(!/^\/[a-zA-Z0-9_.\/-]*$/.test(path)||path.includes('..')||!['HEAD','GET'].includes(req.method)){
       res.writeHead(400);res.end();return;
     }
-    const file=join(root,path==='/'?'index.html':path);
+    let file=join(root,path==='/'?'index.html':path);
+    if(path==='/inspect' && await stat(file+'.html').catch(()=>null))file+='.html';
     try{
       const info=await stat(file);
       if(!info.isFile())throw Error();
-      res.writeHead(200,{'Content-Length':info.size,'Content-Type':types[extname(file)]||'application/octet-stream',
+      res.writeHead(200,{'Content-Length':info.size,'Content-Type':path==='/inspect'?'text/html':types[extname(file)]||'application/octet-stream',
         'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
         ...(/^\/(extension|inspection)-worker\.mjs$/.test(path)&&{'Content-Security-Policy':"default-src 'none'; script-src 'self'; worker-src 'none'; connect-src 'none'"})});
       await pipeline(createReadStream(file),res);

@@ -24,6 +24,12 @@ if(feedOrigin){
 }
 const files=new Map();
 for(const [url,[src]] of assets)files.set(url==='/'?'index.html':url.slice(1),src.replace(/^output\//,'examples/bundled/'));
+// Pages resolves /inspect to inspect.html. An extensionless asset is served
+// as application/octet-stream and browsers download it instead of opening it.
+if(publicSite){
+  files.set('inspect.html',files.get('inspect'));
+  files.delete('inspect');
+}
 for(const name of ['static-catalog','static-weather','cloud-sources','cloud-times','published-feeds'])files.set(name+'.mjs','public/'+name+'.mjs');
 for(const file of ['catalog-records.mjs','elements.mjs','lightning.mjs'])files.set(file,file);
 for(const file of await readdir('public/orbit-assets/relief')){
