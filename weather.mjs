@@ -147,7 +147,7 @@ export async function createWeather(cache, offline, storeAtomically, weatherLimi
         return age >= 0 && age < 60 * MINUTE;
       });
       return {
-        ...map, serverTime, refreshing, regions: Object.fromEntries(recent),
+        ...map, serverTime, refreshing, offline, regions: Object.fromEntries(recent),
         status: map ? cloudStatus(map.observations, serverTime, offline) : refreshing ? 'checking' : 'reference',
       };
     },

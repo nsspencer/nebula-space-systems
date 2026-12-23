@@ -1,11 +1,67 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cloudRaster, coverage, merge } from '../public/cloud-coverage.mjs';
+import { cloudRaster, coverage, merge, blendPolar } from '../public/cloud-coverage.mjs';
+import { polarPosition, projectCap, polarFeed, airPalette } from '../public/polar-clouds.mjs';
 import { createCloudTracker } from '../public/weather-tracker.mjs';
 import { motionGrid, trackSector } from '../cloud-motion.mjs';
 
 const width=200,size=width*3200;
+
+test('GIBS axes and WGS84 distances agree with EPSG 3413 and 3031',()=>{
+  assert.deepEqual(polarPosition(true,90,12),[511.5,511.5]);
+  const [x,y]=polarPosition(true,60,-45);
+  assert.equal(x,511.5);
+  assert.ok(Math.abs((y-511.5)*8192-3323160.27)<0.02);
+  const [u,v]=polarPosition(false,-60,0);
+  assert.equal(u,511.5);
+  assert.ok(Math.abs((v-511.5)*8192+3333134.03)<0.02);
+  const grid=new Uint8Array(1024*1024);
+  for(let i=0;i<grid.length;i++)grid[i]=i%1024>=512?200:1;
+  const north=projectCap(true,grid,360),south=projectCap(false,grid,360);
+  assert.equal(north[20*360+150],200);
+  assert.equal(south[20*360+150],1);
+  assert.equal(north[20*360],north[21*360-1]);
+  grid.fill(0);
+  assert.equal(projectCap(false,grid,360).some(Boolean),false);
+  assert.throws(()=>airPalette('<bad/>'),/color scale/);
+});
+
+test('blend conserves clear and missing samples and measures area rather than raster height',()=>{
+  const w=360,world=new Uint8Array(w*180).fill(101);
+  const north={pixels:new Uint8Array(w*30).fill(201)},south={pixels:new Uint8Array(w*30).fill(1)};
+  const stats=blendPolar(world,{north,south},w);
+  assert.ok(Math.abs(stats.geo-100*Math.sin(73*Math.PI/180))<1e-8);
+  assert.equal(stats.combined,100);
+  assert.equal(world[0],201);
+  assert.equal(world.at(-1),1);
+  assert.ok(world[26*w]>101 && world[26*w]<201);
+  assert.equal(world[32*w],101);
+  const partial=new Uint8Array(w*180);
+  north.pixels[0]=0;
+  const empty=blendPolar(partial,{north},w);
+  assert.equal(partial[0],0);
+  assert.equal(partial.at(-1),0);
+  assert.equal(empty.south,0);
+  assert.ok(empty.combined>6.69 && empty.combined<6.70);
+});
+
+test('polar polling isolates outages, shares work and expires old UTC composites',async()=>{
+  const now=Date.UTC(2026,11,22,12);
+  let calls=0;
+  const poll=polarFeed(async north=>{
+    calls++;
+    if(!north||calls>1)throw Error('missing');
+    return {days:['2026-12-21'],pixels:new Uint8Array([2])};
+  },async()=>new Map());
+  assert.ok(poll(now).meta.refreshing);
+  poll(now);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,2);
+  assert.deepEqual(poll(now).meta.north,['2026-12-21']);
+  assert.deepEqual(poll(now).meta.south,[]);
+  assert.deepEqual(poll(now+86400000).meta.north,[]);
+});
 function sample(msg,step=0){
   const bytes=new Uint8Array(size*(msg?3:1));
   for(let i=0;i<size;i++){

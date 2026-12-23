@@ -556,7 +556,7 @@ The server caches current and previous sensor samples per region. A dedicated br
 
 A failed refresh keeps the last usable data. An image with observations at least an hour old is marked cached. Partial coverage and the bundled reference layer are labeled separately. If there is no usable scan pair, the viewer shows the last observation without drift.
 
-Thermal contrast estimates cloud opacity. Low clouds, cold ground and snow can be difficult to distinguish. These geostationary instruments have poor visibility at high latitudes, so the cloud layer fades toward the poles. Gaps in coverage do not indicate clear weather.
+The browser blends the geostationary scans into [NASA Aqua AIRS daily total cloud fraction](https://worldview.earthdata.nasa.gov/?p=arctic&l=AIRS_L2_Total_Cloud_Fraction_Polar) between 60° and 68° in each hemisphere. Open the weather panel for the observation dates and area covered by the inputs, including clear skies. The polar composites can combine observations from today and yesterday UTC. Individual passes can be hours apart, so the polar layer stays fixed during time-lapse. Gaps do not indicate clear weather. Cloud fraction is a visual opacity estimate. Low clouds, cold ground and snow can be difficult to distinguish.
 
 ### Lightning
 

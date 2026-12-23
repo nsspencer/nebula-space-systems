@@ -151,6 +151,7 @@ export const assets = new Map([
   ['/orbit-earth.mjs', ['public/orbit-earth.mjs', 'text/javascript; charset=utf-8']],
   ['/cloud-motion.mjs', ['cloud-motion.mjs', 'text/javascript; charset=utf-8']],
   ['/cloud-coverage.mjs', ['public/cloud-coverage.mjs', 'text/javascript; charset=utf-8']],
+  ['/polar-clouds.mjs', ['public/polar-clouds.mjs', 'text/javascript; charset=utf-8']],
   ['/weather-tracker.mjs', ['public/weather-tracker.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-raster.mjs', ['public/orbit-raster.mjs', 'text/javascript; charset=utf-8']],
   ['/orbit-moon.mjs', ['public/orbit-moon.mjs', 'text/javascript; charset=utf-8']],

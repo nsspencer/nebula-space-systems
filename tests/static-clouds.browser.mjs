@@ -23,11 +23,13 @@ try {
       worker.postMessage(msg);
     });
     try{
+      await receive({polar:true});
       while(performance.now()-start<126000){
         const {weather}=await receive({acquire:true});
+        const {polar}=await receive({polar:true});
         const names=Object.keys(weather.observations??{});
         console.log(Math.round((performance.now()-start)/1000)+'s '+weather.status+' '+names.join(', '));
-        if(names.length===5){
+        if(names.length===5 && polar.north.length && polar.south.length){
           const {raster}=await receive({...weather.tracking,compact:true,textureLimit:2048});
           const {coverage,width,height}=raster;
           const bands=[];
@@ -40,7 +42,11 @@ try {
             }
             bands.push({lon,valid,cloudy});
           }
-          return {bands,observations:weather.observations};
+          const polarBands=[-85,-75,75,85].map(lat=>{
+            const start=Math.floor((lat+90)*width/360)*width;
+            return raster.coverage.subarray(start,start+width).filter(x=>x>10).length;
+          });
+          return {bands,observations:weather.observations,polar,polarBands,footprint:raster.footprint};
         }
         await new Promise(resolve=>setTimeout(resolve,2000));
       }
@@ -49,5 +55,8 @@ try {
   });
   console.table(result.bands);
   console.log(result.observations);
+  console.log(result.polar,result.polarBands,result.footprint);
+  assert.ok(result.polarBands.every(n=>n>0));
+  assert.ok(result.footprint.combined>result.footprint.geo);
   assert.ok(result.bands.every(b=>b.valid>550 && b.cloudy>0));
 }finally{await browser.close();await app.close();}

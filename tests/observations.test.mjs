@@ -94,3 +94,14 @@ test('a missing sector is distinguished from observations at reduced resolution'
   assert.match(readout.note,/Reduced resolution for Meteosat/);
   assert.match(readout.note,/does not mean clear skies/);
 });
+
+test('polar dates and measured area remain separate from the GEO clock',()=>{
+  const sample={observations:{Meteosat:ago(10)},receivedAt:0,serverTime:now,status:'partial',
+    polar:{north:['2026-12-14','2026-12-13'],south:[]},
+    footprint:{north:99.98,south:0,geo:95.5,combined:99.9967}};
+  const readout=cloudReadout(sample,0);
+  assert.match(readout.label,/GEO 10m · Polar daily/);
+  assert.match(readout.note,/99.997% of Earth/);
+  assert.match(readout.note,/Arctic · 2026-12-14 \/ 2026-12-13 UTC/);
+  assert.match(readout.note,/Antarctic · unavailable/);
+});

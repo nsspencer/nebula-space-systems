@@ -2,8 +2,8 @@ import {releaseAssets} from './site-mode.mjs';
 
 // Source credit stays in the bitmap even when annotations are turned off.
 export function creditLandImage(output,source,height=output.height){
-  const {eox,geoColor,himawari,meteosat}=source?.dataset??{};
-  if(!eox&&!geoColor&&!himawari&&!meteosat)return;
+  const {eox,geoColor,himawari,meteosat,airs}=source?.dataset??{};
+  if(!eox&&!geoColor&&!himawari&&!meteosat&&!airs)return;
   const c=output.getContext('2d'), w=output.width;
   const size=Math.max(9,Math.min(24,w/94)),pad=size*.45;
   const lines=eox?['EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH',
@@ -12,6 +12,7 @@ export function creditLandImage(output,source,height=output.height){
   const clouds=[geoColor&&'CIRA/NOAA GeoColor',himawari&&'JMA Himawari'].filter(Boolean);
   if(clouds.length)lines.push('Modified imagery via NASA GIBS · '+clouds.join(' · '));
   if(meteosat)lines.push('Contains modified EUMETSAT Meteosat products '+meteosat+' · CC BY 4.0');
+  if(airs)lines.push('Polar cloud fraction · NASA Aqua AIRS via GIBS · '+airs+' UTC');
   c.save();
   c.setTransform(1,0,0,1,0,0);
   c.globalAlpha=1;c.globalCompositeOperation='source-over';
@@ -248,8 +249,23 @@ export function setCloudClock(clock, weather, now, replayStart, simulatedLead = 
   clock.set((utc - weather.motion.epoch) / 60000, fraction, phase, t * t * (3 - 2 * t));
 }
 
-// Measure the age of the scans actually on screen, independent of the
-// simulated orbit clock, the viewer's UTC offset and the last HTTP check.
+function polarReadout({polar,footprint}){
+  if(!footprint)return '';
+  const percent=n=>n>99.999 && n<100?'>99.999%':n.toFixed(n>99.99?3:2)+'%';
+  const lines=['','Observed area · '+percent(footprint.combined)+' of Earth (including clear skies)',
+    'Geostationary alone · '+percent(footprint.geo)];
+  if(polar){
+    for(const key of ['north','south']){
+      const dates=polar[key];
+      lines.push((key==='north'?'Arctic':'Antarctic')+' · '+(dates.length?
+        dates.join(' / ')+' UTC · '+percent(footprint[key]):polar.refreshing?'checking':'unavailable'));
+    }
+    lines.push('Aqua AIRS daily composites · area poleward of 60°. Individual passes can be older than the scans above. Polar data stay fixed during time-lapse.');
+  }
+  return '\n'+lines.join('\n');
+}
+
+// Geostationary ages and polar composite dates are independent of playback.
 export function cloudReadout(weather, now, rate = 1) {
   const { observations, status, serverTime, receivedAt } = weather;
   const entries = Object.entries(observations ?? {});
@@ -268,11 +284,14 @@ export function cloudReadout(weather, now, rate = 1) {
   const cached = max >= 60 || status === 'cached';
   const partial = entries.length < 5;
   const range = min === max ? String(max) : min + '–' + max;
+  const polar=weather.polar?.north?.length || weather.polar?.south?.length;
+  const ages=polar?'GEO '+range+'m · Polar daily':range+' min old';
   const prefix = cached ? 'Cached clouds' : partial ? 'Partial clouds' : 'Clouds';
   const missing = ['GOES West','GOES East','Meteosat','Indian Ocean','Himawari'].filter(key=>!observations[key]);
   const note = entries.map(([region, time]) => region + ' · ' + new Date(time).toISOString().slice(0, 16).replace('T', ' ') + ' UTC').join('\n')
     + (weather.previews?.length ? '\nReduced resolution for '+weather.previews.join(', ')+'.' : '')
-    + (partial && missing.length ? '\nNo observations for '+missing.join(', ')+'. Missing coverage does not mean clear skies.' : '');
+    + (partial && missing.length ? '\nNo observations for '+missing.join(', ')+'. Missing coverage does not mean clear skies.' : '')
+    + polarReadout(weather);
   if (weather.motion && weather.cloudMode !== 'observed') {
     const tracked = Object.keys(weather.motion.from);
     const loop = weather.cloudMode === 'replay';
@@ -284,13 +303,13 @@ export function cloudReadout(weather, now, rate = 1) {
           + '.\nDrift repeats every three simulated hours, with a 20-minute blend. This animation cannot predict future cloud cover.\n' + note };
     }
     const name = loop ? 'Cloud loop' : cached ? 'Cached estimate' : partial ? 'Partial estimate' : 'Cloud estimate';
-    return { status: cached ? 'cached' : status, label: name + ' · scans ' + range + 'm old',
+    return { status: cached ? 'cached' : status, label: name + ' · ' + (polar?ages:'scans '+range+'m old'),
       short: (loop ? 'Loop' : cached ? 'Cached' : 'Est.') + ' · ' + range + 'm',
       note: 'Tracking ' + tracked.join(', ') + '.\n'
         + (max >= 60 ? 'Older scans stop moving at 60 minutes.\n' : '') + note };
   }
   return { status: cached ? 'cached' : status,
-    label: prefix + ' · ' + range + ' min old', short: cached ? 'Cached' : partial ? 'Partial' : range + 'm old',
+    label: prefix + ' · ' + ages, short: cached ? 'Cached' : partial ? 'Partial' : polar?'GEO '+range+'m':range + 'm old',
     note };
 }
 // IGRF-14 centered dipole for 2025, 80.8 N 72.8 W, in viewer axes.

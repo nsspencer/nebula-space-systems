@@ -3,6 +3,7 @@
 import { motionGrid, trackSector } from '../cloud-motion.mjs';
 import { coverage, cloudRaster } from './cloud-coverage.mjs';
 import {staticSite} from './site-mode.mjs';
+import {polarFeed} from './polar-clouds.mjs';
 
 async function readScan(id) {
   if (staticSite) return (await import('./static-weather.mjs')).readStaticScan(id);
@@ -36,7 +37,7 @@ export function createCloudTracker(read = readScan) {
     if (bytes.length !== scan.width * 3200) throw Error('Incomplete observation');
     return bytes;
   }
-  return async function track({ pairs, epoch, revision, native, compact, textureLimit, requestImage = true }, emit = () => {}) {
+  return async function track({ pairs, epoch, revision, native, compact, textureLimit, requestImage = true }, emit = () => {}, caps) {
     if (!Number.isFinite(epoch) || !Array.isArray(pairs) || !pairs.length || pairs.length > 5) {
       throw Error('Invalid cloud scan manifest');
     }
@@ -57,7 +58,7 @@ export function createCloudTracker(read = readScan) {
       }
       // No prior scan is needed to display the new observation. Preserve
       // the server's west-to-east order when joining overlapping disks.
-      if (requestImage) emit(cloudRaster(scans,compact,textureLimit));
+      if (requestImage) emit(cloudRaster(scans,compact,textureLimit,caps));
     }
     for (const scan of pairs) {
       if (!validPair(scan,epoch)) continue;
@@ -83,6 +84,17 @@ export function createCloudTracker(read = readScan) {
     }
     if (compact) images.clear();
     const grid = fields.length ? motionGrid(fields,epoch) : null;
+    // A daily mosaic is not a velocity observation. Suppress displacement
+    // along with the GEO signal, without altering the cached motion vectors.
+    if(grid && caps)for(let y=0;y<180;y++){
+      const lat=y-89.5;
+      if(Math.abs(lat)<=60 || !caps[lat>0?'north':'south'])continue;
+      const t=Math.min(1,(Math.abs(lat)-60)/8), keep=1-t*t*(3-2*t);
+      for(let i=y*1440;i<(y+1)*1440;i+=4){
+        grid[i]=128+Math.round((grid[i]-128)*keep);
+        grid[i+1]=128+Math.round((grid[i+1]-128)*keep);
+      }
+    }
     const motion = grid ? { revision, epoch,
       from: Object.fromEntries(fields.map(f => [f.name,f.from])) } : null;
     return { grid, motion, missing };
@@ -91,14 +103,21 @@ export function createCloudTracker(read = readScan) {
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   const track = createCloudTracker();
+  const polar=polarFeed();
+  let snapshot;
   self.onmessage = async ({ data }) => {
     try {
+      if(data.polar){
+        snapshot=polar(Date.now());
+        self.postMessage({polar:snapshot.meta});
+        return;
+      }
       if (staticSite && data.acquire) {
         const weather = await (await import('./static-weather.mjs')).staticWeather();
         self.postMessage({weather});
         return;
       }
-      const output = await track(data,raster=>self.postMessage({raster},[raster.coverage.buffer,raster.thumbnail.buffer]));
+      const output = await track(data,raster=>self.postMessage({raster},[raster.coverage.buffer,raster.thumbnail.buffer]),snapshot?.frame);
       self.postMessage(output, output.grid ? [output.grid.buffer] : []);
     } catch {
       self.postMessage({ grid:null, motion:null, missing:true });

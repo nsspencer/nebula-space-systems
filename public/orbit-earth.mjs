@@ -1383,11 +1383,27 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         weather = revision ? { ...weather, status: 'cached' } : latest;
         return;
       }
+      if(latest.tracking?.native && !latest.offline){
+        const {polar}=(await trackClouds({polar:true}))??{};
+        if(polar){
+          latest.polar=polar;
+          if(polar.refreshing)nextCheck=now+8000;
+          latest.revision+=':airs:'+polar.serial;
+          latest.tracking.revision+=':airs:'+polar.serial;
+        }
+      }
       const newImage = latest.revision !== revision;
+      if(!newImage)latest.footprint=weather.footprint;
       const samePair = latest.tracking && latest.tracking.revision === weather.tracking?.revision;
       latest.motion = samePair ? weather.motion : null;
       const publish = raster => {
         if (newImage) {
+          latest.footprint=raster.footprint;
+          if(renderer.domElement?.dataset){
+            const dates=[...(latest.polar?.north??[]),...(latest.polar?.south??[])];
+            if(dates.length)renderer.domElement.dataset.airs=[...new Set(dates)].sort().join(', ');
+            else delete renderer.domElement.dataset.airs;
+          }
           const texture = redChannelTexture(raster);
           earthshine.setClouds(raster.thumbnail);
           texture.wrapS = THREE.RepeatWrapping;

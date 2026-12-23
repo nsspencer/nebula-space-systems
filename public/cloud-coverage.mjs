@@ -93,9 +93,44 @@ export function merge(scans) {
   return out;
 }
 
+// Both caps are pole-first. Count valid observations (including clear sky)
+// by spherical surface area. The original GEO limb is dark by 73 degrees.
+export function blendPolar(native,caps,width=WIDTH){
+  const height=width/2,rows=width/12;
+  let total=0,observed=0,geo=0;
+  const stats={};
+  for(const key of ['north','south']){
+    const cap=caps?.[key]?.pixels;
+    const north=key==='north';
+    let polar=0,area=0;
+    for(let y=0;y<height/2;y++){
+      const lat=90-(y+.5)*360/width;
+      const weight=Math.cos(lat*Math.PI/180);
+      const t=clamp((lat-60)/8),mix=t*t*(3-2*t);
+      const edge=clamp((lat-60)/3),fade=edge*edge*(3-2*edge);
+      let a=0,b=0,c=0;
+      for(let x=0,i=(north?y:height-y-1)*width;x<width;x++,i++){
+        const valid=lat<73 && native[i]!==0;
+        if(valid)a++;
+        const value=cap && y<rows?cap[y*width+x]:0;
+        if(value){
+          c++;
+          // Soften the outer crop if a GEO source is temporarily absent.
+          native[i]=valid?Math.round(native[i]*(1-mix)+value*mix):Math.max(1,Math.round(value*fade));
+        }else if(!valid)native[i]=0;
+        if(valid||value)b++;
+      }
+      total+=width*weight;geo+=a*weight;observed+=b*weight;
+      if(y<rows){area+=width*weight;polar+=c*weight;}
+    }
+    stats[key]=100*polar/area;
+  }
+  return {...stats,geo:100*geo/total,combined:100*observed/total};
+}
+
 // Planet textures expect south-first red pixels. Earthshine reads a
 // north-first 1° average. Avoid an intermediate 100 MB RGBA canvas.
-export function cloudRaster(scans, compact = false, textureLimit = 8192) {
+export function cloudRaster(scans, compact = false, textureLimit = 8192, caps) {
   const native = merge(scans);
   // Only fade exposed crop boundaries. A valid clear-sky sample is 1,
   // whereas 0 means no measurement. Never erase a seam's valid neighbor,
@@ -118,6 +153,7 @@ export function cloudRaster(scans, compact = false, textureLimit = 8192) {
       }
     }
   }
+  const footprint=blendPolar(native,caps);
   const thumbnail = new Uint8ClampedArray(360 * 180 * 4);
   for (let y = 0; y < 180; y++) {
     for (let x = 0; x < 360; x++) {
@@ -158,5 +194,5 @@ export function cloudRaster(scans, compact = false, textureLimit = 8192) {
       }
     }
   }
-  return { width, height, coverage:pixels, thumbnail };
+  return { width, height, coverage:pixels, thumbnail, footprint };
 }
