@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {launchOptions} from './live-navigation-fixture.mjs';
+import {start} from '../server.mjs';
+import {openAutomation,uploadArtifact} from '../agent-client.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+import {mkdir,readFile} from 'node:fs/promises';
+guardGraphics(import.meta.url);
+const app=await start({host:'127.0.0.1',port:0,offline:true});
+const clients=[],errors=[];
+let browser;
+const startAt=Date.UTC(2026,0,1);
+async function pair(context,label,source,edit=true){
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(9000);
+  const client=await openAutomation({origin:app.url});
+  clients.push(client);
+  const {port,code}=await client.pairing();
+  await page.goto(app.url+'/?mode=analysis&tool=agent&earthMemory=compact');
+  const panel=page.locator('#of-pair');
+  await panel.waitFor();
+  const l=s=>panel.locator(s);
+  await l('[name=provider]').selectOption('bridge');
+  await l('[name=collaboration]').selectOption('independent');
+  if(source){
+    await l('[data-list]').click();
+    const opt=l('[name=source] option').filter({hasText:source});
+    await l('[name=source]').selectOption(await opt.first().getAttribute('value'));
+  }
+  await l('[name=port]').fill(String(port));
+  await l('[name=code]').fill(code);
+  await l('[name=branch]').fill(label);
+  if(edit)for(const scope of ['write','run','export','keep'])await l('[name='+scope+']').check();
+  await l('[type=submit]').click();
+  try{await page.locator('#of-connected').waitFor()}catch(e){throw Error(await l('[role=status]').innerText()+' · '+errors.join()+' '+e.message)}
+  await l('[data-branch]').filter({hasText:label}).waitFor();
+  let revision;
+  async function call(name,args={}){
+    const reply=await client.call(name,args);
+    assert.ok(reply.ok,name+' '+JSON.stringify(reply.error));
+    revision=reply.revision;
+    return reply.data;
+  }
+  const state=await call('of_status');
+  return {l,client,page,panel,state,call,mission:async(name,mask)=>call('of_new',{name,start:startAt,end:startAt+3600000,mask,revision}),
+    get revision(){return revision}};
+}
+try{
+  browser=await chromium.launch(launchOptions);
+  const context=await browser.newContext({viewport:{width:1000,height:780},serviceWorkers:'block'});
+  await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  const a=await pair(context,'Owner');
+  await a.mission('Common mission',2);
+  await a.call('of_session',{revision:a.revision,objective:'Compare masks',assumptions:['Fixed receivers']});
+  await a.l('[data-objective]').filter({hasText:'Compare masks'}).waitFor();
+  await a.l('[data-version-name]').fill('Frozen baseline');
+  await a.l('[data-checkpoint]').click();
+  await a.l('[role=status]').filter({hasText:'Frozen baseline'}).waitFor();
+  const b=await pair(context,'Peer','Frozen baseline');
+  assert.equal(b.state.scenario.name,'Common mission');
+  assert.equal(b.state.context.objective,'Compare masks');
+  await Promise.all([a.mission('Owner baseline',2),b.mission('Proposed',15)]);
+  await b.l('[data-saved]').filter({hasText:b.revision.slice(0,8)}).waitFor();
+  await a.l('[data-hold]').click();
+  assert.equal((await a.client.call('of_catalog',{section:'examples'})).error.code,'PAUSED');
+  assert.equal((await a.call('of_status')).scenario.name,'Owner baseline');
+  await a.l('[data-hold]').click();
+  await a.l('[data-refresh-peers]').click();
+  const id=await a.l('[data-peer] option').filter({hasText:'Peer'}).first().getAttribute('value');
+  await a.l('[data-peer]').selectOption(id);
+  const compare=()=>a.l('[data-merge-compare]').click();
+  const choose=()=>a.panel.getByRole('button',{name:'Select nonconflicting'}).click();
+  const apply=()=>a.panel.getByRole('button',{name:'Share selected changes with agent'}).click();
+  await compare();
+  await a.l('.conflict').filter({hasText:'name'}).waitFor();
+  await choose();
+  await a.mission('Owner updated',2);
+  await apply();
+  await a.l('[role=status]').filter({hasText:'agent branch changed'}).waitFor();
+  await compare();
+  await choose();
+  await a.l('.pair-change').filter({hasText:'mask'}).locator('button').click();
+  assert.equal(await a.l('.pair-delta ins').first().textContent(),'15');
+  await mkdir('output/Automation/review',{recursive:true});
+  await a.panel.screenshot({path:'output/Automation/review/merge.png'});
+  await apply();
+  await a.l('[role=status]').filter({hasText:'Applied 1 change'}).waitFor();
+  async function exported(agent){return JSON.parse((await agent.call('of_export',{kind:'project',private:true})).text).project}
+  const merged=await exported(a);
+  assert.equal(merged.name,'Owner updated');
+  assert.equal(merged.mask,15);
+  assert.equal((await exported(b)).name,'Proposed');
+  await a.l('[data-undo]').click();
+  await a.l('[role=status]').filter({hasText:'Updated the agent branch'}).waitFor();
+  assert.equal((await exported(a)).mask,2);
+  await a.l('[data-edit-goal]').click();
+  await a.l('[data-goal]').fill('Updated by operator');
+  await a.l('[data-apply-goal]').click();
+  assert.equal((await a.call('of_status')).context.objective,'Updated by operator');
+  const render=await a.call('of_render',{mode:'start',width:480,height:270,views:[{projection:'map',grid:true,imagery:false}]});
+  const finished=await a.call('of_wait',{job:render.id});
+  assert.equal(finished.state,'complete',finished.error?.message);
+  await a.l('[data-preview-file]').click();
+  await a.l('[data-preview]').waitFor();
+  await a.l('[data-preview]').evaluate(image=>image.decode());
+  assert.equal(await a.l('[data-preview]').evaluate(image=>image.naturalWidth),480);
+  const [file]=await Promise.all([a.page.waitForEvent('download'),a.l('[data-download-file]').click()]);
+  assert.equal(file.suggestedFilename(),'results.png');
+  await a.l('[data-options]').click();
+  await a.l('[data-private]').check();
+  const [archive]=await Promise.all([a.page.waitForEvent('download'),a.l('[data-package-download]').click()]);
+  const {transfer}=await uploadArtifact(a.client,'portable',await readFile(await archive.path()));
+  const {indexSha256}=await a.call('of_portable',{action:'inspect',transfer});
+  const {scenario}=await a.call('of_portable',{action:'open',revision:a.revision,transfer,indexSha256});
+  assert.equal(scenario.name,'Owner updated');
+  assert.equal((await exported(a)).mask,2);
+  await a.l('[data-revoke]').click();
+  assert.equal((await b.call('of_status')).scenario.name,'Proposed');
+  await b.page.close();
+  const c=await pair(context,'Restart','Branch · Peer',false);
+  assert.equal(c.state.scenario.name,'Proposed');
+  assert.deepEqual(c.state.grants,['read']);
+  assert.equal((await c.client.call('of_session',{revision:c.revision,objective:'Blocked'})).error.code,'DENIED');
+  assert.equal(await c.page.locator('canvas[data-earth-memory]').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('Two MCP branches, frozen version, stale and conflict checks, review, undo, pause, verified PNG preview/download, OFP1 reopen, tab loss and narrower grants passed.');
+}finally{
+  clients.forEach(c=>c.close());
+  await browser?.close();
+  await app.close();
+}

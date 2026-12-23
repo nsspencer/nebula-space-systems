@@ -1,6 +1,7 @@
 import {sampleIndex,passIndex,cursorIndex,summarizePass} from './studio-time.mjs';
+import {loadCharts,chartTheme} from './analysis-charts.mjs';
 
-const colors=['#70e1ed','#ffc889','#c9a6ff','#91e9bf','#f6a5bb','#a9caff'];
+const colors=chartTheme().color;
 const stamp=t=>new Date(t).toISOString().slice(0,-1).replace('T',' ');
 const text=(v,d=6)=>Number.isFinite(v)?String(+v.toPrecision(d)):'—';
 const pad=(a,b)=>a===b?[a-1,b+1]:[a-(b-a)*.06,b+(b-a)*.06];
@@ -117,6 +118,166 @@ function seriesToggle(node,s,all,hidden,redraw){
   };
 }
 const label=s=>s.name+(s.unit?' ('+s.unit+')':'');
+
+// Keep Studio's cursor, keyboard, export and pass-selection coordinates exact.
+// ECharts draws the actual curves onto transparent grids under that overlay.
+// A broken UTC axis supplies projected X positions for its disjoint passes.
+function curveStyle(s,settings,horizontal){
+  const auto=!s.stroke||s.stroke==='auto';
+  return {
+    points:s.stroke==='points'||auto&&settings.display==='points',
+    hold:s.stroke==='step'||!horizontal&&auto&&!!(s.interpolation==='hold'||s.intervals)
+  };
+}
+
+// Only time axes are sorted. Leave an extra neighbor on each side of a
+// zoomed plot so the line crossing either edge of the viewport is visible.
+function clockRange(xs,low,high){
+  function bound(t,upper){
+    let first=0,after=xs.length;
+    while(first<after){
+      const mid=(first+after)>>>1;
+      if(xs[mid]<t||upper&&xs[mid]===t)first=mid+1;
+      else after=mid;
+    }
+    return first;
+  }
+  return [bound(low,false),bound(high,true)];
+}
+
+// Bound the extra chart data, including the worst case of alternating gaps.
+// On a dense monotone clock retain first/last and both extrema in each pixel
+// in sample order. Never reorder XY paths or change the underlying report.
+export function reportChartOptions(lanes){
+  const grid=[],xAxis=[],yAxis=[],series=[];
+  const axis=(gridIndex,min,max)=>({gridIndex,type:'value',show:false,scale:true,min,max,boundaryGap:false});
+  let remaining=65536;
+  for(const [index,lane] of lanes.entries()){
+    const {left,right,top,bottom,low,high,min,max,xs,project,passes,horizontal,settings={}}=lane;
+    if(!(right>left&&bottom>top&&high>low&&max>min))return null;
+    grid.push({left,top,width:right-left,height:bottom-top,outerBoundsMode:'none'});
+    xAxis.push(axis(index,project?left:low,project?right:high));
+    yAxis.push(axis(index,min,max));
+    const strip=lane.strip&&Number.isFinite(lane.stepMs);
+    const slice=!horizontal&&!project&&(strip||!settings.bridge)&&
+      (low>xs[0]||high<xs.at(-1))&&clockRange(xs,strip?low-lane.stepMs:low,strip?high+lane.stepMs:high);
+    for(const s of lane.series){
+      const {points,hold}=curveStyle(s,settings,horizontal);
+      const dense=!horizontal&&!points&&s.stroke!=='both'&&xs.length>4*(right-left);
+      const groups=new Map();
+      for(const [pi,pass] of (s.passList??passes).entries()){
+        const color=settings.byPass?colors[pi%colors.length]:s.color;
+        if(!groups.has(color))groups.set(color,{line:[],dots:[]});
+        const {line,dots}=groups.get(color);
+        let segment=0,bucket;
+        function append(i){
+          const x=xs[i],point=[project?project(x):x,s.values[i]];
+          if(points||s.stroke==='both')dots.push(point);
+          if(!points){line.push(point);segment++}
+          remaining--;
+        }
+        function flush(){
+          if(!bucket)return;
+          const {first,last,lo,hi}=bucket;
+          append(first);
+          for(const i of [Math.min(lo,hi),Math.max(lo,hi)])if(i>first&&i<last)append(i);
+          if(last!==first)append(last);
+          bucket=null;
+        }
+        function end(){
+          flush();
+          if(segment===1){
+            const single=line.pop();
+            if(s.stroke!=='both')dots.push(single);
+          }else if(segment){line.push([NaN,NaN]);remaining--}
+          segment=0;
+        }
+        let {first,after}=pass;
+        if(slice&&!s.indices){
+          first=Math.max(first,slice[0]-(strip?0:1));
+          after=Math.min(after,slice[1]+(strip?0:1));
+        }
+        for(let j=first;j<after;j++){
+          if(remaining<0)return null;
+          const i=s.indices?.[j]??j,v=s.values[i],t=xs[i];
+          if(!Number.isFinite(v)||!Number.isFinite(t)){
+            if(!settings.bridge||s.intervals)end();
+            continue;
+          }
+          if(strip&&s.indices&&(t<low-lane.stepMs||t>high+lane.stepMs))continue;
+          if(!dense){append(i);continue}
+          const pixel=Math.floor(project?project(t):left+(t-low)/(high-low)*(right-left));
+          if(!bucket||bucket.pixel!==pixel){
+            flush();bucket={pixel,first:i,last:i,lo:i,hi:i};
+          }else{
+            bucket.last=i;
+            if(v<s.values[bucket.lo])bucket.lo=i;
+            if(v>s.values[bucket.hi])bucket.hi=i;
+          }
+        }
+        end();
+        if(remaining<0)return null;
+      }
+      for(const [color,{line,dots}] of groups){
+        const common={xAxisIndex:index,yAxisIndex:index,animation:false,silent:true,clip:true,
+          progressive:0,emphasis:{disabled:true},itemStyle:{color,opacity:1}};
+        const width=s.weight??1.5;
+        if(line.length){
+          line.pop(); // Only break between runs, never after the final run.
+          series.push({...common,type:'line',data:line,showSymbol:false,connectNulls:false,
+            step:hold?'end':false,lineStyle:{color,width,type:s.stroke==='dash'?'dashed':'solid'}});
+        }
+        if(dots.length)series.push({...common,type:'scatter',data:dots,symbol:'circle',
+          symbolSize:points||s.stroke==='both'?Math.max(3,width+2):2,large:dots.length>2000});
+      }
+    }
+  }
+  return {...chartTheme(),grid,xAxis,yAxis,series,backgroundColor:'transparent',tooltip:{show:false}};
+}
+
+// One lazy canvas per mounted report, shared across its lanes. No mouse
+// handlers, animation loop or HTML tooltip. The original painter covers the
+// first frame, offline load failures and reports over the memory budget.
+export function reportPainter(host,redraw){
+  let loading,api,chart,surface,dpr,closed=false,failed=false;
+  function release(){
+    chart?.dispose();chart=null;
+    if(surface)surface.width=surface.height=1;
+    surface=null;
+  }
+  return {
+    draw(width,height,ratio,lanes){
+      if(closed||failed||!lanes.length||!host.isConnected||!width||!height)return;
+      if(!api){
+        loading??=loadCharts().then(module=>{
+          if(closed)return;
+          api=module;
+          if(host.isConnected&&host.clientWidth&&host.clientHeight)redraw();
+        },()=>{failed=true});
+        return;
+      }
+      const options=reportChartOptions(lanes);
+      if(!options){release();return}
+      try{
+        const scale=Math.min(ratio,8192/width,8192/height,Math.sqrt(8000000/(width*height)));
+        if(!chart||dpr!==scale||chart.getWidth()!==width||chart.getHeight()!==height){
+          release();
+          surface=host.ownerDocument.createElement('canvas');
+          dpr=scale;
+          chart=api.init(surface,null,{ssr:true,renderer:'canvas',devicePixelRatio:dpr,width,height});
+        }
+        chart.setOption(options,{notMerge:true,silent:true});
+        chart.getZr().flush();
+        return surface;
+      }catch{
+        release();failed=true;
+      }
+    },
+    release,
+    dispose(){closed=true;release()}
+  };
+}
+
 function conciseLabels(series){
   const short=series.map(s=>s.name.split(' · ')[0]);
   const counts=new Map();
@@ -281,6 +442,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
   const read=el(box,'output','','sd-readout');
   const field=el(box,'div','','sd-field');
   const plot=el(field,'canvas'),marker=el(field,'canvas');
+  const painter=reportPainter(field,paint);
   marker.setAttribute('aria-label','Choose a sample or drag to zoom. Use arrows to move by time.');marker.tabIndex=0;
   const caption=el(box,'div',horizontal?label(horizontal):'Time · UTC','sd-axis');
   if(settings.byPass)caption.append('　 /　 Curve colors by pass');
@@ -314,7 +476,8 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
   layout();
   function range(series,bounds){
     let min=Infinity,max=-Infinity;
-    for(const values of series)for(let i=0;i<values.length;i++){
+    const [first,after]=bounds&&!horizontal?clockRange(xs,...bounds):[0,xs.length];
+    for(const values of series)for(let i=first;i<after;i++){
       if(bounds&&!(xs[i]>=bounds[0]&&xs[i]<=bounds[1]&&Number.isFinite(xs[i])))continue;
       const n=values[i];if(Number.isFinite(n)){min=Math.min(min,n);max=Math.max(max,n);}
     }
@@ -327,7 +490,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
   }
   function paint(){
     const w=field.clientWidth,h=field.clientHeight;
-    if(!w||!h)return;
+    if(!w||!h||!field.isConnected){painter.release();return}
     const ctx=canvas(plot,w,h),overlay=canvas(marker,w,h);
     const width=Math.min(result.end-result.start,(settings.width||600)*1000),stepMs=result.stepSeconds*1000;
     const start=Math.max(result.start,Math.min(result.end-width,stampAt-width*.88));
@@ -367,7 +530,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
       ctx.textAlign=i===0?'left':i===marks?'right':'center';ctx.fillStyle='#9eafc0';
       ctx.fillText(horizontal?text(v,5):stamp(v).slice(high-low>=86400000?5:11,high-low<60000?23:19),x(v),h-5);
     }
-    const traces=[];
+    const traces=[],curves=[];
     for(const [li,lane] of lanes.entries()){
       const top=li*height+6,bottom=(li+1)*height-5;
       const windowed=settings.fitVisible&&(zoomState.bounds||strip);
@@ -376,6 +539,8 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
       if(!joined&&lane[0].scale)[min,max]=lane[0].scale;
       if(bars){min=0;max=1;}
       const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+      if(!bars)curves.push({left,right,top,bottom,low,high,min,max,xs,project:axis?.x,passes,horizontal,
+        settings,series:lane,strip,stepMs});
       ctx.textAlign='right';
       for(let j=0;!bars&&j<=2;j++){
         if(j===1&&height<50)continue;
@@ -398,12 +563,19 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
             ctx.fillStyle=color;
             for(const r of rows??[])ctx.fillRect(x(r.start),y(.5+scale/2),Math.max(1,x(r.end)-x(r.start)),scale*(bottom-top));
           }
-          continue;
         }
+      }
+      ctx.restore();
+    }
+    const rendered=painter.draw(w,h,plot.width/w,curves);
+    plot.dataset.renderer=rendered?'echarts':'canvas';
+    if(rendered)ctx.drawImage(rendered,0,0,w,h);
+    else if(!bars){
+      for(const {s,y,top,bottom} of traces){
+        ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
         ctx.lineWidth=s.weight??1.5;
         ctx.setLineDash(s.stroke==='dash'?[5,4]:[]);
-        const points=s.stroke==='points'||(!s.stroke||s.stroke==='auto')&&settings.display==='points';
-        const hold=s.stroke==='step'||!horizontal&&(!s.stroke||s.stroke==='auto')&&(s.interpolation==='hold'||s.intervals);
+        const {points,hold}=curveStyle(s,settings,horizontal);
         for(const [pi,pass] of (s.passList??passes).entries()){
           ctx.strokeStyle=ctx.fillStyle=settings.byPass?colors[pi%colors.length]:s.color;
           ctx.beginPath();
@@ -427,8 +599,8 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
           }
           ctx.stroke();
         }
+        ctx.restore();
       }
-      ctx.restore();
     }
     ctx.textAlign='left';
     for(const [v,note] of settings.annotations??[])if(v>=low&&v<=high&&Number.isFinite(x(v))){
@@ -541,7 +713,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
     if(!zoomState.bounds&&!strip)return null;
     const [a,b]=zoomState.bounds??[geom?.low,geom?.high];
     return xs.flatMap((v,i)=>Number.isFinite(v)&&v>=a&&v<=b?[i]:[]);
-  },dispose(){observer.disconnect();}};
+  },dispose(){observer.disconnect();painter.dispose();}};
 }
 function readouts(host,{times,passes,series}){
   const when=el(host,'p'),cards=el(host,'div','','sd-cards');

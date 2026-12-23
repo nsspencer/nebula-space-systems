@@ -1,10 +1,28 @@
 import { tileArgs, tileSource } from './orbit-imagery.mjs';
+import {DISCONNECTED} from './site-mode.mjs';
 
 // Opt in only after receiving the server policy. Offline, embedded and old
 // installations that omit it must never initiate third-party requests.
 export let directTiles = false;
-export function configureTiles(mode) {
-  directTiles = mode === 'direct';
+let packRows;
+export function configureTiles(mode,rows) {
+  directTiles = DISCONNECTED || mode === 'direct';
+  if(DISCONNECTED)packRows=rows;
+}
+
+// Only queue detail present in the installed pack. Sparse maps retain the
+// global base raster without 404s or retries every time the camera moves.
+export function tilePresent(key) {
+  if(!DISCONNECTED)return true;
+  const slash=key.lastIndexOf('/');
+  const runs=packRows?.[key.slice(0,slash)];
+  if(!runs)return false;
+  const x=Number(key.slice(slash+1));
+  for(let i=0;i<runs.length;i+=2){
+    if(x<runs[i])return false;
+    if(x<=runs[i+1])return true;
+  }
+  return false;
 }
 
 export function tileBudget(connection = globalThis.navigator?.connection) {
@@ -86,7 +104,9 @@ export function createTileQueue(download = globalThis.fetch, budget = tileBudget
     return new Promise((resolve, reject) => {
       signal.throwIfAborted();
       const args = tileArgs(key);
-      const source = args && tileSource(...args);
+      const source = args && (DISCONNECTED
+        ? tilePresent(key)&&{url:'/tiles/'+key+(args[0]==='night'?'.png':'.jpg')}
+        : tileSource(...args));
       if (!source) throw Error('Invalid tile address');
       const {url} = source;
       let job = jobs.get(url);

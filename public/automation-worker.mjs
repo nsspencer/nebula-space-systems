@@ -3,7 +3,7 @@
 import * as lib from '/assets/satellite.mjs';
 import * as astronomy from '/assets/astronomy.mjs';
 import {applyActions} from './analysis-api.mjs';
-import {chunkFor,analyzeTables,sampleBlock,tableLayout,readChunks} from './automation-reports.mjs';
+import {chunkFor,analyzeTables,sampleBlock,tableLayout,readChunks,cellQuality,visualValue} from './automation-reports.mjs';
 import {buildGraph,newEngine} from './lab-engine.mjs';
 import {workerRuntime,withCoverageRuntime} from './coverage.mjs';
 import {labTradeRows,labTradePlan,labTradeProject} from './lab-trade.mjs';
@@ -44,6 +44,52 @@ function diff(before,after){
 function emitRows(rows,offset,total,quality){
   self.postMessage({progress:total?(offset+rows.length)/total:1,chunk:chunkFor(rows,offset,quality),total});
 }
+
+// Preserve the original rows for of_results, including nested explanation
+// details and vector values. Only project scalar cells into the typed table.
+function resultTable(result,target,run){
+  const table={name:target.name,revision:run.revision,epoch:run.epoch,run,columns:[]};
+  const text=id=>({id,type:'text'}),time=id=>({id,type:'time',unit:'ms'});
+  const number=(id,unit)=>({id,type:'number',unit});
+  const {columns}=table;
+  if(result.kind==='routes'||result.kind==='intervals'){
+    // A service interval, its routes and the known domain can overlap.
+    // Keep both UTC boundaries without implying a unique alignment clock.
+    const routes=result.kind==='routes';
+    columns.push(text('set'));
+    if(routes)columns.push(number('route','1'));
+    columns.push(time('start'),time('end'),number('durationSeconds','s'));
+    const rows=[];
+    function add(set,intervals,route){
+      for(const r of intervals)rows.push({set,...(route!=null&&{route}),...r,durationSeconds:(r.end-r.start)/1000});
+    }
+    add(routes?'service':'yes',result.yes);
+    add('known',result.known);
+    if(routes)result.routes.forEach((list,i)=>add('route',list,i+1));
+    return {rows,table,...(routes?{routes:result.routes.length}:{boundaries:result.boundaries,run:result.run})};
+  }
+  if(result.kind==='explain'){
+    // One tree can mix watts, angles, booleans and vector positions. Never
+    // aggregate their values as one quantity with an invented common unit.
+    columns.push(text('id'),number('depth','1'),...['name','type','operation','valueText','unit','formula','source','frame'].map(text),time('epoch'));
+    const rows=result.rows.map(r=>({...r,valueText:r.value==null?null:JSON.stringify(r.value)}));
+    return {rows,table};
+  }
+  const row={...result};
+  table.time='time';
+  columns.push(text('kind'),time('time'),text('id'));
+  const field=id=>({...number(id,result.unit),...(target.external?.frame&&{frame:target.external.frame})});
+  if(target.type==='vector'||!target.op){
+    for(const [i,key] of ['x','y','z'].entries()){
+      columns.push(field(key));
+      row[key]=row.value?.[i]??null;
+    }
+  }else if(['interval','condition'].includes(target.type))columns.push({id:'value',type:'boolean'});
+  else columns.push(field('value'));
+  columns.push(text('unit'));
+  return {rows:[row],table};
+}
+
 function run(project,request,blockSize,runtime,emit=emitRows){
   const engine=newEngine(lib,astronomy),graph=buildGraph(project);
   const target=graph.items.get(request.id);
@@ -53,9 +99,10 @@ function run(project,request,blockSize,runtime,emit=emitRows){
   const next=()=>withCoverageRuntime(runtime,()=>engine.run(project,paged?{...request,block:{offset,count:blockSize}}:request));
   const first=next();
   const common={id:request.id,kind:first.kind,request,signature:revisionKey(graph.signature(request.id,0))};
+  const run=first.run??{revision:revisionKey(common.signature,JSON.stringify(request),String(first.time??'')),
+    source:request.id,epoch:project.epoch,start:project.start,end:project.end,settings:{...request,stepSeconds:first.stepSeconds??request.stepSeconds}};
   if(first.kind==='report'||first.kind==='grid'){
-    const table=tableLayout(first,{revision:revisionKey(common.signature,JSON.stringify(request),String(first.time??'')),
-      source:request.id,epoch:project.epoch,start:project.start,end:project.end,settings:{...request,stepSeconds:first.stepSeconds??request.stepSeconds}});
+    const table=tableLayout(first,run);
     let result=first,columns;
     for(;;){
       const {columns:head,rows,quality}=sampleBlock(result,table);
@@ -69,28 +116,67 @@ function run(project,request,blockSize,runtime,emit=emitRows){
     }
     return {...common,table,columns,total:offset,stepSeconds:first.stepSeconds};
   }
-  if(first.kind==='routes'){
-    const rows=[...first.yes.map(r=>({set:'service',...r})),...first.known.map(r=>({set:'known',...r})),
-      ...first.routes.flatMap((route,index)=>route.map(r=>({set:'route',route:index+1,...r})))];
-    emitRows(rows,0,rows.length);
-    return {...common,total:rows.length,keys:['set','route','start','end'],routes:first.routes.length};
-  }
-  if(first.kind==='intervals'){
-    const rows=[...first.yes.map(r=>({set:'yes',...r})),...first.known.map(r=>({set:'known',...r}))];
-    emitRows(rows,0,rows.length);
-    return {...common,keys:['set','start','end',...new Set(rows.flatMap(r=>Object.keys(r).filter(k=>!['set','start','end'].includes(k))))],total:rows.length,boundaries:first.boundaries,run:first.run};
-  }
-  const rows=first.kind==='explain'?first.rows:[first];
-  emitRows(rows,0,rows.length);
-  return {...common,keys:[...new Set(rows.flatMap(r=>Object.keys(r)))],total:rows.length};
+  const {rows,table,...metadata}=resultTable(first,target,run);
+  const keys=new Set(table.columns.map(c=>c.id));
+  for(const row of rows)for(const key of Object.keys(row))keys.add(key);
+  emit(rows,0,rows.length);
+  return {...common,...metadata,table,keys:[...keys],total:rows.length};
 }
+
+async function passes(project,args){
+  const {computeOrbitAnalysis,EVENT_STEP_MS}=await import('./orbit-analysis.mjs');
+  const {intervalRun}=await import('./analysis-panel.mjs');
+  const {locationAt}=await import('./geography.mjs');
+  const {vehicle,station,table:selected,minElevation=project.mask,start=project.start,end=project.end}=args;
+  const record=project.records.find(r=>'sat:'+r[0]===vehicle);
+  const point=project.targets.find(p=>'point:'+p.id===station);
+  const lighting=selected==='lighting';
+  if(!record)throw Error('Choose a spacecraft from the mission.');
+  if(!lighting&&selected!=='access')throw Error('Choose the access or lighting table.');
+  if((station||!lighting)&&(!point||point.geometry&&point.geometry.kind!=='route'))
+    throw Error('Choose a fixed station or moving route from the mission.');
+  if(start<project.start||end>project.end||start>=end)throw Error('Choose an increasing UTC span inside the mission.');
+  // The panel solver also calculates look angles. Spacecraft illumination
+  // is independent of the observer, so lighting alone needs no station.
+  const report=computeOrbitAnalysis(record,point??{latitude:0,longitude:0},start,minElevation,lib,end);
+  const {epoch,sunlightMs,eclipseMs,penumbraMs}=report;
+  const {inputs,...run}=intervalRun(report,record,point,lighting);
+  const utc=id=>({id,type:'time',unit:'ms'}),number=(id,unit)=>({id,type:'number',unit});
+  const columns=[utc('start'),utc('end'),number('durationSeconds','s'),{id:'light',type:'text'}];
+  if(!lighting)columns.push(utc('peakTime'),number('peakElevation','deg'),number('azimuth','deg'),number('rangeKm','km'),
+    number('sunElevation','deg'),number('latitude','deg'),number('longitude','deg'),number('heightKm','km'));
+  const intervals=report[selected],total=intervals.length;
+  for(let offset=0;offset<total;offset+=2048){
+    const rows=intervals.slice(offset,offset+2048).map(item=>{
+      const row={...item,durationSeconds:(item.end-item.start)/1000};
+      if(!lighting){
+        const site=locationAt(point,item.peakTime);
+        Object.assign(row,{latitude:site?.latitude,longitude:site?.longitude,heightKm:site?site.heightKm??0:null});
+      }
+      return row;
+    });
+    emitRows(rows,offset,total);
+  }
+  return {kind:'passes',selected,vehicle,station,start:report.start,end:report.end,epoch,minElevation,
+    stepSeconds:EVENT_STEP_MS/1000,lightingTotals:{sunlightMs,eclipseMs,penumbraMs},total,keys:columns.map(c=>c.id),
+    table:{name:record[1]+' · '+selected,time:'start',epoch:project.epoch,revision:run.revision,columns,run}};
+}
+
 self.onmessage=async({data})=>{
   const {project,type,compute}=data;
   let runtime;
   const progress=progress=>self.postMessage({progress});
   try{
     let result;
-    if(type==='figure'){
+    if(type==='passes'){
+      result=await passes(project,data.args);
+    }else if(type==='orbitCheck'){
+      const {screenOrbit}=await import('./automation-physics.mjs');
+      result=screenOrbit(data,lib,progress);
+    }else if(type==='render'){
+      const {renderMission}=await import('./agent-render.mjs');
+      result=await renderMission(data,lib,progress);
+    }else if(type==='figure'){
       const {renderFigure}=await import('./report-figure.mjs');
       result=await renderFigure(data.source,data.view,progress);
     }else if(type==='publishTable'){
@@ -99,23 +185,29 @@ self.onmessage=async({data})=>{
       if(buildGraph(project).items.has(a.id))throw Error('Choose a new, unused calculation ID.');
       const fields=table.columns,scalar=a.row!=null;
       const col=fields.findIndex(f=>f.id===a.column),time=fields.findIndex(f=>f.id===(a.time??table.time));
-      if(fields[col]?.type!=='number'||!fields[col].unit)throw Error('Select a numeric column with known units.');
+      if(!['number','scalar'].includes(fields[col]?.type)||!fields[col].unit)throw Error('Select a numeric column with known units.');
       if(!scalar&&fields[time]?.type!=='time')throw Error('Choose a typed time column, or supply a row to publish a constant.');
       if(scalar&&(a.interpolation||a.gapSeconds!=null||a.time))throw Error('Remove time and interpolation options when selecting a constant.');
-      const at=(row,i)=>Array.isArray(row)?row[i]:row[fields[i].id];
+      const quantity={...fields[col],index:col,qualityIndex:fields.findIndex(c=>c.id===fields[col].qualityColumn)};
+      const clock=scalar?null:{...fields[time],index:time};
       const rowAt=[],header=[fields[time]?.id??'Clock',fields[col].id];
       let index=0,scale=scalar?'constant':null;
       for await(const page of readChunks(source)){
-        for(const row of page.rows){
-          if(scalar&&index++!==a.row)continue;
-          const stamp=scalar?null:at(row,time);
+        for(const [i,row] of page.rows.entries()){
+          const quality=page.quality?.[i];
+          if(scalar&&index+i!==a.row)continue;
+          const stamp=scalar?null:Array.isArray(row)?row[time]:row[clock.id];
           if(!scalar){
+            if(['missing','excluded'].includes(cellQuality(row,quality,clock)))throw Error('Unavailable clock at row '+(index+i+1)+'. Filter invalid timestamps first.');
             const next=typeof stamp==='number'?'ms':'utc';
             if(scale&&scale!==next)throw Error('Clock format changed within the source column.');
             scale=next;
           }
-          rowAt.push([stamp,at(row,col)]);
+          // Retain an explicit gap. Dropping a flagged row could interpolate
+          // an apparently valid value straight through the exclusion.
+          rowAt.push([stamp,visualValue(row,quality,quantity)]);
         }
+        index+=page.rows.length;
         if(scalar&&rowAt.length)break;
       }
       if(!rowAt.length)throw Error('No data at the selected rows.');
@@ -251,6 +343,9 @@ self.onmessage=async({data})=>{
         const {resolveReportMap}=await import('./report-map.mjs');
         result.map=resolveReportMap(result.table.columns,data.definition.view.map);
       }
+    }else if(type==='query'){
+      const {summarize}=await import('./automation-query.mjs');
+      result=await summarize(data,msg=>self.postMessage(msg));
     }else if(type==='transform'){
       result=await analyzeTables(data,msg=>self.postMessage(msg));
     }else if(type==='commands'){

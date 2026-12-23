@@ -1,0 +1,11 @@
+{
+  "name": "nebula-studio-relay",
+  "main": "worker.mjs",
+  "build": { "command": "node build-catalog.mjs" },
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "STUDIO_ROOMS", "class_name": "StudioRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StudioRoom"] }]
+}

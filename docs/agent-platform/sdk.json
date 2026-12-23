@@ -1,0 +1,151 @@
+{
+  "utc": "2026-12-23T05:40:35.303Z",
+  "client": {
+    "name": "@modelcontextprotocol/sdk",
+    "version": "1.32.2"
+  },
+  "server": {
+    "name": "orbital-field",
+    "version": "1.1.0"
+  },
+  "chrome": "159.0.8154.113",
+  "tools": [
+    "orbital_pairing",
+    "of_portable",
+    "of_arc",
+    "of_templates",
+    "of_campaign",
+    "of_rf",
+    "of_trades",
+    "of_compare",
+    "of_satellites",
+    "of_engineering",
+    "of_estimate",
+    "of_lunar",
+    "of_status",
+    "of_render",
+    "of_query",
+    "of_orbit_check",
+    "of_validate",
+    "of_session",
+    "of_workflow",
+    "of_wait",
+    "of_catalog",
+    "of_new",
+    "of_commands",
+    "of_library",
+    "of_terrain",
+    "of_publish",
+    "of_reports",
+    "of_history",
+    "of_run",
+    "of_precision",
+    "of_controls",
+    "of_compute",
+    "of_schedule",
+    "of_coverage",
+    "of_analysis",
+    "of_quantity",
+    "of_bind",
+    "of_refresh",
+    "of_extension",
+    "of_design",
+    "of_transform",
+    "of_study",
+    "of_stream",
+    "of_job",
+    "of_results",
+    "of_promote",
+    "of_transfer",
+    "of_export",
+    "of_draft",
+    "of_import"
+  ],
+  "notifications": 2,
+  "stderrBytes": 0,
+  "errors": [],
+  "unexpected": [],
+  "calls": [
+    {
+      "name": "of_status",
+      "ok": false,
+      "code": "PAIR_REQUIRED"
+    },
+    {
+      "name": "orbital_pairing",
+      "ok": true
+    },
+    {
+      "name": "of_status",
+      "ok": true
+    },
+    {
+      "name": "of_new",
+      "ok": true
+    },
+    {
+      "name": "of_catalog",
+      "ok": true
+    },
+    {
+      "name": "of_commands",
+      "ok": true
+    },
+    {
+      "name": "of_commands",
+      "ok": true
+    },
+    {
+      "name": "of_commands",
+      "ok": false,
+      "code": "STALE"
+    },
+    {
+      "name": "of_run",
+      "ok": true
+    },
+    {
+      "name": "of_job",
+      "ok": true
+    },
+    {
+      "name": "of_job",
+      "ok": true
+    },
+    {
+      "name": "of_job",
+      "ok": true
+    },
+    {
+      "name": "of_results",
+      "ok": true
+    },
+    {
+      "name": "of_export",
+      "ok": false,
+      "code": "DENIED"
+    },
+    {
+      "name": "of_status",
+      "ok": false,
+      "code": "PAIR_REQUIRED"
+    }
+  ],
+  "row": {
+    "kind": "value",
+    "time": 1797292830000,
+    "id": "usable",
+    "value": 80,
+    "unit": "W"
+  },
+  "hashes": {
+    "bridge.mjs": "4005ef0db6db4113126aed5537bc6afb61d162d7d2226ea0b6bf5329899e410c",
+    "bridge/reference.mjs": "88c8a1ca692cd6165d384e30565b7fbb1bf481095ff19c4b33d764644d6bda14",
+    "bridge/verify-sdk.mjs": "ddadfbd520442e1e29a782be9d7dab37d0691fbf4157c07efb86ae84e64aa041",
+    "public/automation-tools.mjs": "466a24a698744ceb3534fc1149f96b80076e54df86e2ea1e03a741788d313eba",
+    "public/automation-contracts.mjs": "4a1a0f2fe300d7706939c6e05204be0bc21899b897f8c2e5a26448b60021ec45",
+    "public/automation-client.mjs": "94c7682970196d8cda7e3a2472d64988aaf6d21a4ba323d4afc927e23914bbae",
+    "public/automation-session.mjs": "cb905405bb7e30104ca31aa32b6aa61812c314c970c27d25d5d8d1ed7f40d0fa",
+    "public/automation-worker.mjs": "de1b7e440e0af544f97199aa7d09fe4a760ba5ba46964ec063bb433ec3af4adc"
+  }
+}

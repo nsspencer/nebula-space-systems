@@ -268,6 +268,10 @@ function polarReadout({polar,footprint}){
 // Geostationary ages and polar composite dates are independent of playback.
 export function cloudReadout(weather, now, rate = 1) {
   const { observations, status, serverTime, receivedAt } = weather;
+  if(weather.offline&&observations?.Snapshot){
+    const utc=new Date(observations.Snapshot).toISOString().slice(0,16).replace('T',' ');
+    return {status:'cached',label:'Cloud snapshot',short:utc.slice(0,10),note:'Static cloud coverage · '+utc+' UTC. No updates or estimated motion.'};
+  }
   const entries = Object.entries(observations ?? {});
   if (!entries.length) {
     const checking = status === 'checking';

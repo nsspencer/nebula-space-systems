@@ -16,7 +16,7 @@ const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
 const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
 const {ToolListChangedNotificationSchema}=require('@modelcontextprotocol/sdk/types.js');
 const {name,version}=JSON.parse(await readFile(new URL('node_modules/@modelcontextprotocol/sdk/package.json',reference)));
-const files=['bridge.mjs','bridge/verify-sdk.mjs','public/automation-tools.mjs','public/automation-client.mjs','public/automation-session.mjs','public/automation-worker.mjs'];
+const files=['bridge.mjs','bridge/reference.mjs','bridge/verify-sdk.mjs','public/automation-tools.mjs','public/automation-contracts.mjs','public/automation-client.mjs','public/automation-session.mjs','public/automation-worker.mjs'];
 async function sources(){
   const result={};
   for(const file of files){
@@ -51,6 +51,10 @@ try{
   assert.ok(client.getServerCapabilities().tools.listChanged);
   const before=await client.listTools();
   assert.ok(before.tools.some(t=>t.name==='of_run'&&t.inputSchema.type==='object'));
+  const resources=await client.listResources();
+  assert.ok(resources.resources.some(r=>r.uri==='nebula://reference/tools/of_orbit_check'));
+  const reference=await client.readResource({uri:'nebula://reference/examples'});
+  assert.ok(JSON.parse(reference.contents[0].text).rows.length);
   await call('of_status',{},'PAIR_REQUIRED');
   const pairing=await call('orbital_pairing');
   assert.equal(pairing.origin,app.url);

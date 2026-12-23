@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "name": "Look angle evidence",
+  "steps": [
+    {
+      "id": "report",
+      "tool": "of_run",
+      "args": {
+        "request": {
+          "id": "angles"
+        }
+      },
+      "wait": true
+    },
+    {
+      "id": "stats",
+      "tool": "of_query",
+      "args": {
+        "job": {
+          "$ref": "report.data.id"
+        },
+        "column": "el",
+        "percentiles": [
+          5,
+          50,
+          95
+        ],
+        "buckets": 20
+      },
+      "wait": true
+    },
+    {
+      "id": "summary",
+      "tool": "of_results",
+      "args": {
+        "job": {
+          "$ref": "stats.data.id"
+        },
+        "count": 1
+      },
+      "assert": {
+        "$op": "gt",
+        "args": [
+          {
+            "$ref": "response.data.summary.stats.valid"
+          },
+          0
+        ]
+      },
+      "select": {
+        "$ref": "response.data.summary.stats"
+      }
+    }
+  ]
+}

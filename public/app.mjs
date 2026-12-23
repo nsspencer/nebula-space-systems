@@ -1,6 +1,6 @@
 import { createTimeline } from './timeline.mjs';
 import { configureTiles } from './earth-tiles.mjs';
-import {staticSite} from './site-mode.mjs';
+import {staticSite,DISCONNECTED} from './site-mode.mjs';
 import {plotCSV} from './figures.mjs';
 import {annualExamples} from './meridian-examples.mjs';
 import { trajectoryBounds } from './trajectory.mjs';
@@ -1253,7 +1253,7 @@ function openLocation(intent = 'observer', point = observer) {
   write('location-context', sky ? 'SKY MAP' : target ? 'ORBIT ANALYSIS' : 'OBSERVER');
   write('apply-location', sky ? 'Open sky map →' : target ? 'Use target' : 'Apply');
   write('pick-location', flight?.flat ? 'Pick on map' : 'Pick on globe');
-  el('geolocate').hidden = !navigator.geolocation || !window.isSecureContext;
+  el('geolocate').hidden = DISCONNECTED || !navigator.geolocation || !window.isSecureContext;
   locationDialog.querySelector('.location-note').textContent = projects?.active
     ? 'Changes apply to this scenario. Save the scenario to keep them.'
     : 'This browser remembers your observer for the sky map and access calculations.';
@@ -1308,7 +1308,7 @@ locationForm.addEventListener('input', event => {
   write('location-error', '');
 });
 el('geolocate').addEventListener('click', () => {
-  if (!navigator.geolocation) { write('location-error', 'Location access is unavailable in this browser.'); return; }
+  if (DISCONNECTED || !navigator.geolocation) { write('location-error', 'Location access is unavailable in this browser.'); return; }
   const request = ++locationRequest;
   const current = () => locationDialog.open && request === locationRequest;
   write('location-error', 'Waiting for the device location…');
@@ -1389,7 +1389,7 @@ function setPlaybackRate(rate, at) {
   timeline?.sync();
   setPressed('play', !!lap);
   write('play-label', lap ? 'Return to live' : 'Time-lapse');
-  mode(rate === 0 ? 'PREVIEW' : lap ? `${rate}× TIME-LAPSE` : 'LIVE SKY', lap ? 'replay' : 'live');
+  mode(rate === 0 ? 'PREVIEW' : lap ? `${rate}× TIME-LAPSE` : DISCONNECTED?'OFFLINE SKY':'LIVE SKY', lap ? 'replay' : 'live');
 }
 el('play').addEventListener('click', toggleTimeLapse);
 
@@ -1511,7 +1511,7 @@ async function boot() {
   if (film) document.body.classList.add('film');
   mode(film ? 'TIME-LAPSE' : 'LOADING', film ? 'replay' : 'loading');
   const config = await fetch(staticSite ? '/feeds/config.json' : '/api/config').then(response => response.json());
-  configureTiles(config.imagery);
+  configureTiles(config.imagery,config.tileRows);
   versionedCatalog = config.versionedCatalog === true;
   defaultObserver = normalizeObserver(config.observer);
   observer = (!film && getSavedObserver()) || { ...defaultObserver };
@@ -1540,14 +1540,14 @@ async function boot() {
     window.orbitalFilm = { renderAt: time => calculate(time, true), label: observer.label };
   } else {
     const startStudio=initializeProjects();
-    if (staticSite) {
+    if (staticSite&&!DISCONNECTED) {
       // The initial paint may use a cached snapshot. Refresh via the same gate
       // as the live host so an export never switches catalogs mid-frame.
       const check = () => { if (!document.hidden && !refresh) catalogUpdates.offer(0); };
       setTimeout(check,1500);
       setInterval(check,300000);
       document.addEventListener('visibilitychange',check);
-    } else {
+    } else if(!DISCONNECTED) {
       const updates = new EventSource('/api/updates');
       updates.addEventListener('catalog',event=>catalogUpdates.offer(Number(event.data)));
     }
@@ -1561,7 +1561,7 @@ async function boot() {
         } catch { /* Keep the last usable revision through outages. */ }
       }, 60000 + Math.random()*15000);
     }
-    mode('LIVE SKY', 'live');
+    mode(DISCONNECTED?'OFFLINE SKY':'LIVE SKY', 'live');
     earthButton.disabled = el('open-world').disabled = false;
     const requested = route.get('fly');
     const shortcut = Array.from(shortcuts).find(item => item.dataset.flight === requested);

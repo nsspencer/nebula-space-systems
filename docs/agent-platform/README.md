@@ -1,0 +1,64 @@
+# Agent platform validation · 23 December 2026
+
+The local candidate used Node 22.18 and Chrome 159. Tests launched one Windows Job Object at a time with the existing 2,048 MiB private commit limit and 6,144 MiB reserve. The largest successful final run used 1,499.5 MiB of private job memory across two browser tabs and two clients. These are measurements on one machine. Shared GPU memory is outside that measurement. The guarded launcher stopped an earlier full-globe workflow attempt. The automation tests now use the deferred-graphics route and exercise the isolated renderer separately. Hardware stress tests remain deferred.
+
+## Browser site tools
+
+The current [registry audit](MCP-COVERAGE.md) covers 52 tools, 27 commands, 19 object kinds, 185 operations and 98 Studio menu entries. Counts below describe earlier runs. The guarded [site test](../../tests/site-tools.browser.mjs) checks native registration, a 361-sample report, access and lighting tables, custom calibration and filtering, percentile and validation tables, Studio views, chart and geographic exports, file integrity and revocation. Chrome 159 on this machine needs its experimental platform flag for WebMCP.
+
+Run `node tests/site-tools.browser.mjs` locally with installed development dependencies. Set `NSS_BUNDLE` to a disconnected site directory to block external requests, or `NEBULA_CHART_OUTAGE=yes` to exercise a missing chart asset. Set `NEBULA_LIVE_SITE=yes` only for a production verification with synthetic data. With `NEBULA_SITE_CODEX=yes`, an installed Codex app-server uses a temporary test adapter between its MCP client and browser-native tool invocations. This verifies the protocol and the browser tools. It does not verify the desktop product's own browser handoff, model selection or prompt interpretation.
+
+## Earlier three mission studies
+
+[Mission inputs and quantitative results](missions.json) · [Codex test driver](../../tests/hosted-mcp.browser.mjs) · [Scenario construction and assertions](../../tests/agent-acceptance.mjs)
+
+The test installed the candidate bridge and skill in a temporary Codex home. Codex app-server registered 50 tools. All mission requests went through its MCP tool interface, including element insertion, previews, commits, reports, plots and controls. A deterministic driver supplied requests without a paid model turn. Browser automation served the local Pages build at the canonical origin in an isolated test context. No production account, public deployment or user workspace was involved. The three mission cases including renders and regression checks took 6.09 seconds together, excluding startup, pairing and interactive handoff. The job peaked at 1,400.1 MiB.
+
+| Question | Setup | Observation and interpretation |
+|---|---|---|
+| How often can at least two orbital assets see a cell? | Three 550 km vehicles, 53° inclination, 15° node separation, 5° elevation mask. Two hours starting 2026-12-13 12:00 UTC. | Mean area coverage 2.47505% on 648 cells using a 60 second sample. Cell centers represent full areas. The named station is excluded from that statistic. This intentionally small grid verifies workflow integration. |
+| Does a near-geostationary relay remain high in Singapore? | Two-body orbit, 35,786 km, zero inclination. Same two hours with one-minute samples. | 121 elevations from 82.749421° to 82.749461°. All samples were within physical bounds. An absent aligned reference was explicitly reported unavailable. |
+| Can the agent identify a failed requirement and refine sampling? | Elliptical relay from 600 to 39,700 km, 63.4° inclination. Require 700 km WGS84 height and at most one hour from element epoch. | Both checks failed. The sampled minimum was 617.11252 km at the initial instant and the final epoch distance was two hours. Steps of 30 and 10 seconds agreed within 10 m. Relaxing the example thresholds to 550 km and two hours passed on the unchanged design. That is a sensitivity test. The original requirements still fail. |
+
+![Live UTC time in the globe and report](dashboard.png)
+
+![Paired globe and 2D ground track](coast.png)
+
+[Four-frame animation](coast.apng) · Chromium decoded every frame. Pillow independently decoded four distinct 640 × 240 frames. The test checked hashes on the PNG and the chunked animation. The renderer uses the agent's authorized mission and a static basemap. Geographic views are orthographic or equirectangular. The plot reuses the source time series.
+
+## Independent references and consistency checks
+
+- The bundled GMAT R2022a and frame/time controls returned 120 gated comparisons and zero failures. With matched gravitational constants the largest position differences were 0.007735 m for Earth and 0.0177555 m for Moon against a 0.02 m tolerance. The largest Earth velocity difference was 0.00000833 m/s against 0.00002 m/s. [Results and gate policy](missions.json) retain additional diagnostic rows with null limits. Those rows are outside the pass count. In particular the approximate GCRF-to-ITRF diagnostic reaches 2.77 km and the lunar orientation diagnostic reaches 3.14 km.
+- The [lunar case](lunar.json) used the [Orekit fixture](../../tests/automation-lunar.browser.mjs), 361 epochs and 48 event boundaries. Worst Earth TEME position difference was 0.01713 m with tolerance 0.1 m. Worst contact or shadow timing difference was 0.000957 s with tolerance 0.5 s. The check covered the supplied models, epoch range and event definitions. No external solver was rerun and these comparisons do not establish general forecast accuracy.
+- A separate [targeting and forecast test](../../tests/automation-campaign.browser.mjs) compared the maneuver solution with its saved Orekit case. Total delta-v differed by 0.00000843 m/s and mass by 0.000000277 kg. The three analytic translation cases differed by at most 0.000000076 m.
+- The [coverage test](../../tests/automation-coverage.browser.mjs) processed 16,200 cells and 241 events, with 4,235 qualified cells. Two reductions of the same coverage data differed by 8.88 × 10⁻¹⁵ percentage points. This is an internal consistency check.
+- The [reference MCP SDK](sdk.json) ran a separate power calculation from a local Studio origin and received 80 W. It checked stale writes, denied export, revocation and resource discovery.
+- The [Python notebook](../../sdk/notebook.py) compared all three browser percentiles of 361 elevation samples with NumPy using an absolute tolerance of 10⁻¹⁰ degrees. The median was −53.68013633°. The [handoff test](../../tests/agent-handoff.browser.mjs) imported a different 121-row headless Python report through the Studio file chooser. All original, frozen and recomputed timestamps were identical and all elevations agreed within 10⁻¹⁰ degrees.
+- The [streaming test](../../tests/automation-stream.browser.mjs) emitted 36,001 rows across 99 pages and seven transfer chunks. The 1,694,102 byte CSV took 1,115 ms in the final run. Resumption reproduced identical bytes. Stale data, cancellation, exclusions and permissions were checked.
+
+## Reproduction
+
+Use a disposable, trusted checkout with installed dependencies. Install the reference client into the isolated cache described in [BRIDGE.md](../../BRIDGE.md#verification). Ensure the Node and Python prerequisites in the [SDK guide](../../sdk/README.md) are available. The notebook also needs NumPy and pandas. Run one guarded process at a time.
+
+```powershell
+npm.cmd run build:static
+node sdk/generate.mjs --check
+node sdk/validate.mjs
+node --test --test-concurrency=1 sdk/test.mts sdk/preflight.test.mjs
+python -B sdk/test.py
+python -B sdk/notebook.py
+node sdk/smoke.mts
+$env:NEBULA_HANDOFF_FIXTURE='yes'
+python -B sdk/smoke.py
+$env:NEBULA_VERIFY_SCHEMA='yes'
+$env:NEBULA_TEST_AGENT_ONLY='yes'
+node tests/agent-handoff.browser.mjs
+node tests/mcp-reference.browser.mjs
+$cases = 'automation-flow-graph','automation-review','automation-recovery','automation-coverage','automation-lunar','automation-stream','static'
+foreach ($case in $cases) {
+    python -B validation/guarded_graphics.py $case
+    if ($LASTEXITCODE) { throw $case }
+}
+```
+
+For the staged web check, prepare a public build with the existing rights-cleared release configuration. Keep `NEBULA_CHECK_LIVE` unset. Set `NEBULA_AGENT_MISSIONS=yes` and `NEBULA_VERIFY_SCHEMA=yes`, then run `node tests/hosted-mcp.browser.mjs`. An installed Codex CLI is required. Results go to `output/agent-platform` and the standalone reference check writes `output/Automation-bridge/sdk.json`. Review artifacts for private data before copying new snapshots here.

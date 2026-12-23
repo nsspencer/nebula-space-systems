@@ -35,9 +35,21 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 ## Quick start
 
-[Live Earth](https://www.nebulaspacesystems.com/) · [Analysis Studio](https://www.nebulaspacesystems.com/?mode=analysis) · [Pair a local AI agent](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent)
+[Live Earth](https://www.nebulaspacesystems.com/) · [Analysis Studio](https://www.nebulaspacesystems.com/?mode=analysis) · [Connect AI](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent) · [Codex site tools](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent&client=codex)
 
-For Codex and other local MCP clients, follow the [hosted Studio setup](BRIDGE.md#hosted-studio-with-codex). The browser runs the analysis in an isolated workspace. Choose the permissions for each session and open a copy in Studio for review.
+Use **Connect AI** on the Studio start screen or **Utilities → Connect AI** in a mission. [Collaborate live](CONNECT-AI.md), inspect a mission in Observe mode or review a separate branch. A compatible browser agent and an [existing model service](AI-PROVIDERS.md) each work without an extra local installation. Conventional MCP clients can use a [shared relay](relay/README.md) or the [optional local bridge](BRIDGE.md). A [disconnected site](DISCONNECTED.md) works with approved internal services.
+
+On Windows, [Portable Studio](DISCONNECTED.md#portable-studio-for-windows) opens the offline app and **Connect AI** under your normal user account. Extract the bundle and run **Start Nebula.exe**. Choose an existing local model or a trusted LAN service without installing Node or configuring a web server.
+
+### Plan a study with an agent
+
+Explore the [tool coverage and limits](docs/agent-platform/MCP-COVERAGE.md), [custom formulas](docs/agent-platform/FORMULAS.md) and [plot and export examples](docs/agent-platform/VISUALS.md). Numerical reports and dashboards use a local copy of Apache ECharts. Coverage layers, ground tracks, the 2D map and the 3D globe keep Nebula’s geographic renderers.
+
+Give the agent a question and the criteria a design must meet. Review its assumptions, compare alternatives on named branches and select the changes you want to keep. The [review guide](AGENT-REVIEW.md) covers local recovery and approval. The [Codex skill](skills/nebula-mission-analysis/SKILL.md) includes a reusable workflow. [Python and TypeScript](sdk/README.md) can also drive a private browser for unattended studies.
+
+[![The coastal tracking study with a UTC cursor linking the orbital view and elevation report](docs/agent-platform/dashboard.png)](AI-PLATFORM.md)
+
+[Reproduce the three mission checks](AI-PLATFORM.md) · [Build a dashboard or animation](AUTOMATION.md#query-validate-and-visualize-a-study) · [Start a notebook](sdk/notebook.py)
 
 For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
 

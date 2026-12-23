@@ -150,7 +150,7 @@ export function workspaceUI(ctx) {
       form.addEventListener('input',()=>review.replaceChildren());
     }
     const side=el(launch,'div','','st-open');
-    btn(main,'AI session',ctx.showAutomation).id='st-start-automation';
+    btn(main,'Connect AI',ctx.showAutomation).id='st-start-automation';
     btn(main,'Run workflow',ctx.showWorkflow).id='st-workflow-start';
     jump.setAttribute('aria-label','Scenario options');
     for(const [label,section] of [['New scenario',main],['Open & examples',side]]){

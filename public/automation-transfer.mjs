@@ -85,7 +85,7 @@ export function createTransfers({check}){
     if(direction==='upload')check(['checkpoint','reference'].includes(kind)?'run':'write');
     else{
       check('export');
-      if(['csv','json','table','checkpoint','portable','oem','czml','irene','svg'].includes(kind))check('run');
+      if(['csv','json','table','checkpoint','portable','oem','czml','irene','svg','png','apng','webm'].includes(kind))check('run');
     }
   }
   function lookup(id,signal){
@@ -197,7 +197,7 @@ export function createTransfers({check}){
   // an external digest as evidence for an incoming artifact.
   function downloadBlob(file,kind,signal){
     active(signal);grant('download',kind);
-    assert((exportsAllowed.includes(kind)||['portable','oem','czml','irene','svg'].includes(kind))&&
+    assert((exportsAllowed.includes(kind)||['portable','oem','czml','irene','svg','png','apng','webm'].includes(kind))&&
       file.blob instanceof Blob&&/^[0-9a-f]{64}$/.test(file.sha256),'Invalid artifact worker output.','kind');
     const t={transfer:token(),direction:'download',kind,offset:0,bytes:file.blob.size,ready:true,blob:file.blob,sha256:file.sha256};
     entries.set(t.transfer,t);

@@ -1,5 +1,6 @@
 // Primitive units, dimensions and coordinate names without an evaluator.
 const base=['m','kg','s','°','K','bit','A'];
+export const dimensionPowers=d=>Object.fromEntries(base.flatMap((k,i)=>d[i]?[[k,d[i]]]:[]));
 const zero=()=>base.map(()=>0);
 const signature=(...values)=>zero().map((_,i)=>values[i]??0);
 const table=new Map(),preferred=[];

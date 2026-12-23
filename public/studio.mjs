@@ -248,10 +248,57 @@ export function createStudio(api) {
       }
     }
   });
-  let automation;
+  let automation,liveListener,applyingAgent=false,editing;
+  root.addEventListener('input',e=>{
+    const form=e.target.closest('#st-inspect form');
+    if(form&&editing!==form){editing=form;operatorChange('draft')}
+  });
+  const missionOpen=()=>p&&!root.classList.contains('starting');
+  function operatorChange(kind,mission=false){
+    if(liveListener&&!applyingAgent&&missionOpen())liveListener(kind,mission?snapshot():null);
+  }
+  const agentHost={
+    subscribe(listener){liveListener=listener;return ()=>{if(liveListener===listener)liveListener=null}},
+    read:()=>missionOpen()?{selected,time:time(),camera:flight().camera,layers:activeWindow(p).layers,windowId:p.workspace.activeView}:{},
+    snapshot:()=>missionOpen()?snapshot():null,
+    checkView(){
+      if(editing?.isConnected||busy||pending||document.querySelector('dialog[open]:not(#of-pair)'))
+        throw Object.assign(Error('Finish the current edit or analysis before changing the view.'),{code:'BUSY'});
+    },
+    async apply(next,{guard,selection,restoreDesk}){
+      if(busy||applyingAgent||pending||editing?.isConnected||document.querySelector('dialog[open]:not(#of-pair)'))
+        throw Object.assign(Error('Studio is busy. Finish the open editor or analysis before committing.'),{code:'BUSY'});
+      guard();
+      const prior=p;
+      if(!flight())await api.ensureViewer();
+      guard();
+      if(prior!==p||busy||applyingAgent)throw Object.assign(Error('Studio changed during the request.'),{code:'STALE'});
+      applyingAgent=true;
+      const inert=root.inert;
+      root.inert=true;
+      try{
+        await commit(next,selection,{visual:missionOpen()&&prior.id===next.id,restoreDesk,transaction:{label:'AI collaboration'}});
+        if(!prior||prior.id!==next.id){toggle('tree',!mobile());toggle('inspect',true)}
+        return snapshot();
+      }finally{applyingAgent=false;root.inert=inert}
+    },
+    async configure(spec){
+      const document={version:1,commands:[{action:'configureWorkspace',spec}]};
+      return (await desk.ctx.compute({mode:'actions',document,studyOutputs:[]},snapshot())).project;
+    },
+    select(id,properties){
+      if(editing?.isConnected)throw Object.assign(Error('Finish editing the open form first.'),{code:'BUSY'});
+      if(id&&!g.items.has(id))throw Error('Unknown Studio object. Inspect the object list first.');
+      if(id)pick(id);
+      toggle(properties?'inspect':'tree',true);
+    },
+    seek,clock:()=>time(),
+    timeline(){desk.time.update({...desk.time.save(),visible:true})},
+    coverage:coverageData
+  };
   async function showAutomation(){
     const {createPairPanel}=await import('./automation-panel.mjs');
-    automation??=createPairPanel({scenario:()=>p&&!root.classList.contains('starting')?snapshot():null,openProject,
+    automation??=createPairPanel({scenario:agentHost.snapshot,host:agentHost,openProject,
       openReport:async input=>(await import('./report-designer.mjs')).openReportDesigner(desk.ctx,input)});
     automation.display();
   }
@@ -325,6 +372,7 @@ export function createStudio(api) {
     toggle('inspect',true);
   }
   function newProject() {
+    if(liveListener)automation?.disconnect();
     if(p&&!root.classList.contains('starting')) {
       recovery.flush();
       p=snapshot();cancel();closeSignal();desk.clear();setPlaybackRate(0,p.time);
@@ -344,7 +392,8 @@ export function createStudio(api) {
     const source=p;
     const saved=await saveScenario(snapshot(),{copy});
     if(source!==p||root.hidden)return;
-    p=saved;dirty=false;
+    if(liveListener&&source.id!==saved.id)automation?.disconnect();
+    p=saved;dirty=false;operatorChange('save',true);
     recovery.saved(saved);
     if(projects.active)Object.assign(projects.active,saved);
     get('scenario').querySelector('span').textContent=p.name;
@@ -352,14 +401,25 @@ export function createStudio(api) {
     g=buildGraph(saved);
     say('Saved '+saved.name+' in this browser.');
   }
-  async function coverageData(id,output) {
+  async function coverageData(id,output,owner) {
+    const prior=p;
+    owner?.throwIfAborted();
+    if(owner&&pending)throw Object.assign(Error('A Studio calculation is running.'),{code:'BUSY'});
     const definition=p.coverageDefinitions.find(d=>d.id===id);
     const input=coverageInputs(p,id);
     const key=JSON.stringify([input,getCompute()]);
     const cached=lastCoverage?.key===key?lastCoverage.result:null;
-    if(!cached&&!await confirmCoverageRun([input])){say('Coverage cancelled before starting.');return;}
+    if(!cached&&!await confirmCoverageRun([input])){
+      say('Coverage cancelled before starting.');
+      if(owner)throw Object.assign(Error('Operator cancelled coverage.'),{code:'DECLINED'});
+      return;
+    }
+    owner?.throwIfAborted();
+    if(owner&&(prior!==p||pending))throw Object.assign(Error('Studio changed before coverage started.'),{code:'STALE'});
     cancel();
     const task=coverageJob=new AbortController();
+    const abort=()=>task.abort();
+    owner?.addEventListener('abort',abort,{once:true});
     pending={id:output?'output:'+output.id:'coverage:'+id};
     get('stop').hidden=false;
     try {
@@ -376,7 +436,7 @@ export function createStudio(api) {
           say(definition.name+' · '+stage);
         },
       });
-      if(task.signal.aborted)return;
+      if(task.signal.aborted){if(owner)task.signal.throwIfAborted();return}
       lastCoverage={key,result};
       if(!output)return result;
       closeSignal();
@@ -387,7 +447,9 @@ export function createStudio(api) {
       sync();
     } catch(e) {
       if(!task.signal.aborted){if(output)desk.docs.failed('output:'+output.id,e.message);throw e;}
+      if(owner)throw e;
     } finally {
+      owner?.removeEventListener('abort',abort);
       if(coverageJob===task) {coverageJob=null;pending=null;get('stop').hidden=true;}
     }
   }
@@ -395,10 +457,10 @@ export function createStudio(api) {
   const time=()=>Math.min(p.end,Math.max(p.start,Math.round(switchingView?.at??timeNow())));
   // 3D overlays wait for a globe tab. Plotting never changes the active window.
   const layer=l=>flight().setAnalysisLayer(l);
-  function mark(){dirty=true;get('save').textContent='Save •';recovery.model();}
+  function mark(){dirty=true;get('save').textContent='Save •';recovery.model();operatorChange('workspace',true)}
   const desk=createDesk({root,el,btn,input,select,get,say,pick,seek,layer,run,toggle,time,builder,mark,commit,ui,snapshot,form,flight,recovery,
     updateRecording,
-    newProject,openProject,save,close,trade,consoleView,coverageData,demo,signalView,
+    newProject,openProject,save,close,trade,consoleView,showAutomation,coverageData,demo,signalView,
     async designStudy(fields,controller){
       const ctx=desk.ctx,project=ctx.project;
       const {studySamples}=await import('./study-outputs.mjs');
@@ -589,6 +651,7 @@ export function createStudio(api) {
   function refresh(project,selection=null,changed=false,visual=false,restoreDesk=false,transaction) {
     const next=validateScenario(project);
     const graph=buildGraph(next);
+    if(!applyingAgent&&liveListener&&p?.id!==next.id)automation?.disconnect();
     cancel();
     if(!visual)closeSignal();
     if(p?.id!==next.id||restoreDesk)selection??=next.workspace?.desk?.selected;
@@ -611,6 +674,7 @@ export function createStudio(api) {
     if(visual&&panel?.signal&&record&&record[0]===p.workspace.link?.satelliteId)signalView(record,true);
     else inspect();
     sync();
+    operatorChange('edit',true);
   }
   function editLab(lab,id,rerun=true) {
     // When the edit requests a new result, skip refreshing the previous one.
@@ -697,6 +761,7 @@ export function createStudio(api) {
     if(!keepTree)desk.tree.render({reveal:true});
     inspect();
     desk.docs.highlight(id);
+    operatorChange('selection');
   }
   function renderTree(){desk.tree.render();}
   function head(title,eyebrow) {
@@ -963,7 +1028,7 @@ export function createStudio(api) {
     }
     const runScript=btn(bar,'Run script',execute,'primary');
     runScript.id='st-execute';
-    btn(bar,'AI session',showAutomation).id='st-automation';
+    btn(bar,'Connect AI',showAutomation).id='st-automation';
     btn(bar,'Workflow',showWorkflow).id='st-workflow';
     source.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) {e.preventDefault();handle(execute)();}};
     btn(bar,'Save script',()=>download(source.value,source.value.trimStart().startsWith('{')?'object-commands.json':'orbital-recipe.txt'));
@@ -1143,6 +1208,7 @@ export function createStudio(api) {
     views:'settings',results:'results',insert:'insertMenu',new:'insertMenu',files:'file',script:'console',graph:'dependencies',save:'save'};
   for(const [id,key] of Object.entries(toolbar))get(id).onclick=handle(()=>desk.command(key));
   get('time').oninput=e=>seek(+e.target.value);
+  get('time').onchange=()=>operatorChange('seek');
   get('rate').onchange=()=>{if(playbackRate())setPlaybackRate(Math.sign(playbackRate())*Number(get('rate').value),time());mark();};
   get('play').onclick=()=>{setPlaybackRate(playbackRate()?0:+get('rate').value,time()>=p.end?p.start:time());sync();};
   get('find').oninput=renderTree;

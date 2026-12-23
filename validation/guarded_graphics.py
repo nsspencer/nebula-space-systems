@@ -77,6 +77,7 @@ def stable_headroom(remaining, floor, seconds, clock=time.monotonic, sleep=time.
 
 def run(test, wait_for_memory=False):
     service = test == 'serve-home'
+    headless = test == 'sdk-headless'
     limit = 768 * MIB if service else 256 * MIB if test in SMALL_TESTS else LIMIT
     if sys.platform != 'win32':
         sys.exit('This guard requires Windows Job Objects.')
@@ -139,8 +140,32 @@ sys.exit(subprocess.call(sys.argv[1:],stdin=subprocess.DEVNULL))
             address = (ROOT/'lan.local.txt').read_text(encoding='utf-8').strip()
             cmd = [sys.executable,'-I','-B','-c',script,node,'--max-old-space-size=192',
                    '--max-semi-space-size=4',str(ROOT/'server.mjs'),'--lan',address]
-        proc = subprocess.Popen(cmd,cwd=ROOT,stdin=subprocess.PIPE,
-                                env={**os.environ,'ORBITAL_GUARDED_TEST':test})
+        # MCP owns stdin and stdout. In this mode only, pass a duplicate of
+        # the client's input through the launch gate. The guard still holds
+        # the gate shut until job membership has been established.
+        options = {}
+        if headless:
+            import msvcrt
+            incoming = os.dup(sys.stdin.fileno())
+            handle = msvcrt.get_osfhandle(incoming)
+            os.set_handle_inheritable(handle, True)
+            startup = subprocess.STARTUPINFO()
+            startup.lpAttributeList = {'handle_list': [handle]}
+            options['startupinfo'] = startup
+            gate = """import msvcrt,os,subprocess,sys
+if sys.stdin.buffer.read(1)!=b'1':
+    sys.exit(1)
+with os.fdopen(msvcrt.open_osfhandle(int(sys.argv[1]),os.O_RDONLY|os.O_BINARY),'rb') as stream:
+    sys.exit(subprocess.call(sys.argv[2:],stdin=stream))
+"""
+            cmd = [sys.executable,'-I','-B','-c',gate,str(handle),node,'--max-old-space-size=192',
+                   '--max-semi-space-size=2',str(ROOT/'sdk'/'headless.mjs')]
+        try:
+            proc = subprocess.Popen(cmd,cwd=ROOT,stdin=subprocess.PIPE,
+                                    env={**os.environ,'ORBITAL_GUARDED_TEST':test},**options)
+        finally:
+            if headless:
+                os.close(incoming)
         check(attach(job,int(proc._handle)))
         proc.stdin.write(b'1')
         proc.stdin.close()
@@ -153,11 +178,11 @@ sys.exit(subprocess.call(sys.argv[1:],stdin=subprocess.DEVNULL))
                 sys.exit('Stopping the managed process tree to conserve memory. '
                          f'Trigger: {reason}. Reserve {free/MIB:.1f} MiB. '
                          f'Peak private job memory {limits.peakJob/MIB:.1f} MiB.')
-            if not service and time.monotonic()-start>TIMEOUT:
+            if not (service or headless) and time.monotonic()-start>TIMEOUT:
                 sys.exit('Stopping the test tree after the watchdog timeout.')
             time.sleep(3 if service else .25)
         check(query(job,9,c.byref(limits),c.sizeof(limits),None))
-        print('Peak private job memory %.1f MiB'%(limits.peakJob/MIB))
+        print('Peak private job memory %.1f MiB'%(limits.peakJob/MIB),file=sys.stderr if headless else sys.stdout)
         return proc.returncode
     finally:
         if proc is not None and not proc.stdin.closed:
@@ -170,7 +195,7 @@ sys.exit(subprocess.call(sys.argv[1:],stdin=subprocess.DEVNULL))
 if __name__=='__main__':
     tests = sorted(p.name.removesuffix('.browser.mjs') for p in (ROOT/'tests').glob('*.browser.mjs'))
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('test',choices=[*SMALL_TESTS,'serve-home',*tests])
+    parser.add_argument('test',choices=[*SMALL_TESTS,'serve-home','sdk-headless',*tests])
     parser.add_argument('--wait-for-memory', action='store_true',
                         help='Wait for stable memory headroom before a single guarded home server start.')
     args = parser.parse_args()

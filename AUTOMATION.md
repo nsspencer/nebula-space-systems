@@ -4,6 +4,27 @@ Version 1 • Workspaces, workers and data live in the browser. Begin with an em
 
 [Download five synthetic workflows and the API reference](output/Automation/Workflow-starter.zip) or inspect the [machine-readable index](output/Automation/reference/index.json). The snapshot describes an empty workspace. Use `of_catalog` in the authorized browser session to discover the actual project, installed extensions, available bindings and current schemas. The [interactive review](output/Automation/Review.html) shows expected results and the limits of the example studies.
 
+## Query, validate and visualize a study
+
+Open [Connect AI](CONNECT-AI.md) and check `of_status` for mode, grants and revision. Use `of_live` for the operator’s selection, current camera, clock and recent activity. In Collaborate Live with Follow enabled, use `of_view` to show an object, map, camera, coverage output or completed analysis in the same window. Respect operator changes and refresh the revision before writing.
+
+Use the [connection guide](BRIDGE.md) and [review guide](AGENT-REVIEW.md) to start a named, isolated branch. Use [workflows](BROWSER-WORKFLOWS.md) for repeated or conditional steps. The [SDKs](sdk/README.md) expose the same operations from Python and TypeScript.
+
+Start with `of_catalog` and the **Look angle report** example. Create the example with `of_new`, preview its document with `of_commands` and commit at the same revision. Run `of_run` with `{"request":{"id":"angles"}}`. Wait for completion with `of_wait` and use the ID in place of `REPORT` below. Each analysis returns its own job. Inspect the new job's `of_results` summary after it finishes.
+
+| Tool | Arguments | What to inspect |
+|---|---|---|
+| `of_results` | `{"job":"REPORT","count":3}` | Column IDs, units, base scale, dimension powers, available frame metadata, quality flags and provenance. |
+| `of_query` | `{"job":"REPORT","column":"el","percentiles":[5,50,95],"buckets":80}` | Population deviation and percentiles in summary.stats. Rows contain bucket extrema in source order. Add `estimate:true` before requesting large exact quantiles. |
+| `of_validate` | `{"job":"REPORT","column":"el","minimum":-90,"maximum":90,"maxStepSeconds":10}` | Check completeness, clock order, sampled bounds and step size. An unavailable reference remains unchecked. |
+| `of_render` | `{"mode":"start","width":1100,"height":400,"columns":2,"views":[{"projection":"globe","grid":true},{"projection":"plot","job":"REPORT","column":"el"}]}` | Requires run and export. Preview a completed image with `{"mode":"preview","job":"IMAGE"}` or in **AI connected → Rendered views and exports**. |
+
+Use `of_design` to ingest independent observations. Check source dates, units and coordinate frames. Use `of_transform` to align, derive, filter, group, order or select fields. Exact UTC matching is preferable for like-for-like samples. Specify a maximum gap for interpolation. Pass the resulting job and both column IDs to `of_validate` using `column`, `reference`, `referenceLabel` and absolute `tolerance`. Set `sigma` and `multiplier` for a symmetric margin on the tested limits. That margin is an assumption. It does not estimate uncertainty from the reference residuals.
+
+Use `of_orbit_check` with a `vehicle` ID, `stepSeconds` and mission-specific `minimumHeightKm` or `maxEpochDistanceHours`. Check the returned model, reference epoch, Earth orientation source, interval coverage, finite states and sampled WGS84 heights. Energy and angular momentum invariants apply to unforced two-body coasts. A passing screen can still miss an extremum between samples. Repeat at a finer step, run `of_precision` for convergence and check model assumptions against independent evidence.
+
+Add a `map` panel or set `follow` to a vehicle ID. Adjust longitude, latitude, zoom, labels, imagery, sites, tracks, samples and trail duration per geographic panel. A time plot reads one current numeric series with increasing UTC times. The plot retains pixel extrema and breaks on flagged gaps. Set `time` and `end` inside the scenario in UTC milliseconds, plus `frames` and `fps`, for an animated PNG. Use `mode:"estimate"` first. Animations and large previews use `of_stream` in file mode, then `of_transfer` and checksum verification. For vector plots request `of_stream` in start mode with `format:"svg"` on a typed job. The isolated imagery shows the supplied scenario without capturing the operator's desktop, full live WebGL scene or weather.
+
 ## Choose an entry point
 
 For a round trip from Studio to a program and back, see the [GUI action and scripting guide](COHESION-GUIDE.md). For a selected quantity choose **Go to a property or tool → Inspect value → Show script** to capture its ID and UTC instant.

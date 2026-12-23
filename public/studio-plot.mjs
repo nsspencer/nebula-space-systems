@@ -3,7 +3,7 @@ import {getCompute,labWorker} from './compute-settings.mjs';
 import {gridLayer,vectorLayer} from './studio-layer.mjs';
 import {reportCSV,reportRows} from './lab-engine.mjs';
 import {operations} from './component-catalog.mjs';
-import {mountAnalysisChart,mountPassTable,displaySeries,displayNumber,mountGroups,groupRows,reportPager,pageLanes,channelInfo,excludedSample} from './studio-chart.mjs';
+import {mountAnalysisChart,mountPassTable,displaySeries,displayNumber,mountGroups,groupRows,reportPager,pageLanes,channelInfo,excludedSample,reportPainter} from './studio-chart.mjs';
 import {csvTable} from './figures.mjs';
 import {sampleIndex,cursorIndex} from './studio-time.mjs';
 import {reduceSpace} from './studio-spatial.mjs';
@@ -198,6 +198,7 @@ function traces(host,result,seek,graph,inspect) {
     }
   }
   const hoverLabel=add(host,'span');hoverLabel.className='st-hover';
+  const painter=reportPainter(track,paint);
   const cursorX=t=>'calc(var(--label) + (100% - var(--label)) * '+Math.max(0,Math.min(1,(t-start)/(end-start)))+')';
   function show(t) {
     current=t;
@@ -217,9 +218,27 @@ function traces(host,result,seek,graph,inspect) {
     }
   }
   function paint() {
-    for(const {canvas,color,values,min,max,s} of lanes) {
+    if(!track.isConnected||!track.clientWidth||!track.clientHeight){painter.release();return}
+    // One chart with multiple grids. Composite its rows into the existing
+    // slider canvases to keep the timing, accessibility and image exporter.
+    const curves=[];
+    let width=0,height=0;
+    const passes=result.passes?.length?result.passes:[{first:0,after:times.length}];
+    for(const lane of lanes){
+      const {canvas,s,values,min,max,color}=lane,w=canvas.clientWidth,h=canvas.clientHeight;
+      if(s.intervals||!w||!h)continue;
+      lane.offset=height;
+      const range=!Number.isFinite(min)?[0,1]:min===max?[min-1,max+1]:[min,max];
+      curves.push({left:0,right:w,top:height+4,bottom:height+h-4,low:start,high:end,
+        min:range[0],max:range[1],xs:times,passes,
+        series:[{values,color,weight:1.35,interpolation:s.interpolation}]});
+      width=Math.max(width,w);height+=h;
+    }
+    const rendered=painter.draw(width,height,Math.min(2,devicePixelRatio),curves);
+    for(const {canvas,color,values,min,max,s,offset} of lanes) {
       const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(2,devicePixelRatio);
       if(!w||!h) continue;
+      canvas.dataset.renderer=rendered&&!s.intervals?'echarts':'canvas';
       canvas.width=w*r;canvas.height=h*r;
       const ctx=canvas.getContext('2d');
       ctx.scale(r,r);
@@ -237,6 +256,11 @@ function traces(host,result,seek,graph,inspect) {
         for(const row of s.intervals) ctx.fillRect(x(row.start),h*.29,Math.max(2,x(row.end)-x(row.start)),h*.42);
         continue;
       }
+      if(rendered){
+        const scale=rendered.height/height;
+        ctx.drawImage(rendered,0,offset*scale,w*rendered.width/width,h*scale,0,0,w,h);
+        continue;
+      }
       ctx.beginPath();
       let gap=true;
       for(let i=0;i<times.length;i++) {
@@ -252,7 +276,7 @@ function traces(host,result,seek,graph,inspect) {
   }
   const resize=new ResizeObserver(paint);
   resize.observe(track);
-  return {sync:show,dispose(){resize.disconnect();cancelAnimationFrame(frame);}};
+  return {sync:show,dispose(){resize.disconnect();cancelAnimationFrame(frame);painter.dispose();}};
 }
 function table(host,result,events,seek,graph,documentState) {
   const state=documentState[events?'events':'table']??={};

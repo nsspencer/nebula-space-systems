@@ -1,0 +1,794 @@
+{
+  "evidence": [
+    {
+      "scene": {
+        "start": 1797163200000,
+        "epoch": 1797163200000,
+        "end": 1797170400000,
+        "name": "Coastal network"
+      },
+      "document": {
+        "version": 1,
+        "commands": [
+          {
+            "action": "insert",
+            "kind": "point",
+            "id": "point:gs",
+            "spec": {
+              "label": "Guayaquil",
+              "latitude": -2.2,
+              "longitude": -79.9,
+              "heightKm": 0.01
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "vehicle",
+            "id": "sat:3000000701",
+            "spec": {
+              "kind": "ideal",
+              "epoch": 1797163200000,
+              "name": "Coast 1",
+              "perigeeKm": 550,
+              "inclination": 53,
+              "raan": 0
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "vehicle",
+            "id": "sat:3000000702",
+            "spec": {
+              "kind": "ideal",
+              "epoch": 1797163200000,
+              "name": "Coast 2",
+              "perigeeKm": 550,
+              "inclination": 53,
+              "raan": 15
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "vehicle",
+            "id": "sat:3000000703",
+            "spec": {
+              "kind": "ideal",
+              "epoch": 1797163200000,
+              "name": "Coast 3",
+              "perigeeKm": 550,
+              "inclination": 53,
+              "raan": 30
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "coverage",
+            "id": "coverage:coast",
+            "spec": {
+              "name": "Dual visibility",
+              "assetIds": [
+                "3000000701",
+                "3000000702",
+                "3000000703"
+              ],
+              "targetIds": [
+                "gs"
+              ],
+              "settings": {
+                "mask": 5,
+                "requiredCount": 2,
+                "grid": {
+                  "spacing": 10,
+                  "mode": "sampled",
+                  "streamed": true
+                },
+                "stepSeconds": 60
+              },
+              "figures": [
+                {
+                  "id": "gap",
+                  "metric": "longestGapS"
+                }
+              ]
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "component",
+            "id": "el",
+            "spec": {
+              "op": "elevation",
+              "name": "Coast 1 elevation",
+              "refs": {
+                "from": "point:gs",
+                "to": "sat:3000000701"
+              }
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "report",
+            "id": "angles",
+            "spec": {
+              "name": "Coast tracking",
+              "channels": [
+                "el"
+              ],
+              "stepSeconds": 10
+            }
+          }
+        ]
+      },
+      "changes": 8,
+      "coverage": {
+        "population": "cells",
+        "count": 648,
+        "weight": 510064471.9097909,
+        "unit": "km²",
+        "weights": "Full area of cells with centers inside the region. Named targets excluded.",
+        "startUTC": "2026-12-13T12:00:00.000Z",
+        "endUTC": "2026-12-13T14:00:00.000Z",
+        "validSeconds": 7200,
+        "durationSeconds": 7200,
+        "required": 2,
+        "countBy": "spacecraft",
+        "groups": [],
+        "grouped": [],
+        "metrics": [
+          {
+            "id": "gap",
+            "name": "Longest gap",
+            "metric": "longestGapS",
+            "statistic": "mean",
+            "stage": "Qualified opportunity",
+            "unit": "s",
+            "relation": "gte",
+            "threshold": null,
+            "validPct": 100
+          }
+        ],
+        "timing": "60 s grid samples",
+        "missing": "Missing orbits contribute no votes. Use the full window. Missing metrics fail thresholds and are excluded from statistics."
+      },
+      "meanCoveragePct": 2.475050714030683
+    },
+    {
+      "scene": {
+        "start": 1797163200000,
+        "epoch": 1797163200000,
+        "end": 1797170400000,
+        "name": "Geosynchronous relay"
+      },
+      "document": {
+        "version": 1,
+        "commands": [
+          {
+            "action": "insert",
+            "kind": "point",
+            "id": "point:gs",
+            "spec": {
+              "label": "Singapore",
+              "latitude": 1.35,
+              "longitude": 103.82,
+              "heightKm": 0.015
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "vehicle",
+            "id": "sat:3000000701",
+            "spec": {
+              "kind": "ideal",
+              "epoch": 1797163200000,
+              "name": "Relay",
+              "perigeeKm": 35786,
+              "inclination": 0,
+              "propagator": "two-body"
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "component",
+            "id": "el",
+            "spec": {
+              "op": "elevation",
+              "name": "Elevation",
+              "refs": {
+                "from": "point:gs",
+                "to": "sat:3000000701"
+              }
+            }
+          },
+          {
+            "action": "insert",
+            "kind": "report",
+            "id": "angles",
+            "spec": {
+              "name": "Relay tracking",
+              "channels": [
+                "el"
+              ],
+              "stepSeconds": 60
+            }
+          }
+        ]
+      },
+      "changes": 4,
+      "physics": {
+        "job": "8371ed7765992169bb8579e3025c2a77",
+        "kind": "orbitChecks",
+        "total": 0,
+        "checks": [
+          {
+            "name": "model interval (UTC ms)",
+            "state": "pass",
+            "observed": {
+              "start": 1797163200000,
+              "end": null
+            },
+            "required": {
+              "start": 1797163200000,
+              "end": 1797170400000
+            }
+          },
+          {
+            "name": "finite states",
+            "state": "pass",
+            "observed": 121,
+            "required": 121
+          },
+          {
+            "name": "WGS84 height (km)",
+            "state": "pass",
+            "observed": {
+              "minimum": 35785.99999999999,
+              "time": 1797163320000
+            },
+            "required": 35700
+          },
+          {
+            "name": "relative specific energy drift",
+            "state": "pass",
+            "observed": 9.395191936959761e-16,
+            "required": 1e-9
+          },
+          {
+            "name": "relative angular momentum vector drift",
+            "state": "pass",
+            "observed": 2.2449654210904983e-16,
+            "required": 1e-9
+          }
+        ],
+        "sampledStates": 121,
+        "valid": 121,
+        "vehicle": "sat:3000000701",
+        "epoch": 1797163200000,
+        "maxEpochDistanceHours": 2,
+        "start": 1797163200000,
+        "end": 1797170400000,
+        "stepSeconds": 60,
+        "model": "Two-body · Kepler",
+        "earthFixed": "GMST rotation, WGS84",
+        "limits": "Sampled UTC instants only. Check finer sampling for missed extrema. Conservation applies only to unforced two-body coast. Model interval checks data and arc bounds. Epoch distance and consistency do not establish prediction accuracy."
+      },
+      "stats": {
+        "valid": 121,
+        "missing": 0,
+        "excluded": 0,
+        "min": 82.74942132395772,
+        "max": 82.74946135035603,
+        "minIndex": 0,
+        "maxIndex": 120,
+        "mean": 82.74944136978364,
+        "populationStdDev": 0.000011668629292663124,
+        "percentiles": [
+          {
+            "p": 5,
+            "value": 82.74942323768072
+          },
+          {
+            "p": 50,
+            "value": 82.74944143358445
+          },
+          {
+            "p": 95,
+            "value": 82.74945943519789
+          }
+        ]
+      },
+      "validation": [
+        {
+          "name": "completeness",
+          "state": "pass",
+          "observed": 1,
+          "required": 1
+        },
+        {
+          "name": "increasing UTC",
+          "state": "pass",
+          "observed": 0,
+          "required": 0
+        },
+        {
+          "name": "sampling interval (s)",
+          "state": "pass",
+          "observed": 60,
+          "required": 60
+        },
+        {
+          "name": "limits",
+          "state": "pass",
+          "observed": {
+            "violations": 0,
+            "examples": []
+          },
+          "required": {
+            "lower": -90,
+            "upper": 90,
+            "margin": 0
+          }
+        },
+        {
+          "name": "aligned reference",
+          "state": "unavailable",
+          "observed": {
+            "compared": 0,
+            "worstAbsolute": null
+          }
+        }
+      ]
+    },
+    {
+      "scene": {
+        "start": 1797163200000,
+        "epoch": 1797163200000,
+        "end": 1797170400000,
+        "name": "High latitude relay"
+      },
+      "document": {
+        "version": 1,
+        "commands": [
+          {
+            "action": "insert",
+            "kind": "vehicle",
+            "id": "sat:3000000701",
+            "spec": {
+              "kind": "ideal",
+              "epoch": 1797163200000,
+              "name": "Apogee relay",
+              "sourceType": "elliptical",
+              "perigeeKm": 600,
+              "apogeeKm": 39700,
+              "inclination": 63.4,
+              "argument": 270,
+              "anomaly": 0,
+              "propagator": "two-body"
+            }
+          }
+        ]
+      },
+      "changes": 1,
+      "screen": {
+        "checks": {
+          "vehicle": "sat:3000000701",
+          "stepSeconds": 30,
+          "minimumHeightKm": 700,
+          "maxEpochDistanceHours": 1
+        },
+        "high": {
+          "job": "fd2ae71afa7e9f9b1ecb6a1848393529",
+          "kind": "orbitChecks",
+          "total": 0,
+          "checks": [
+            {
+              "name": "model interval (UTC ms)",
+              "state": "pass",
+              "observed": {
+                "start": 1797163200000,
+                "end": null
+              },
+              "required": {
+                "start": 1797163200000,
+                "end": 1797170400000
+              }
+            },
+            {
+              "name": "epoch distance (h)",
+              "state": "fail",
+              "observed": 2,
+              "required": 1
+            },
+            {
+              "name": "finite states",
+              "state": "pass",
+              "observed": 241,
+              "required": 241
+            },
+            {
+              "name": "WGS84 height (km)",
+              "state": "fail",
+              "observed": {
+                "minimum": 617.1125211907356,
+                "time": 1797163200000
+              },
+              "required": 700
+            },
+            {
+              "name": "relative specific energy drift",
+              "state": "pass",
+              "observed": 8.512001370661224e-15,
+              "required": 1e-9
+            },
+            {
+              "name": "relative angular momentum vector drift",
+              "state": "pass",
+              "observed": 5.851796884517122e-16,
+              "required": 1e-9
+            }
+          ],
+          "sampledStates": 241,
+          "valid": 241,
+          "vehicle": "sat:3000000701",
+          "epoch": 1797163200000,
+          "maxEpochDistanceHours": 2,
+          "start": 1797163200000,
+          "end": 1797170400000,
+          "stepSeconds": 30,
+          "model": "Two-body · Kepler",
+          "earthFixed": "GMST rotation, WGS84",
+          "limits": "Sampled UTC instants only. Check finer sampling for missed extrema. Conservation applies only to unforced two-body coast. Model interval checks data and arc bounds. Epoch distance and consistency do not establish prediction accuracy."
+        },
+        "fine": {
+          "job": "4afb5bb64f0bd30608e8703b69024675",
+          "kind": "orbitChecks",
+          "total": 0,
+          "checks": [
+            {
+              "name": "model interval (UTC ms)",
+              "state": "pass",
+              "observed": {
+                "start": 1797163200000,
+                "end": null
+              },
+              "required": {
+                "start": 1797163200000,
+                "end": 1797170400000
+              }
+            },
+            {
+              "name": "epoch distance (h)",
+              "state": "pass",
+              "observed": 2,
+              "required": 2
+            },
+            {
+              "name": "finite states",
+              "state": "pass",
+              "observed": 721,
+              "required": 721
+            },
+            {
+              "name": "WGS84 height (km)",
+              "state": "pass",
+              "observed": {
+                "minimum": 617.1125211907356,
+                "time": 1797163200000
+              },
+              "required": 550
+            },
+            {
+              "name": "relative specific energy drift",
+              "state": "pass",
+              "observed": 8.512001370661224e-15,
+              "required": 1e-9
+            },
+            {
+              "name": "relative angular momentum vector drift",
+              "state": "pass",
+              "observed": 7.022046542800486e-16,
+              "required": 1e-9
+            }
+          ],
+          "sampledStates": 721,
+          "valid": 721,
+          "vehicle": "sat:3000000701",
+          "epoch": 1797163200000,
+          "maxEpochDistanceHours": 2,
+          "start": 1797163200000,
+          "end": 1797170400000,
+          "stepSeconds": 10,
+          "model": "Two-body · Kepler",
+          "earthFixed": "GMST rotation, WGS84",
+          "limits": "Sampled UTC instants only. Check finer sampling for missed extrema. Conservation applies only to unforced two-body coast. Model interval checks data and arc bounds. Epoch distance and consistency do not establish prediction accuracy."
+        }
+      }
+    }
+  ],
+  "gmat": {
+    "run": {
+      "schema": "orbital-field/run/1",
+      "scenario": "Stanford NavLab LuPNT GMAT R2022a",
+      "timeScale": "UTC",
+      "timeUnit": "Unix ms",
+      "source": "@gmat",
+      "domain": "validation",
+      "epoch": 946728000000,
+      "start": 946728000000,
+      "end": 1758349800000,
+      "settings": {
+        "referenceOrbit": "Fixed GMAT test cases"
+      },
+      "dependencies": [
+        {
+          "id": "@gmat"
+        }
+      ],
+      "inputs": "{\"hash\":\"731db59066e218b44e8d03a794357cc6d039ae004297aeb24668eb0dfe6d794c\",\"eopDigest\":\"8bd47a3b5851454a74318cf3331c842387b571e78837e51e7a0667ce066e7cb2\",\"orekit\":\"13.1.9.1\",\"policy\":{\"id\":\"OF-GMAT-1\",\"eopDigest\":\"8bd47a3b5851454a74318cf3331c842387b571e78837e51e7a0667ce066e7cb2\",\"fixture\":\"Stanford NavLab LuPNT GMAT R2022a\",\"source\":\"https://raw.githubusercontent.com/Stanford-NavLab/LuPNT/main/cpp/test/gmat/data/gmat_reference.json\",\"sha256\":\"731db59066e218b44e8d03a794357cc6d039ae004297aeb24668eb0dfe6d794c\",\"scope\":\"All six two-body cases at epoch and all 24 propagated Cartesian states with fixture GM. Six matched TAI-UTC and TT-TAI offsets. Each test must meet its absolute budget.\",\"limits\":{\"positionM\":0.02,\"velocityMps\":0.00002,\"offsetS\":0.000002},\"orekitFrameLimits\":{\"rotationMas\":0.1,\"velocityMps\":0.0001},\"descriptive\":[\"Default gravity parameters differ\",\"Different ICRF and EME conventions\",\"Different Earth orientation series\",\"J2 axis and force constants differ\",\"Different lunar ephemerides and pole definitions\"],\"untested\":[\"TDB time conversion\",\"Lunar principal axes velocity\",\"Full-force GMAT propagation\"]},\"limits\":{\"positionM\":0.02,\"velocityMps\":0.00002,\"offsetS\":0.000002},\"frameLimits\":{\"rotationMas\":0.1,\"velocityMps\":0.0001}}",
+      "revision": "679a7b0519c2bc3d",
+      "capturedUTC": "2026-12-23T05:39:37.267Z",
+      "state": "frozen"
+    },
+    "policy": {
+      "id": "OF-GMAT-1",
+      "eopDigest": "8bd47a3b5851454a74318cf3331c842387b571e78837e51e7a0667ce066e7cb2",
+      "fixture": "Stanford NavLab LuPNT GMAT R2022a",
+      "source": "https://raw.githubusercontent.com/Stanford-NavLab/LuPNT/main/cpp/test/gmat/data/gmat_reference.json",
+      "sha256": "731db59066e218b44e8d03a794357cc6d039ae004297aeb24668eb0dfe6d794c",
+      "scope": "All six two-body cases at epoch and all 24 propagated Cartesian states with fixture GM. Six matched TAI-UTC and TT-TAI offsets. Each test must meet its absolute budget.",
+      "limits": {
+        "positionM": 0.02,
+        "velocityMps": 0.00002,
+        "offsetS": 0.000002
+      },
+      "orekitFrameLimits": {
+        "rotationMas": 0.1,
+        "velocityMps": 0.0001
+      },
+      "descriptive": [
+        "Default gravity parameters differ",
+        "Different ICRF and EME conventions",
+        "Different Earth orientation series",
+        "J2 axis and force constants differ",
+        "Different lunar ephemerides and pole definitions"
+      ],
+      "untested": [
+        "TDB time conversion",
+        "Lunar principal axes velocity",
+        "Full-force GMAT propagation"
+      ]
+    },
+    "limits": {
+      "positionM": 0.02,
+      "velocityMps": 0.00002,
+      "offsetS": 0.000002
+    },
+    "frameLimits": {
+      "rotationMas": 0.1,
+      "velocityMps": 0.0001
+    },
+    "eopDigest": "8bd47a3b5851454a74318cf3331c842387b571e78837e51e7a0667ce066e7cb2",
+    "orekit": "13.1.9.1",
+    "reference": "731db59066e218b44e8d03a794357cc6d039ae004297aeb24668eb0dfe6d794c",
+    "summary": [
+      {
+        "model": "EARTH matched GM",
+        "metric": "Position",
+        "unit": "m",
+        "limit": 0.02,
+        "count": 20,
+        "max": 0.0077346342611942075,
+        "fail": 0
+      },
+      {
+        "model": "EARTH matched GM",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": 0.00002,
+        "count": 20,
+        "max": 0.000008329652593072383,
+        "fail": 0
+      },
+      {
+        "model": "EARTH default GM",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 20,
+        "max": 3.133875171566434,
+        "fail": 0
+      },
+      {
+        "model": "EARTH default GM",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": null,
+        "count": 20,
+        "max": 0.0005551588382172275,
+        "fail": 0
+      },
+      {
+        "model": "MOON matched GM",
+        "metric": "Position",
+        "unit": "m",
+        "limit": 0.02,
+        "count": 10,
+        "max": 0.01775546371590393,
+        "fail": 0
+      },
+      {
+        "model": "MOON matched GM",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": 0.00002,
+        "count": 10,
+        "max": 6.811935545547707e-7,
+        "fail": 0
+      },
+      {
+        "model": "MOON default GM",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 10,
+        "max": 0.017986232973332725,
+        "fail": 0
+      },
+      {
+        "model": "MOON default GM",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": null,
+        "count": 10,
+        "max": 5.070994892822276e-7,
+        "fail": 0
+      },
+      {
+        "model": "Time",
+        "metric": "TAI − UTC",
+        "unit": "s",
+        "limit": 0.000002,
+        "count": 6,
+        "max": 5.573965609073639e-7,
+        "fail": 0
+      },
+      {
+        "model": "Time",
+        "metric": "TT − TAI",
+        "unit": "s",
+        "limit": 0.000002,
+        "count": 6,
+        "max": 2.0850822579632222e-7,
+        "fail": 0
+      },
+      {
+        "model": "GCRF → EME2000",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 12,
+        "max": 53.96901180994175,
+        "fail": 0
+      },
+      {
+        "model": "GCRF → EME2000",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": null,
+        "count": 12,
+        "max": 0.0007449240058354052,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → EME2000",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 12,
+        "max": 1.3657139822709083e-7,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → EME2000",
+        "metric": "Angular equivalent",
+        "unit": "mas",
+        "limit": 0.1,
+        "count": 12,
+        "max": 8.398633457677332e-8,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → EME2000",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": 0.0001,
+        "count": 12,
+        "max": 5.169041290761255e-9,
+        "fail": 0
+      },
+      {
+        "model": "GCRF → ITRF",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 12,
+        "max": 2774.2839570776696,
+        "fail": 0
+      },
+      {
+        "model": "GCRF → ITRF",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": null,
+        "count": 12,
+        "max": 0.20311490930505874,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → ITRF",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 12,
+        "max": 0.02171802044057408,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → ITRF",
+        "metric": "Angular equivalent",
+        "unit": "mas",
+        "limit": 0.1,
+        "count": 12,
+        "max": 0.013355775475288628,
+        "fail": 0
+      },
+      {
+        "model": "Orekit → ITRF",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": 0.0001,
+        "count": 12,
+        "max": 0.000051431297872784574,
+        "fail": 0
+      },
+      {
+        "model": "Lunar origin",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 4,
+        "max": 80.34669214181811,
+        "fail": 0
+      },
+      {
+        "model": "Lunar orientation",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 4,
+        "max": 3142.228574210284,
+        "fail": 0
+      },
+      {
+        "model": "J2 · fixed initial pole",
+        "metric": "Position",
+        "unit": "m",
+        "limit": null,
+        "count": 8,
+        "max": 7.9143592993038245,
+        "fail": 0
+      },
+      {
+        "model": "J2 · fixed initial pole",
+        "metric": "Velocity",
+        "unit": "m/s",
+        "limit": null,
+        "count": 8,
+        "max": 0.0024504613901845627,
+        "fail": 0
+      }
+    ],
+    "gates": 120,
+    "failures": 0
+  },
+  "elapsedMs": 6086.7775
+}

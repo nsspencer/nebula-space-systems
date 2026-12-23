@@ -1,0 +1,36 @@
+NEBULA SPACE SYSTEMS    /    PORTABLE STUDIO FOR WINDOWS
+
+1. Extract the entire ZIP together. Open Start Nebula.exe as your usual user.
+   No setup program, elevation, Node, certificate installation or account.
+   Use a Windows PC with .NET Framework 4.8 and a modern browser.
+2. Choose Open Studio. Leave the launcher running. The address is normally
+   http://127.0.0.1:4186 and only works on this computer.
+3. In Connect AI choose a running Ollama (11434), LM Studio (1234) or vLLM
+   (8000). Select Test connection. Choose a tool-capable model, check the
+   permissions and connect. A model and its weights are not included.
+   You can also use Studio without AI by closing the connection panel.
+
+A DIFFERENT SERVER
+Before opening Studio, choose the service type in the launcher and enter its
+full URL. Use localhost or 127.0.0.1 for a custom local port. On your LAN use
+a trusted HTTPS private IPv4 address or a name under .internal, .lan, .local
+or .home.arpa. For example, use https://models.internal:8443/v1 for an
+OpenAI-compatible service. Leave keys, tokens and credentials out of URLs.
+Enter tokens only in Studio. The launcher keeps the URL in memory for this
+run. The browser contacts the selected service directly after your action.
+The model service must allow the exact Studio origin through CORS. Avoid
+wildcards and never disable browser or certificate checks. A fully isolated
+setup also needs a model service configured to run without cloud fallback.
+
+STOPPING OR UPDATING
+Save your work, disconnect AI in Studio and close its tab before stopping the
+launcher. Closing the launcher stops serving files. It cannot revoke a model
+connection already established by a browser tab. Reuse the same Studio port
+to keep access to that browser's saved projects. If the port is busy, close
+the previous launcher or choose another port and reopen an exported project.
+Keep the extracted files unchanged while Studio is running. For updates,
+extract a fresh complete bundle. Do not mix sites or launchers.
+
+Local catalogs, maps and weather are dated snapshots. Check Offline details
+before drawing conclusions. This personal edition does not alter any shared
+site or its permissions.

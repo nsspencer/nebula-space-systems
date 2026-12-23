@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cloudRegion } from './orbit-imagery.mjs';
 import { releaseAssets } from './site-mode.mjs';
 import { visibleTiles } from './map-surface.mjs';
-import { directTiles, loadTile, tileBudget, tileImage } from './earth-tiles.mjs';
+import { directTiles, loadTile, tileBudget, tileImage, tilePresent } from './earth-tiles.mjs';
 
 const TILE_PIXELS = 512;
 const TILE_MIPS = 5;
@@ -590,7 +590,9 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
           priority = Math.min(screenSize, 300) * weight / (1 + Math.hypot(dx, dy) + 0.08 * center);
           if (dx > 1 || dy > 1) priority *= 0.28;
         }
-        choices.push({ tile, layer: index, key: `${layer.name}/${tile.key}${suffix}`, urban,
+        const key = `${layer.name}/${tile.key}${suffix}`;
+        if (!tilePresent(key)) return;
+        choices.push({ tile, layer: index, key, urban,
           priority: urban ? priority * tile.peak / 360 : priority });
       }
     }

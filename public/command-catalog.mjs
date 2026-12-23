@@ -5,7 +5,7 @@ import {systemsFields} from './systems-schema.mjs';
 import {yawFields} from './gnss-yaw.mjs';
 import {bodyProfiles,profileKinds} from './attitude-history.mjs';
 import {gimbalKeys} from './gimbal.mjs';
-import {coordinateContext,unitInfo,compatibleUnits,conversionFactor} from './unit-catalog.mjs';
+import {coordinateContext,unitInfo,compatibleUnits,conversionFactor,dimensionPowers} from './unit-catalog.mjs';
 const number={type:'number'},integer={type:'integer'},positive={type:'number',exclusiveMinimum:0},
   nonnegative={type:'number',minimum:0},count={type:'integer',minimum:1},
   text={type:'string'},label={type:'string',pattern:'\\S'},bool={type:'boolean'};
@@ -573,12 +573,12 @@ export function commandCatalog(){
 // Enumerate the human and machine spellings through the same conversion
 // service used by checked formulas. Compound expressions can also be parsed.
 const families={'1':'dimensionless',m:'distance',kg:'mass',s:'time','°':'angle',K:'temperature',bit:'data',
-  Hz:'frequency','m/s':'velocity','m/s²':'acceleration',sfu:'solar flux','°/s':'angular velocity',
+  A:'electric current',T:'magnetic flux density',Hz:'frequency','m/s':'velocity','m/s²':'acceleration',sfu:'solar flux','°/s':'angular velocity',
   N:'force',Pa:'pressure',W:'power',J:'energy',Gy:'absorbed dose','Gy/s':'dose rate','m²':'area','bit/s':'data rate'};
 export function unitCatalog(){
   return Object.entries(families).flatMap(([baseUnit,quantity])=>compatibleUnits(baseUnit).map(unit=>{
     const {d}=unitInfo(unit),scale=conversionFactor(unit,baseUnit);
-    const dimensions=Object.fromEntries(['m','kg','s','°','K','bit'].flatMap((k,i)=>d[i]?[[k,d[i]]]:[]));
+    const dimensions=dimensionPowers(d);
     return {unit,quantity,baseUnit,dimensions,scale,example:{value:1,unit,convertedValue:scale,convertedUnit:baseUnit}};
   }));
 }

@@ -4,14 +4,27 @@ import {validateWorkflow,workflowRunner} from './automation-workflow.mjs';
 import {commandCatalog} from './command-catalog.mjs';
 import {newId} from './scenarios.mjs';
 
-function example(){
+function example(sweep=false){
   const {examples,exampleScenario}=commandCatalog();
   const {document}=examples.find(e=>e.title==='Look angle report');
   const ref=$ref=>({$ref});
-  return {version:1,name:'Ground station look angles',parameters:{sampleSeconds:10},steps:[
+  const setup=[
     {id:'start',tool:'of_status'},
     {id:'create',tool:'of_new',args:{...exampleScenario,name:'Look angle study',revision:ref('start.revision')}},
     {id:'build',tool:'of_commands',args:{mode:'commit',revision:ref('create.revision'),document:{version:1,commands:document.commands}}},
+  ];
+  if(sweep)return {version:2,name:'Compare sampling resolutions',concurrency:2,parameters:{seconds:[10,20,30]},steps:[
+    ...setup,
+    {id:'catalog',tool:'of_catalog',after:['build'],args:{section:'objects',count:3}},
+    {id:'samples',after:['build'],sweep:{seconds:ref('parameters.seconds')},body:[
+      {id:'report',tool:'of_run',wait:true,args:{request:{id:document.request.id,mode:'run',stepSeconds:ref('point.seconds')}}},
+      {id:'page',tool:'of_results',args:{job:ref('local.report.data.id'),count:1}},
+    ],assert:{$op:'gt',args:[ref('response.data.total'),0]},message:'Empty look-angle report.',
+      select:{job:ref('local.report.data.id'),samples:ref('response.data.total')}},
+    {id:'finest',after:['samples'],tool:'of_results',args:{job:ref('samples.data.rows.0.response.data.job'),count:10}},
+  ]};
+  return {version:1,name:'Ground station look angles',parameters:{sampleSeconds:10},steps:[
+    ...setup,
     {id:'report',tool:'of_run',args:{request:{id:document.request.id,mode:'run',stepSeconds:ref('parameters.sampleSeconds')}},
       wait:true},
     {id:'samples',tool:'of_results',args:{job:ref('report.data.id'),count:10}},
@@ -34,12 +47,12 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     <div class="wf-bar">
       <select data-source aria-label="Starting workspace"><option value="empty">Empty workspace</option><option value="copy">Copy open scenario</option></select>
       <input type="file" data-file accept=".json" hidden><button data-load>Load JSON</button>
-      <button data-save>Save workflow</button><button data-check>Check</button>
-      <button data-step>Step</button><button data-run>Run</button><button data-stop disabled>Stop</button>
+      <button data-example>Try sampling sweep</button><button data-save>Save workflow</button><button data-check>Check</button>
+      <button data-step>Step</button><button data-run>Run</button><button data-pause disabled>Pause</button><button data-stop disabled>Stop</button>
     </div>
     <p data-status role="status"></p>
     <div class="wf-body">
-      <div><label for="wf-edit">Workflow · v1</label>
+      <div><label for="wf-edit">Workflow · JSON</label>
         <textarea data-edit id="wf-edit" autocapitalize="none" spellcheck="false" wrap="off"></textarea>
       </div>
       <div><div class="wf-bar"><select aria-label="Step output or tool reference" data-select></select>
@@ -54,7 +67,7 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
   document.body.append(dialog);
   const q=key=>dialog.querySelector('[data-'+key+']'),tools=automationTools();
   const edit=q('edit'),select=q('select'),status=q('status'),source=q('source'),file=q('file');
-  let session,runner,results=[],selected,active=false,seq=0,script,failed=false,verifying=false;
+  let session,runner,results=[],selected,active=false,seq=0,script,plan,failed=false,verifying=false;
   const say=(state,message)=>{status.dataset.state=state;status.textContent=message};
   function selectedJob(){
     const data=selected?.response?.data;
@@ -73,7 +86,8 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     q('artifact').title=item?'Check SHA-256 and download '+(item.name??item.kind)+' · '+item.bytes+' bytes':'';
   }
   function controls(){
-    for(const key of ['run','step','load','check','source'])q(key).disabled=active;
+    for(const key of ['run','step','load','check','source','example'])q(key).disabled=active;
+    q('pause').disabled=!active;
     edit.readOnly=active;
     q('stop').disabled=!active;
     q('open').disabled=active||!runner?.done||failed;
@@ -90,7 +104,7 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     q('verification').hidden=true;
     fileControls();
     q('design').hidden=!openReport||active||!runner?.done||failed||!selectedJob();
-    const value=tool??result??{state:selected?.state,job:selected?.job};
+    const value=key==='plan'?plan:tool??result??{state:selected?.state,job:selected?.job};
     // Keep the inspector small for large tables. Download always uses original data.
     const text=JSON.stringify(value,(_,v)=>typeof v==='string'&&v.length>5000?v.slice(0,5000)+'… [preview]':
       Array.isArray(v)&&v.length>200?[...v.slice(0,200),'… [preview]']:v,2);
@@ -102,6 +116,7 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     if(script?.steps?.length){
       const runs=group('Steps');
       script.steps.forEach((s,i)=>runs.append(new Option((i+1)+' · '+s.id+' · '+(results[i]?.state??'ready'),'r'+i)));
+      if(plan)runs.append(new Option('Dependency plan','plan'));
     }
     const docs=group('Tool reference');
     for(const t of tools)docs.append(new Option(t.name+' · '+t.scope,t.name));
@@ -109,7 +124,7 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
   }
   function reset(){
     verifying=false;
-    ++seq;runner?.cancel();session?.close();runner=null;session=null;script=null;results=[];active=false;failed=false;
+    ++seq;runner?.cancel();session?.close();runner=null;session=null;script=null;plan=null;results=[];active=false;failed=false;
     list();controls();
   }
   function change(){
@@ -125,7 +140,9 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     const item=select.options[event.index];
     item.textContent=(event.index+1)+' · '+event.id+' · '+event.state;
     select.selectedIndex=event.index;view();
-    const suffix=event.job?' · '+(event.job.stage??'Running')+' '+Math.round(100*event.job.progress)+'%':'';
+    const suffix=(event.total>1?' · Case '+event.point+' / '+event.total:'')+
+      (event.iteration>1?' · Iteration '+event.iteration:'')+
+      (event.job?' · '+(event.job.stage??'Running')+' '+Math.round(100*event.job.progress)+'%':'');
     say('running','Step '+(event.index+1)+' of '+script.steps.length+' · '+event.tool+suffix);
   }
   async function start(single){
@@ -135,16 +152,16 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     active=true;controls();
     try{
       if(!runner){
-        script=inspect().doc;list();
+        const {doc,info}=inspect();script=doc;plan=info.plan;list();
         const initial=source.value==='copy'?scenario():undefined;
         if(source.value==='copy'&&!initial)throw Error('Open a scenario first or select Empty workspace.');
         session=createAutomationSession({initial,grants:['read','write','run','export']});
-        runner=workflowRunner(script,session,notify);
+        runner=workflowRunner(script,session,event=>{if(seq===token)notify(event)});
       }
       if(single)await runner.step();else await runner.run();
       if(token!==seq)return;
       const done=runner.done;
-      say(done?'complete':'stepped',runner.index+' of '+script.steps.length+' steps complete. '+(done?'Review the outputs below.':'Next · '+script.steps[runner.index].tool));
+      say(done?'complete':'stepped',runner.index+' of '+script.steps.length+' steps complete. '+(done?'Review the outputs below.':'Paused here · Next '+runner.next+' · Continue to resume.'));
     }catch(e){
       if(token!==seq)return;
       failed=true;session?.close();say('failed',e.message);
@@ -156,11 +173,19 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
   q('check').onclick=()=>{
     try{
       const {doc,info}=inspect();
-      if(!runner){script=doc;list()}
-      say('checked',info.steps+' steps · '+info.tools.length+' tools. Structure checked. Arguments using earlier results are checked at runtime.');
+      if(!runner){script=doc;plan=info.plan;list()}
+      if(plan){select.value='plan';view()}
+      say('checked',info.steps+' steps · '+info.tools.length+' tools. '+(plan?'Dependency order shown. Requested concurrency '+(doc.concurrency??1)+' within device budget. ':'')+'Dynamic inputs checked at runtime.');
     }catch(e){say('failed',e.message)}
   };
   q('load').onclick=()=>file.click();
+  q('example').onclick=()=>{
+    const basic=JSON.stringify(example(),null,2),sweep=JSON.stringify(example(true),null,2);
+    if(edit.value!==basic&&edit.value!==sweep&&!confirm('Replace your current workflow and clear results?'))return;
+    reset();source.value='empty';edit.value=edit.value===sweep?basic:sweep;
+    q('example').textContent=edit.value===sweep?'Try ordered example':'Try sampling sweep';
+    edit.scrollTop=0;q('check').click();
+  };
   file.onchange=async()=>{
     const f=file.files[0];if(!f)return;
     file.value='';
@@ -195,6 +220,10 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
     finally{if(token===seq){verifying=false;fileControls()}}
   };
   q('run').onclick=()=>start(false);q('step').onclick=()=>start(true);
+  q('pause').onclick=()=>{
+    runner?.pause();q('pause').disabled=true;
+    say('pausing','Finishing active calls. The next step or iteration will wait.');
+  };
   q('stop').onclick=()=>{reset();say('cancelled','Stopped. The open mission is unchanged.')};
   const open=async design=>{
     const token=seq;

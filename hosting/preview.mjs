@@ -6,7 +6,7 @@ import {extname,join} from 'node:path';
 import {once} from 'node:events';
 import {pipeline} from 'node:stream/promises';
 
-export async function preview(port=0,root='.orbital-static') {
+export async function preview(port=0,root='.orbital-static',offline=null) {
   const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html',
     '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.jpg':'image/jpeg',
     '.png':'image/png','.glb':'model/gltf-binary','.gz':'application/gzip','.svg':'image/svg+xml'};
@@ -22,6 +22,8 @@ export async function preview(port=0,root='.orbital-static') {
       if(!info.isFile())throw Error();
       res.writeHead(200,{'Content-Length':info.size,'Content-Type':path==='/inspect'?'text/html':types[extname(file)]||'application/octet-stream',
         'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
+        ...(offline&&{'Content-Security-Policy':/\.m?js$/.test(file)?offline.worker:offline.document,
+          'X-DNS-Prefetch-Control':'off','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(), camera=(), microphone=()'}),
         ...(/^\/(extension|inspection)-worker\.mjs$/.test(path)&&{'Content-Security-Policy':"default-src 'none'; script-src 'self'; worker-src 'none'; connect-src 'none'"})});
       await pipeline(createReadStream(file),res);
     } catch {if(!res.headersSent)res.writeHead(404);res.end();}

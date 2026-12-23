@@ -361,6 +361,7 @@ export function commands(ctx){
     objectTemplates:['Object templates…',async()=> (await import('./object-template-panel.mjs')).openObjectTemplates(ctx)],
     graphics:['Graphics manager…',async target=> (await import('./studio-settings.mjs')).graphicsManager(ctx,change,target)],
     console:['Script console',ctx.consoleView],settings:['View settings…',ui.views],
+    connectAI:['Connect AI…',ctx.showAutomation],
     globe:['New 3D Earth…',()=>{ui.views();get('add-globe').click();}],
     map:['New 2D map…',()=>{ui.views();get('add-map').click();}],
     next:['Next document',docs.next,'Ctrl+Shift+→'],tile:['Tile documents',()=>root.querySelector('.sd-tools button').click()],
@@ -445,7 +446,7 @@ export function commands(ctx){
       ['Mission analysis','engineering','pnt','vehicleSystems','radiation','estimation','lunar','schedule'],['Radio frequency','rfSpectrum','rfStudy','rfOperations'],
       ['Verification','precision','validation']],
     Selection:[],
-    Utilities:[['Preferences','units','compute'],['Data & automation','import','library','console']],
+    Utilities:[['Preferences','units','compute'],['Data & automation','connectAI','import','library','console']],
     Window:[['Viewers','globe','map','settings','camera','compare','monitors'],['Arrange','workspaces','tileTools','tile','float','next','reset'],['Results','freeze','snapshots']],
     Help:[['Studio','guide','palette','shortcuts']]
   };

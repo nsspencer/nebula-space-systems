@@ -77,7 +77,7 @@ test('real stdio framing, handshake, public discovery without access or secret l
   assert.deepEqual((await c.next()).result,{});
   const list=await c.next();
   assert.equal(list.result.tools[0].name,'orbital_pairing');
-  assert.deepEqual(list.result.tools.slice(1),automationTools().map(({name,description,inputSchema})=>({name,description,inputSchema})));
+  assert.deepEqual(list.result.tools.slice(1),automationTools().map(({name,description,inputSchema,outputSchema,annotations})=>({name,description,inputSchema,outputSchema,annotations})));
   assert.ok(list.result.tools.some(t=>t.name==='of_status'));
   const status=(await c.rpc('tools/call',4,pairing)).result;
   assert.ok(status.structuredContent.port>0);
@@ -167,7 +167,8 @@ test('one code authorizes exactly one tab, rejects invalid schemas and rotates o
     assert.equal((await post('/pair',code,{tools:invalid})).status,400);
   const claims=await Promise.all([post('/pair',code,{tools}),post('/pair',code,{tools})]);
   assert.deepEqual(claims.map(r=>r.status).sort(),[200,401]);
-  const {token}=await claims.find(r=>r.status===200).json();
+  const {token,schemaDrift}=await claims.find(r=>r.status===200).json();
+  assert.equal(schemaDrift,true,'Different tab definitions must trigger the bridge update warning');
   assert.equal((await next()).method,'notifications/tools/list_changed');
   const list=await rpc('tools/list',3);
   assert.deepEqual(list.result.tools.slice(1),tools);
@@ -206,6 +207,30 @@ test('calls preserve opaque arguments, correlate out-of-order browser results an
   assert.equal(response.id,3);
   assert.equal(response.result.isError,false);
   assert.deepEqual(JSON.parse(response.result.content[0].text),observed);
+});
+
+test('public resource discovery, scoped metadata and monotone progress',async t=>{
+  const c=await harness(t);
+  const rows=(await c.rpc('resources/list',21,{})).result.resources;
+  assert.ok(rows.some(r=>r.name==='commands/insert'));
+  assert.ok(rows.some(r=>r.name==='kinds/vehicle'));
+  const {uri}=rows.find(r=>r.name==='tools/of_status');
+  const result=(await c.rpc('resources/read',22,{uri})).result;
+  assert.ok(JSON.parse(result.contents[0].text).outputSchema);
+  assert.equal((await c.rpc('resources/read',23,{uri:'file:///arbitrary'})).error.code,-32002);
+  const tab=await c.connect();
+  c.send('tools/call',24,{name:'studio_read',_meta:{progressToken:'p','com.nebulaspacesystems/requestKey':'once'}});
+  const ticket=await tab('/poll');
+  assert.equal(ticket.requestKey,'once');assert.equal(ticket.progress,true);
+  const p={id:ticket.id,progress:.5};
+  assert.equal((await tab('/progress',p)).ok,true);
+  const n=await c.next();
+  assert.equal(n.method,'notifications/progress');
+  assert.equal(n.params.progressToken,'p');
+  assert.equal((await tab('/progress',p)).ok,false);
+  await tab('/reply',{id:ticket.id,result:{ok:true}});
+  assert.equal((await c.next()).id,24);
+  assert.equal((await tab('/progress',{...p,progress:1})).ok,false);
 });
 
 test('cancel removes queued work, tells the tab about delivered calls and drops late replies',async t=>{

@@ -6,10 +6,16 @@ import {dirname,join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {readPublicObserver,checkPublicFile} from './release-privacy.mjs';
+import {agentSettings} from '../public/agent-settings.mjs';
 import {webBridge} from './mcp-download.mjs';
 
 const publicSite=process.argv.includes('--public-site');
-const root=process.argv.includes('--publisher-test')?(publicSite?'.orbital-cache/pages-preview':'.orbital-cache/publisher-preview')
+// The LAN packager gives us an empty staging directory. Never read deployment
+// settings, refresh feeds or mix this output with the Pages upload tree.
+const staging=process.argv.includes('--disconnected-stage');
+if(staging&&(publicSite||process.argv.includes('--publisher-test')||process.argv.includes('--refresh')))throw Error('Conflicting static targets');
+const root=staging?process.argv[process.argv.indexOf('--disconnected-stage')+1]:
+  process.argv.includes('--publisher-test')?(publicSite?'.orbital-cache/pages-preview':'.orbital-cache/publisher-preview')
   :publicSite?'.orbital-cache/pages-public':'.orbital-static';
 const releaseAssets={
   grab:process.env.ORBIT_GRAB_CLEARED==='yes',
@@ -18,7 +24,7 @@ const releaseAssets={
   meteosat:!process.env.ORBIT_METEOSAT_CLEARED || process.env.ORBIT_METEOSAT_CLEARED==='yes',
   referenceClouds:process.env.ORBIT_CLOUD_ASSETS_CLEARED==='yes',
 };
-const feedOrigin=process.env.ORBIT_FEED_ORIGIN||'';
+const feedOrigin=staging?'':process.env.ORBIT_FEED_ORIGIN||'';
 if(feedOrigin){
   const url=new URL(feedOrigin);
   if(url.origin!==feedOrigin || (url.protocol!=='https:' && !(url.protocol==='http:'&&url.hostname==='127.0.0.1')))
@@ -29,7 +35,7 @@ const files=new Map();
 for(const [url,[src]] of assets)files.set(url==='/'?'index.html':url.slice(1),src.replace(/^output\//,'examples/bundled/'));
 // Pages resolves /inspect to inspect.html. An extensionless asset is served
 // as application/octet-stream and browsers download it instead of opening it.
-if(publicSite){
+if(publicSite||staging){
   files.set('inspect.html',files.get('inspect'));
   files.delete('inspect');
 }
@@ -43,6 +49,8 @@ files.set('vendor/h5/LICENSE.txt','node_modules/h5wasm/LICENSE.txt');
 files.set('vendor/csv/sync.js','node_modules/csv-parse/dist/esm/sync.js');
 files.set('vendor/csv/LICENSE.txt','node_modules/csv-parse/LICENSE');
 if(publicSite){
+  if(agentSettings.offline||agentSettings.allowedOrigins!==null||Object.keys(agentSettings.serviceUrls??{}).length)
+    throw Error('The public site must not include private service addresses or disconnected settings.');
   if(!releaseAssets.grab)files.delete('orbit-assets/grab-1.glb');
   if(!releaseAssets.referenceClouds)for(const name of ['earth-cloud-coverage.jpg','earth-cloud-coverage-mobile.jpg','earth-weather-reference.png'])
     files.delete('orbit-assets/'+name);
@@ -87,6 +95,15 @@ const generated=new Map([
 ]);
 if(publicSite){
   const bridge=await webBridge();
+  const {zipSync}=await import('../node_modules/three/examples/jsm/libs/fflate.module.js');
+  const archive={};
+  for(const path of ['SKILL.md','agents/openai.yaml','references/tracking.json']){
+    const name='nebula-mission-analysis/'+path;
+    archive[name]=new Uint8Array(await readFile('skills/'+name));
+  }
+  const skill=zipSync(archive,{level:5,mtime:new Date(2020,0,1)});
+  generated.set('nebula-mission-analysis.zip',skill);
+  generated.set('nebula-mission-analysis.sha256',createHash('sha256').update(skill).digest('hex')+'  nebula-mission-analysis.zip\n');
   generated.set('nebula-mcp.mjs',bridge);
   generated.set('nebula-mcp.sha256',createHash('sha256').update(bridge).digest('hex')+'  nebula-mcp.mjs\n');
 }
@@ -96,7 +113,7 @@ const transforms={
   'lightning.mjs':["'h5wasm'","'./vendor/h5/hdf5_hl.js'"],
   'weather-tracker.mjs':["'../cloud-motion.mjs'","'./cloud-motion.mjs'"],
 };
-await mkdir(root,{recursive:true});
+await mkdir(root,{recursive:!staging});
 if((await lstat(root)).isSymbolicLink())throw Error('Refusing symlink output');
 const allowed=new Set([...generated.keys(),...files.keys()]);
 for(const file of await readdir(root,{recursive:true,withFileTypes:true})){

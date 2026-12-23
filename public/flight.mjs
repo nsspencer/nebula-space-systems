@@ -1,4 +1,5 @@
 import {bodyProfiles} from './mission-sequence.mjs';
+import {DISCONNECTED} from './site-mode.mjs';
 import {movieSource,sizeSurface,encodeViewer,presentationBudget,presentationPlan,catalogCaption} from './display.mjs';
 import {createPathRenderer,paintGeometry,markerTrails} from './orbit-objects.mjs';
 import {inspectPathEvent} from './workspace-markers.mjs';
@@ -467,8 +468,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     const rate = playbackRate();
     const live = isLive();
     get('orbit-mode').textContent = rate === 0 ? 'PREVIEW · PAUSED' : globe
-      ? (!isFlat() && controls.inertial ? 'ECI' : 'ECEF') + ' · ' + (live ? 'LIVE' : rate + '×')
-      : live ? 'LIVE ORBIT' : rate + '× TIME-LAPSE';
+      ? (!isFlat() && controls.inertial ? 'ECI' : 'ECEF') + ' · ' + (live ? (DISCONNECTED?'OFFLINE':'LIVE') : rate + '×')
+      : live ? (DISCONNECTED?'OFFLINE':'LIVE ORBIT') : rate + '× TIME-LAPSE';
     get('orbit-mode').dataset.state = live ? 'live' : 'replay';
     get('globe-live').setAttribute('aria-pressed', String(live));
     get('globe-fast').setAttribute('aria-pressed', String(rate === 360));
@@ -542,7 +543,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     get('globe-clouds').hidden = !data.motion || data.cloudMode === 'observed';
     const { status, label, note, short } = cloudReadout(data, now, rate);
     const weather = get('orbit-weather');
-    const weatherLabel = rate === 0 ? 'Latest weather · No forecast' : label;
+    const weatherLabel = !DISCONNECTED && rate === 0 ? 'Latest weather · No forecast' : label;
     if (weather.textContent !== weatherLabel) weather.textContent = weatherLabel;
     weather.dataset.status = status;
     get('orbit-observations').textContent = note;
@@ -611,7 +612,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     get('orbit-lightning').dataset.status = flashes.state;
     get('lightning-note').textContent = available
       ? source + ' · ' + new Date(flashes.observed).toISOString().slice(11, 19) + ' UTC · ' + flashes.delay + ' s delay'
-      : ({ off: 'Flashes are hidden.', checking: 'Checking NOAA observations…', unavailable: 'No current observations. Retrying automatically.' })[flashes.state];
+      : ({ off: 'Flashes are hidden.', checking: 'Checking NOAA observations…', unavailable: DISCONNECTED?'Lightning is unavailable offline.':'No current observations. Retrying automatically.' })[flashes.state];
     playbackStatus();
   }
 

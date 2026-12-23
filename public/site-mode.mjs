@@ -1,5 +1,8 @@
 // Replaced by the file-only build. No hostname or network probes.
 export const staticSite = false;
+// Set only in a verified intranet build. A URL parameter cannot switch modes.
+export const DISCONNECTED = false;
+export const offlineCloud = null;
 export const feedOrigin = '';
 // Local installations keep the full asset set. The Pages build selects
 // individually cleared assets before assembling its upload directory.

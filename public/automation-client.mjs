@@ -33,16 +33,17 @@ export async function pairAutomation({port=4174,code,session,signal,onDisconnect
     onDisconnect(error);
   }
   const close=()=>disconnect();
-  async function respond({id,name,arguments:args}){
+  async function respond({id,name,arguments:args,requestKey,progress}){
     const c=new AbortController();
     calls.set(id,c);
     try{
-      const result=await session.call(name,args,{signal:c.signal});
+      const onProgress=progress?update=>{void send('progress',{id,...update}).catch(()=>{})}:undefined;
+      const result=await session.call(name,args,{signal:c.signal,requestKey,onProgress});
       if(c.signal.aborted)return;
       await send('reply',{id,result,isError:!result.ok});
     }catch(e){
       if(e.status!==413)throw e;
-      await send('reply',{id,isError:true,result:{ok:false,error:{code:'TRANSFER_SIZE',message:'Reply exceeds transport budget.',hint:'Query fewer fields or request a smaller page. Check the revision before retrying a write.'}}});
+      await send('reply',{id,isError:true,result:{version:1,revision:session.inspectLocal(false).revision,ok:false,error:{code:'TRANSFER_SIZE',message:'Reply exceeds transport budget.',hint:'Query fewer fields or request a smaller page. Check the revision before retrying a write.'}}});
     }finally{calls.delete(id)}
   }
   async function listen(){
@@ -56,11 +57,11 @@ export async function pairAutomation({port=4174,code,session,signal,onDisconnect
   signal?.throwIfAborted();
   signal?.addEventListener('abort',close,{once:true});
   try{
-    const paired=await send('pair',{tools:automationTools().map(({name,inputSchema,description})=>({name,inputSchema,description}))});
+    const paired=await send('pair',{tools:automationTools()});
     if(!/^[A-Za-z0-9_-]{43}$/.test(paired.token))throw Error('Unexpected pairing response.');
     token=paired.token;code='';connected=true;
     void listen().catch(disconnect);
-    return {close};
+    return {close,bridgeVersion:paired.bridgeVersion,schemaDrift:paired.schemaDrift};
   }catch(e){
     const error=e instanceof TypeError?Error('Could not reach the local bridge. Check the port, confirm orbital_pairing shows '+location.origin+
       ' and allow local network access in this browser if prompted.'):e;

@@ -7,15 +7,20 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {automationTools} from './public/automation-tools.mjs';
+import {publicReferences} from './bridge/reference.mjs';
 
 export const webOrigin='https://www.nebulaspacesystems.com';
 const defaultOrigin='http://127.0.0.1:4173';
 const address='127.0.0.1',pairTool={
   name:'orbital_pairing',
   description:'Get this local Nebula Space Systems bridge port, allowed Studio origin and pairing status. Before pairing, show the single-use code only to the local operator. They must connect and grant access in Studio. List tools again after pairing.',
-  inputSchema:{type:'object',properties:{},additionalProperties:false}
+  inputSchema:{type:'object',properties:{},additionalProperties:false},
+  outputSchema:{type:'object',required:['port','origin','paired','tools','bridgeVersion'],properties:{
+    port:{type:'integer'},origin:{type:'string'},paired:{type:'boolean'},bridgeVersion:{type:'string'},
+    tools:{type:'integer',description:'Session tools, excluding orbital_pairing.'},code:{type:'string'},schemaDrift:{type:'boolean'}
+  }}
 };
-const serverInfo={name:'orbital-field',version:'1.0.0'};
+const serverInfo={name:'orbital-field',version:'1.1.0'};
 const instructions='Call orbital_pairing and have the operator approve a Studio tab. List tools after pairing. Only that browser executes commands. Inspect the current state before retrying any interrupted edit.';
 const legacy=['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
 const latest='2026-07-28',supported=[latest,...legacy],ns='io.modelcontextprotocol/';
@@ -40,8 +45,9 @@ function toolList(tools){
   for(const item of tools){
     if(!jsonObject(item)||typeof item.name!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(item.name)
       ||list.has(item.name)||typeof item.description!=='string'||item.inputSchema?.type!=='object')return null;
-    const {name,description,inputSchema}=item;
-    list.set(name,{name,description,inputSchema});
+    const {name,description,inputSchema,outputSchema,annotations}=item;
+    if(outputSchema&&outputSchema.type!=='object')return null;
+    list.set(name,{name,description,inputSchema,...(outputSchema&&{outputSchema}),...(jsonObject(annotations)&&{annotations})});
   }
   return list;
 }
@@ -49,6 +55,26 @@ function toolList(tools){
 // Some MCP clients cache tools/list at process startup. This public catalog
 // contains schemas only. It grants no access to a project before pairing.
 const catalog=toolList(automationTools());
+// Only static reference material is readable without a scoped tool call.
+const root='nebula://reference/';
+const guides={
+  ...publicReferences(),
+  start:{description:'Session lifecycle, discovery, revision checks and recovery',
+    calls:[{name:'of_status',arguments:{}},{name:'of_catalog',arguments:{section:'examples',detail:'summary'}},
+      {name:'of_catalog',arguments:{section:'operations',query:'range',detail:'summary'}}],
+    edits:'Preview of_commands, then commit with the same revision. Reinspect on STALE. Use unique tools/call _meta com.nebulaspacesystems/requestKey values for edits. ALREADY_APPLIED means inspect state before continuing.',
+    limitations:'A workspace is a copy. Review it in Studio. Jobs and files can expire. Never assume permission from an advertised schema.'},
+  evidence:{description:'Analysis dependencies, quality checks and model limits',
+    chain:['of_catalog','of_commands','of_orbit_check','of_run','of_wait','of_results','of_query','of_validate','of_precision','of_compare'],
+    checks:['Record source and element epochs, time scales, units, frames and error bounds.',
+      'Inspect job.current and per-cell quality. Missing data is not zero. Do not compare different frames or clocks without explicit alignment.',
+      'A sampling convergence test does not establish model accuracy. Report absent independent references and their applicability.'],
+    inputs:'Find available sources and dependencies via of_catalog sections sources, bindings, objects and specialists.'}
+};
+function references(tools){
+  const rows=[...Object.entries(guides),...Array.from(tools,([name,t])=>['tools/'+name,t])];
+  return rows.map(([path,value])=>({uri:root+path,name:path,description:value.description,mimeType:'application/json'}));
+}
 
 // Do not let an unterminated input line grow without bound. Recover at the
 // next newline, and never include rejected text in an error or a log.
@@ -99,8 +125,13 @@ export async function startBridge({
     write({id,result});
   }
   function answer(request,result,isError=false){
-    const content=[{type:'text',text:JSON.stringify(result)}];
+    const preview=request.name==='of_render'&&result?.ok&&result.data?.mimeType==='image/png'&&typeof result.data.base64==='string';
     const structured=request.modern||['2025-11-25','2025-06-18'].includes(version);
+    // Keep the binary in the image part and SDK envelope, out of the model's text.
+    const body=preview&&structured?{...result,data:{...result.data,base64:undefined}}:result;
+    const content=[{type:'text',text:JSON.stringify(body)}];
+    if(preview)
+      content.push({type:'image',mimeType:'image/png',data:result.data.base64});
     success(request,{content,isError,...(structured&&jsonObject(result)&&{structuredContent:result})});
   }
   const changed=()=>{if(ready)write({method:'notifications/tools/list_changed'});};
@@ -149,7 +180,8 @@ export async function startBridge({
       code=newKey(18);
       expires=performance.now()+codeMs;
     }
-    return {port,origin,paired:!!session,...(!session&&{code})};
+    return {port,origin,paired:!!session,bridgeVersion:serverInfo.version,tools:(session?.tools??catalog).size-1,
+      ...(session&&{schemaDrift:JSON.stringify([...session.tools.values()])!==JSON.stringify([...catalog.values()])}),...(!session&&{code})};
   }
 
   function rpc(msg,size){
@@ -175,16 +207,27 @@ export async function startBridge({
       if(typeof requested!=='string'||!jsonObject(meta[ns+'clientCapabilities']))
         return bad('Include protocolVersion and clientCapabilities in _meta.');
       if(requested!==latest)return error(id,-32022,'Unsupported protocol version',{supported,requested});
-      if(method==='server/discover')return success(request,{supportedVersions:supported,capabilities:{tools:{}},instructions,
+      if(method==='server/discover')return success(request,{supportedVersions:supported,capabilities:{tools:{},resources:{}},instructions,
         ttlMs:60000,cacheScope:'private'});
     }else if(method==='initialize'){
       if(version)return error(id,-32600,'Already initialized.');
       if(typeof params.protocolVersion!=='string'||!jsonObject(params.capabilities)||!jsonObject(params.clientInfo))
         return bad('Provide protocolVersion, capabilities and clientInfo.');
       version=legacy.includes(params.protocolVersion)?params.protocolVersion:legacy[0];
-      return success(request,{protocolVersion:version,capabilities:{tools:{listChanged:true}},serverInfo,instructions});
+      return success(request,{protocolVersion:version,capabilities:{tools:{listChanged:true},resources:{}},serverInfo,instructions});
     }else if(!ready&&method!=='ping')return bad('Complete initialize and notifications/initialized, or supply request metadata.');
     if(method==='ping')return success(request,{});
+    const resources=session?.tools??catalog;
+    const cache=modern?{ttlMs:0,cacheScope:'private'}:{};
+    if(method==='resources/list')return success(request,{resources:references(resources),...cache});
+    if(method==='resources/templates/list')return success(request,{resourceTemplates:[],...cache});
+    if(method==='resources/read'){
+      const {uri}=params;
+      const row=references(resources).find(r=>r.uri===uri);
+      if(!row)return error(id,-32002,'Unknown Nebula reference.');
+      const value=row.name.startsWith('tools/')?resources.get(row.name.slice(6)):guides[row.name];
+      return success(request,{contents:[{uri,mimeType:row.mimeType,text:JSON.stringify(value)}],...cache});
+    }
     if(method==='tools/list'){
       if(params.cursor!==undefined)return bad('All tools are returned in one page. Omit cursor.');
       return success(request,{tools:[...(session?.tools??catalog).values()],...(modern&&{ttlMs:0,cacheScope:'private'})});
@@ -203,13 +246,16 @@ export async function startBridge({
     if(!session?.tools.has(name))return bad('Unknown tool. Check orbital_pairing and refresh tools/list.');
     if(byId.size>=maxPending||queue.size>=maxPending||inFlightBytes+size>maxBytes)
       return answer(request,{code:'BRIDGE_BUSY',message:'Pending calls would exceed the transport budget.',hint:'Wait for outstanding calls or send smaller pages.'},true);
-    const ticket=newKey(18),call={...request,ticket,size,dispatched:false};
+    const requestKey=meta?.['com.nebulaspacesystems/requestKey'];
+    if(requestKey!==undefined&&(typeof requestKey!=='string'||!/^[A-Za-z0-9._:-]{1,128}$/.test(requestKey)))return bad('Invalid request key.');
+    const progressToken=meta?.progressToken;
+    const ticket=newKey(18),call={...request,name,ticket,size,dispatched:false,progressToken,last:-1};
     call.timer=setTimeout(()=>abandon(call,true),timeoutMs);
     byId.set(id,call);byTicket.set(ticket,call);inFlightBytes+=size;
-    queue.set(ticket,{id:ticket,name,arguments:args});flush();
+    queue.set(ticket,{id:ticket,name,arguments:args,requestKey,...(validId(progressToken)&&{progress:true})});flush();
   }
 
-  const paths=new Set(['/pair','/poll','/reply','/close']);
+  const paths=new Set(['/pair','/poll','/reply','/progress','/close']);
   async function route(req,res){
     const deny=(status,error)=>respond(res,status,{error});
     const {headers,method,url}=req;
@@ -248,7 +294,8 @@ export async function startBridge({
       const tools=toolList(body.tools);
       if(!tools)return deny(400,'Expected a nonempty list of uniquely named tools with descriptions and object schemas.');
       session={tools,token:newKey(32)};code=null;renew();
-      respond(res,200,{token:session.token});changed();return;
+      const {bridgeVersion,schemaDrift}=pairing();
+      respond(res,200,{token:session.token,bridgeVersion,schemaDrift});changed();return;
     }
     if(url==='/close'){
       disconnect();
@@ -262,6 +309,15 @@ export async function startBridge({
       },pollMs);
       res.once('close',()=>{clearTimeout(timer);if(poll===res)poll=null;});
       return flush();
+    }
+    if(url==='/progress'){
+      const call=byTicket.get(body.id);
+      if(!call?.dispatched||!validId(call.progressToken)||!Number.isFinite(body.progress)||body.progress<=call.last||
+        body.progress<0||body.progress>1)return respond(res,200,{ok:false});
+      call.last=body.progress;
+      write({method:'notifications/progress',params:{progressToken:call.progressToken,progress:body.progress,total:1,
+        ...(typeof body.message==='string'&&{message:body.message.slice(0,240)})}});
+      return respond(res,200,{ok:true});
     }
     if(typeof body.id!=='string'||!Object.hasOwn(body,'result')||('isError' in body&&typeof body.isError!=='boolean'))
       return deny(400,'Supply id, result and optionally boolean isError.');
@@ -292,14 +348,20 @@ export async function startBridge({
   server.on('error',close);
   input.once('end',close);input.once('close',close);input.once('error',close);output.once('error',close);
   input.on('data',consume);
-  return {port,close};
+  return {port,close,pairing};
 }
 
 if(import.meta.main??(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))){
   try{
-    const {values}=parseArgs({options:Object.fromEntries(['port','origin','max-message-mib','max-pending','timeout-ms'].map(key=>[key,{type:'string'}]))});
+    const {values}=parseArgs({options:{doctor:{type:'boolean'},...Object.fromEntries(['port','origin','max-message-mib','max-pending','timeout-ms'].map(key=>[key,{type:'string'}]))}});
     const number=key=>values[key]===undefined?undefined:Number(values[key]);
-    await startBridge({origin:values.origin,port:number('port'),maxMessageMiB:number('max-message-mib'),
+    if(values.doctor){
+      const app=await startBridge({origin:values.origin,port:number('port')??0,input:process.stdin});
+      const {port,origin,bridgeVersion,tools}=app.pairing();
+      app.close();
+      console.log(JSON.stringify({node:process.versions.node,bridgeVersion,origin,port,tools,loopback:'passed',
+        next:'Register the same bridge with your MCP client. Call orbital_pairing for a fresh code.'}));
+    }else await startBridge({origin:values.origin,port:number('port'),maxMessageMiB:number('max-message-mib'),
       maxPending:number('max-pending'),timeoutMs:number('timeout-ms')});
   }catch(e){
     process.stderr.write(e.code==='EADDRINUSE'?'Local bridge port in use. Set --port 0 for an available port.\n':

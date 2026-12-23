@@ -1,14 +1,14 @@
 // Static sites have no push endpoint. Coordinate refreshes across open tabs.
 import {parseElements} from './elements.mjs';
 import {catalogRecords} from './catalog-records.mjs';
-import {feedOrigin} from './site-mode.mjs';
+import {feedOrigin,DISCONNECTED} from './site-mode.mjs';
 import {published} from './published-feeds.mjs';
 
 const hour=3600000;
 const ttl={full:hour,space:3*hour,eop:24*hour};
 const celes='https://celestrak.org';
 const above='https://aboveus.space';
-const storage=globalThis.caches?.open('orbital-static-feeds-v1').catch(()=>null);
+const storage=!DISCONNECTED&&globalThis.caches?.open('orbital-static-feeds-v1').catch(()=>null);
 let seed, revision, last, remote, pendingCold;
 const memory=new Map();
 const path=key=>'/feeds/cached-'+key;
@@ -106,11 +106,11 @@ export async function staticCatalog(initial,knownVersion) {
     if(!data?.full?.elements?.length || !Array.isArray(data.active?.elements) || !data.labels?.objects ||
        !Number.isFinite(data.version)) throw Error('Invalid static catalog');
     // Retain a newer Active release during a temporary CDN rollback.
-    if(seed && Date.parse(seed.active.publishedAt)>Date.parse(data.active.publishedAt))data.active=seed.active;
+    if(!DISCONNECTED && seed && Date.parse(seed.active.publishedAt)>Date.parse(data.active.publishedAt))data.active=seed.active;
     seed=data;
     revision=head;
   }
-  const full=feedOrigin?seed.full:await refresh('full',seed.full,initial);
+  const full=feedOrigin||DISCONNECTED?seed.full:await refresh('full',seed.full,initial);
   const active=seed.active;
   seed.full=full;
   const label=full.provider==='supplemented'?'CelesTrak via Caelo Works + retained Space-Track elements':
@@ -124,13 +124,18 @@ export async function staticCatalog(initial,knownVersion) {
   }
   last.next=initial&&!checked?0:Date.now()+5*60000-1000;
   if(last.version===knownVersion) return null;
-  const feed=catalogRecords(sources,seed.labels,false,last.version);
+  const feed=catalogRecords(sources,seed.labels,DISCONNECTED,last.version);
   if(remote)feed.origin=feedOrigin+'/feeds/blobs/'+remote.sha256+'.gz';
   for(const source of feed.sources)source.cached=stale(source);
   return feed;
 }
 
 export async function environmentTable(key) {
+  if(!['space','eop'].includes(key))throw Error('Unknown environmental table');
+  if(DISCONNECTED){
+    const response=await get('/feeds/'+key+'.csv');
+    return new Response(response.body,{headers:{'x-orbit-source':'disconnected'}});
+  }
   if(feedOrigin){
     const result=await published(key);
     if(!result)throw Error('Published table unavailable. Import a saved CSV.');

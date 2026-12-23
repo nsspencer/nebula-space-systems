@@ -12,6 +12,7 @@ import {createArtifacts,artifactEdit} from './automation-artifacts.mjs';
 import {createTransfers} from './automation-transfer.mjs';
 import {specialistPlan} from './specialist-state.mjs';
 import {buildGraph} from './lab-engine.mjs';
+import {dimensionPowers,unitInfo} from './unit-catalog.mjs';
 import {calculationDefaults} from './workspace-view.mjs';
 import {revisionKey} from './run-manifest.mjs';
 
@@ -37,6 +38,20 @@ function work(data,signal,onUpdate){
     catch(error){finish(reject,error)}
   });
 }
+function fieldMetadata(field){
+  if(!field?.unit)return field;
+  try{
+    const {d,scale}=unitInfo(field.unit);
+    return {...field,dimensions:dimensionPowers(d),baseScale:scale};
+  }catch{return field} // Leave specialist unit labels intact when no conversion is known.
+}
+function resultMetadata(summary){
+  if(!summary)return summary;
+  const table=summary.table;
+  if(!table?.columns&&!summary.column?.unit)return summary;
+  return {...summary,...(summary.column?.unit&&{column:fieldMetadata(summary.column)}),
+    ...(table?.columns&&{table:{...table,columns:table.columns.map(fieldMetadata)}})};
+}
 function page(rows,{offset=0,count=50}){
   const end=Math.min(rows.length,offset+count);
   return {offset,total:rows.length,next:end<rows.length?end:null,rows:rows.slice(offset,end)};
@@ -59,6 +74,14 @@ async function catalog(project,args){
     case 'objects':rows=registry(project).find().map(n=>({id:n.id,name:n.name,kind:objectKind(n),type:n.type,operation:n.op}));break;
     case 'inputs':case 'outputs':rows=registry(project).study()[section];break;
     case 'tools':rows=automationTools();break;
+    case 'layers':{
+      const {viewDefaults,supportsStudioLayer}=await import('./workspace-view.mjs');
+      rows=Object.entries(viewDefaults).map(([id,enabled])=>({id,enabled,
+        projections:['map','globe'].filter(view=>supportsStudioLayer(view,id)),
+        example:{action:'configureWorkspace',spec:{views:[{id:project.workspace?.views?.[0]?.id??'main',layers:{[id]:!enabled}}]}}}));
+      break;
+    }
+    case 'guides':rows=(await import('./agent-guides.mjs')).guides();break;
     case 'examples':{
       const {examples,exampleScenario}=commandCatalog();
       rows=examples.map(r=>({...r,scenario:{name:r.title,...exampleScenario}}));break;
@@ -78,7 +101,7 @@ async function catalog(project,args){
   }
   const terms=query.trim().toLowerCase().split(/\s+/);
   if(args.id)rows=rows.filter(r=>[r.id,r.action,r.kind,r.name,r.operation,r.op,r.symbol,r.unit,r.key,r.title].includes(args.id));
-  if(args.detail==='summary')rows=rows.map(({inputSchema,requestSchema,documentSchema,setup,example,examples,properties,...r})=>r);
+  if(args.detail==='summary')rows=rows.map(({inputSchema,outputSchema,requestSchema,documentSchema,setup,example,examples,properties,...r})=>r);
   const filtered=query?rows.filter(row=>{
     const text=JSON.stringify(row).toLowerCase();
     return terms.every(term=>text.includes(term));
@@ -92,36 +115,60 @@ function makeProject(input){
 const details=p=>({id:p.id,name:p.name,epoch:p.epoch,start:p.start,end:p.end,time:p.time,
   records:p.records.length,locations:p.targets.length,calculations:p.lab.nodes.length});
 
-export function createAutomationSession({initial,grants=['read'],notify=()=>{},worker:dispatch=work,captures=new Map()}={}){
+export function createAutomationSession({initial,grants=['read'],notify=()=>{},worker:dispatch=work,captures=new Map(),
+  restoredRevision,context={objective:'',assumptions:[],branch:'Main'},retries=[],workflows,live,auditLimit=250}={}){
   let preferences;
   const compute=()=>preferences??getCompute();
   const worker=(data,...rest)=>dispatch({compute:compute(),...data},...rest);
   const scopes=new Set(grants),jobs=new Map(),audit=[],back=[],forward=[];
-  let project=initial?makeProject(initial):createScenario({lab:{},workspace:{}});
-  let generation=0,closed=false,busy=false;
-  let revision=stamp(project);
+  if(live?.mode==='observe')for(const grant of scopes)if(grant!=='read')scopes.delete(grant);
+  let project=initial?(restoredRevision||live?validateScenario(initial):makeProject(initial)):createScenario({lab:{},workspace:{}});
+  let generation=0,closed=false,busy=false,paused=false,flows;
+  let revision=restoredRevision||stamp(project);
+  const receipts=new Map(retries.map(r=>[r.key,r])),inFlight=new Map();
   const lifetime=new AbortController(),transfers=createTransfers({check});
   const sessionStates=new Map();
   const saveSession=(p,saved)=>restoreCheckpoint(p,saved,sessionStates);
   const artifacts=createArtifacts({check,transfers,checkpoint:p=>checkpoint(p,sessionStates),restoreCheckpoint:saveSession});
-  function stamp(p){return revisionKey(String(++generation),JSON.stringify(p))}
+  function stamp(p){return revisionKey(restoredRevision??'',String(++generation),JSON.stringify(p))}
   function check(scope){
     if(closed)throw problem('REVOKED','This session has been closed.','','Ask the operator to pair a new session.');
     if(!scopes.has(scope))throw problem('DENIED','Session lacks the '+scope+' grant.','','The operator controls grants in Studio.');
   }
+  let sequence=0;
   function log(name,ok,code,job,observed=revision){
-    const entry={sequence:audit.length+1,utc:new Date().toISOString(),name,ok,revision:observed,code,job};
-    audit.push(entry);notify(entry);
+    const entry={sequence:++sequence,utc:new Date().toISOString(),name,ok,revision:observed,code,job};
+    if(auditLimit>0){audit.push(entry);if(audit.length>auditLimit)audit.shift()}
+    notify(entry);
   }
+  const unsubscribe=live?.subscribe?.((kind,next)=>{
+    if(closed)return;
+    if(next){
+      // Operator edits are a history boundary. Agent undo must never undo human work.
+      project=validateScenario(next);revision=stamp(project);back.length=forward.length=0;
+    }
+    log('operator.'+kind,true);
+  });
   function checkRevision(expected){
     if(expected!==revision)throw problem('STALE','The mission changed or the revision is missing.','revision','Call of_status, inspect the changed inputs and repeat the preview.');
   }
-  function publish(next,expected,signal){
-    signal.throwIfAborted();check('write');checkRevision(expected);
+  function publish(next,expected,signal,options={}){
+    const guard=()=>{
+      signal.throwIfAborted();check('write');checkRevision(expected);
+      if(paused)throw problem('PAUSED','Operator paused edits.');
+    };
+    guard();
     const checked=validateScenario(next);
-    back.push(project);forward.length=0;
-    project=checked;revision=stamp(project);
-    return details(project);
+    const finish=applied=>{
+      if(options.history){
+        const [src,dst]=options.history;
+        dst.push(project);src.pop();
+      }else if(!options.view){back.push(project);forward.length=0}
+      project=applied?validateScenario(applied):checked;revision=stamp(project);
+      return details(project);
+    };
+    if(!live)return finish();
+    return Promise.resolve(live.apply(checked,{...options,previous:project,signal,guard})).then(finish);
   }
   // Reuse only on exact, structurally identical inputs. A revision display
   // hash is never an authorization or cache key. The graph is built at most
@@ -177,8 +224,11 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     return job.type==='run'&&!!job.key&&job.key===runKey(project,job.input.request);
   }
   function describe(job){
+    const elapsedMs=Math.max(0,(job.ended??Date.now())-job.created);
     return {id:job.id,type:job.type,revision:job.revision,current:current(job),state:job.state,progress:job.progress,stage:job.stage,
+      elapsedMs,...(job.state==='running'&&job.progress>0&&job.progress<1&&{estimatedRemainingMs:Math.round(elapsedMs*(1/job.progress-1))}),
       ...(job.state==='complete'&&{typedTable:!!job.output?.table}),
+      ...(job.type==='download'&&{format:job.output?.format}),
       total:job.output?.samples??job.total,completed:job.output?.samples??job.completed,created:job.created,ended:job.ended,reusedFrom:job.reusedFrom,error:job.error,estimate:job.estimate};
   }
   function lookup(id){
@@ -222,7 +272,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     const header={job:describe(job),scenario:details(job.project),input:job.input,compute:job.compute};
     if(job.type==='study'){
       const {rows,...summary}=job.output;
-      return {...header,summary,...page(rows,{offset,count})};
+      return {...header,summary:resultMetadata(summary),...page(rows,{offset,count})};
     }
     const end=Math.min(job.total,offset+count),rows=[],quality=[];
     let left=0,right=job.chunks.length;
@@ -242,16 +292,83 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         if(data.quality?.[i]&&Object.keys(data.quality[i]).length)quality[base+i-lo]=data.quality[i];
       }
     }
-    return {...header,summary:job.output,...(quality.length&&{quality:Array.from(rows,(_,i)=>quality[i]??{})}),offset,total:job.total,next:end<job.total?end:null,rows};
+    return {...header,summary:resultMetadata(job.output),...(quality.length&&{quality:Array.from(rows,(_,i)=>quality[i]??{})}),offset,total:job.total,next:end<job.total?end:null,rows};
   }
-  async function execute(name,a,signal){
+  async function execute(name,a,signal,onProgress,onStarted){
     const source=project,expected=revision;
-    const begin=(...args)=>{signal.throwIfAborted();checkRevision(expected);return createJob(...args)};
+    const begin=(...args)=>{
+      signal.throwIfAborted();checkRevision(expected);
+      const status=createJob(...args);
+      onStarted(jobs.get(status.id));
+      return status;
+    };
     const invoke=(type,options)=>worker({type,project:source,...options},signal);
+    if(!flows&&(name==='of_workflow'||(name==='of_status'&&workflows?.runs?.length))){
+      const {createWorkflowService}=await import('./automation-workflow.mjs');
+      signal.throwIfAborted();
+      flows??=createWorkflowService({call,compute,grants:[...scopes],revision:()=>revision,restore:workflows,notify});
+      workflows=undefined;
+    }
     switch(name){
-      case 'of_status':return {version:1,grants:[...scopes],scenario:details(project),jobs:[...jobs.values()].map(describe),
+      case 'of_live':return {mode:live?.mode??'independent',follow:!!live?.follow(),...live?.read(),
+        sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
+      case 'of_view':{
+        if(!live||!live.follow())throw problem('VIEW_CONTROL','Operator retains view control.','','Request Follow agent in a live session.');
+        checkRevision(a.revision??expected);
+        const report=['report','table','plot','dashboard'].includes(a.window);
+        if(report||a.window==='coverage'||a.jobId)check('run');
+        let job=a.jobId?completed(a.jobId):null;
+        if(report&&!job&&a.resultId){
+          const started=await execute('of_run',{request:{id:a.resultId}},signal,onProgress,onStarted);
+          job=lookup(started.id);
+          const stop=()=>job.controller.abort();
+          signal.addEventListener('abort',stop,{once:true});
+          try{
+            while(job.state==='running'){
+              signal.throwIfAborted();
+              checkRevision(expected);
+              if(paused||!live.follow())throw problem('VIEW_CONTROL','View control is paused.');
+              onProgress?.({progress:job.progress,total:1,message:job.stage??job.type});
+              await new Promise(resolve=>setTimeout(resolve,120));
+            }
+            if(job.error)throw Object.assign(Error(job.error.message),job.error);
+            completed(job.id);
+          }catch(error){stop();throw error}
+          finally{signal.removeEventListener('abort',stop)}
+        }
+        if(a.window==='coverage'&&job&&job.type!=='coverage')throw problem('INVALID_ARGUMENT','Choose the original coverage job.','jobId');
+        if(job&&!current(job))throw problem('STALE','This result belongs to earlier inputs.');
+        const guard=()=>{signal.throwIfAborted();checkRevision(expected);if(paused||!live.follow())throw problem('VIEW_CONTROL','View control is paused.')};
+        if(a.objectId?.startsWith('sat:')&&['2d','3d'].includes(a.window))check('run');
+        guard();
+        const shown=await live.view(a,{job,guard,signal,
+          page:options=>{check('run');if(!current(job))throw problem('STALE','Inputs changed. Refresh this result.');return results(job,options)},
+          publish:next=>publish(next,expected,signal,{workspace:true,selected:a.objectId,view:a.window!=='coverage'})});
+        return {window:a.window,...(job&&{jobId:job.id}),...shown};
+      }
+      case 'of_status':return {version:1,grants:[...scopes],scenario:{...details(project),time:live?.read().time??project.time},jobs:[...jobs.values()].map(describe),
+        mode:live?.mode??'independent',
+        context:structuredClone(context),paused,workflows:flows?.list()??[],
         undo:back.length,redo:forward.length,methods:samplingMethods,
-        workflow:'Use of_catalog for command examples, kinds and operations. of_new accepts UTC milliseconds. Use of_commands with preview then commit at the same revision. Start of_run or of_study, poll of_job, page of_results and export. Changes stay in this tab.'};
+        workflow:'Use of_catalog section guides for analysis recipes, layers, custom functions and plots. See examples, kinds, operations and tools for schemas. of_new accepts UTC milliseconds. Preview then commit of_commands at the same revision. Run of_run or of_study, poll of_job, page of_results. Use of_view to present and of_stream for files. Changes stay in this tab.'};
+      case 'of_session':{
+        checkRevision(a.revision);
+        if(a.objective!==undefined)context.objective=a.objective;
+        if(a.assumptions!==undefined)context.assumptions=a.assumptions;
+        return structuredClone(context);
+      }
+      case 'of_workflow':return flows.execute(a,signal);
+      case 'of_wait':{
+        const job=lookup(a.job),deadline=performance.now()+(a.timeoutMs??15000);
+        let last=-1;
+        while(job.state==='running'&&performance.now()<deadline){
+          signal.throwIfAborted();
+          if(job.progress>last){last=job.progress;onProgress?.({progress:last,total:1,message:job.stage??job.type})}
+          await new Promise(resolve=>setTimeout(resolve,Math.min(250,deadline-performance.now())));
+        }
+        signal.throwIfAborted();
+        return describe(job);
+      }
       case 'of_catalog':return catalog(project,a);
       case 'of_new':{
         checkRevision(a.revision);
@@ -288,7 +405,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         const {project:next,...info}=await invoke('publishTable',{args:a,origin:owner.revision,source:{table,total:owner.total,
           ...(owner.type==='study'?{cases:owner.output.rows}:{chunks:owner.chunks})}});
         checkRevision(expected);
-        if(a.mode==='commit')publish(next,expected,signal);
+        if(a.mode==='commit')await publish(next,expected,signal);
         return {...info,committed:a.mode==='commit'};
       }
       case 'of_reports':{
@@ -300,8 +417,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         checkRevision(a.revision);
         const [src,dst]=a.direction==='undo'?[back,forward]:[forward,back];
         if(!src.length)throw problem('NO_HISTORY','There is nothing to '+a.direction+'.','direction','Inspect the undo and redo counts with of_status.');
-        dst.push(project);project=src.pop();revision=stamp(project);
-        return details(project);
+        return publish(src.at(-1),expected,signal,{history:[src,dst]});
       }
       case 'of_commands':{
         const {mode,document}=a;
@@ -321,10 +437,19 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         }
         const {project:next,...out}=await invoke('commands',{document,studyOutputs,commit:mode==='commit',execute:mode==='inspect'||mode==='commit'});
         if(mode!=='inspect')checkRevision(expected);
-        if(next)out.scenario=publish(next,expected,signal);
+        if(next)out.scenario=await publish(next,expected,signal,{selected:out.selected,workspace:document.commands?.some(c=>c.action==='configureWorkspace')});
         return {...out,committed:!!next};
       }
+      case 'of_passes':{
+        if(a.table==='access'&&!a.station)throw problem('INVALID_ARGUMENT','Choose a station for geometric access.','station');
+        const start=a.start??source.start,end=a.end??source.end;
+        if(start<source.start||end>source.end||start>=end)throw problem('INVALID_ARGUMENT','Choose an increasing time span inside the current mission.','start');
+        return begin('passes',source,a,j=>worker({type:'passes',project:source,args:a},j.controller.signal,d=>receive(j,d)));
+      }
       case 'of_run':{
+        if(live&&a.request.time==null&&['at','explain'].includes(a.request.mode)){
+          a.request.time=live.read().time??source.time;
+        }
         const key=runKey(source,a.request);
         const hit=key&&a.fresh!==true&&[...jobs.values()].find(j=>j.type==='run'&&j.state==='complete'&&j.key===key&&j.project.id===source.id&&JSON.stringify(j.compute)===JSON.stringify(compute()));
         if(hit)return begin('run',source,a,()=>hit.output,undefined,{key,chunks:hit.chunks,reusedFrom:hit.id});
@@ -414,7 +539,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           const checked=validateScenario(next);
           buildGraph(checked);
           const commit=a.mode==='commit';
-          return {id,added:nodes.map(n=>n.id),committed:commit,...(commit&&{scenario:publish(checked,expected,signal)})};
+          return {id,added:nodes.map(n=>n.id),committed:commit,...(commit&&{scenario:await publish(checked,expected,signal)})};
         }
         if(!!a.source===!!a.recipe)throw problem('INVALID_ARGUMENT','Specify one resource recipe or named schedule source.','recipe');
         const saved=p=>p.workspace?.schedules?.find(s=>'@schedule:'+s.id===a.source)?.recipe;
@@ -509,7 +634,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         const keys=result.updated??[result.selected];
         const affected=keys.length?registry(next).impact(keys).affected.map(n=>n.id):[];
         const commit=a.mode==='commit'&&keys.length>0;
-        return {...result,bindings,affected,committed:commit,...(commit&&{scenario:publish(next,expected,signal)})};
+        return {...result,bindings,affected,committed:commit,...(commit&&{scenario:await publish(next,expected,signal)})};
       }
       case 'of_extension':{
         const {prepareExtension}=await import('./extension-client.mjs');
@@ -560,6 +685,29 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         return begin('design',source,definition,job=>worker({type:'design',project:source,definition,attachments},
           job.controller.signal,data=>receive(job,data)),undefined,{keys,sources:dependencies});
       }
+      case 'of_orbit_check':{
+        const record=source.records.find(r=>'sat:'+r[0]===a.vehicle);
+        if(!record)throw problem('INVALID_ARGUMENT','Unknown mission vehicle.','vehicle');
+        const start=a.start??source.start,end=a.end??source.end,stepMs=Math.round((a.stepSeconds??60)*1000);
+        if(start>=end||start<source.start||end>source.end||!Number.isSafeInteger(stepMs)||!Number.isSafeInteger(end-start))
+          throw problem('INVALID_ARGUMENT','Choose an increasing UTC span within the scenario and a representable step.','start');
+        const estimate={states:1+Math.ceil((end-start)/stepMs),stepMs,start,end};
+        if(a.estimate)return estimate;
+        return begin('orbitCheck',source,a,j=>worker({type:'orbitCheck',record,start,end,stepMs,args:a},
+          j.controller.signal,data=>receive(j,data)),estimate);
+      }
+      case 'of_query':case 'of_validate':{
+        const owner=completed(a.job);
+        if(!owner.output.table)throw problem('NO_TABLE','Choose a typed job.','job');
+        if(!current(owner)&&!a.allowHistorical)throw problem('STALE','Inputs have changed.','job','Recompute or explicitly choose allowHistorical.');
+        const input={total:owner.total,table:{...owner.output.table,run:{...owner.output.table.run,job:owner.id,scenarioRevision:owner.revision}},
+          ...(owner.type==='study'?{cases:owner.output.rows}:{chunks:owner.chunks})};
+        const {queryPlan}=await import('./automation-query.mjs');
+        const estimate=queryPlan(input,a);
+        if(a.estimate)return estimate;
+        return begin(name.slice(3),owner.project,a,job=>worker({type:'query',source:input,args:a,validate:name==='of_validate'},
+          job.controller.signal,data=>receive(job,data)),estimate,{sources:[owner],revision:owner.revision});
+      }
       case 'of_transform':{
         const prior=a.sources.map(s=>completed(s.job));
         const sources=prior.map((job,i)=>{
@@ -606,6 +754,29 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           }
           return result;
         },plan.estimate,{total:plan.count,completed:saved?.rows?.length??0,progress:(saved?.rows?.length??0)/Math.max(1,plan.count)});
+      }
+      case 'of_render':{
+        check('run');
+        if(a.mode==='preview'){
+          const owner=completed(a.job);
+          if(owner.output.format!=='png'||!owner.artifact)throw problem('INVALID_ARGUMENT','Choose a finished PNG job.','job');
+          if(owner.artifact.blob.size>2*1048576)throw problem('TRANSFER_SIZE','Image is larger than 2 MiB.','job','Use of_stream mode file for verified chunked transfer.');
+          const bytes=new Uint8Array(await owner.artifact.blob.arrayBuffer());
+          let raw='';
+          for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+          return {mimeType:'image/png',base64:btoa(raw),width:owner.output.width,height:owner.output.height,revision:owner.revision,sha256:owner.artifact.sha256};
+        }
+        const {renderPlan,renderSources}=await import('./agent-camera.mjs');
+        const plots=renderSources(source,a,completed,current);
+        const plan=renderPlan(source,a,plots);
+        if(a.mode==='estimate')return plan;
+        return begin('download',source,a,async job=>{
+          const {artifact}=await worker({type:'render',args:a,project:source,plots},job.controller.signal,
+            p=>{job.progress=p.progress;job.completed=Math.round(plan.frames*p.progress)});
+          job.artifact=artifact;
+          return {kind:'download',source:source.id,...plan,total:plan.frames,pages:plan.frames,
+            revision:job.revision,bytes:artifact.blob.size,sha256:artifact.sha256};
+        },plan,{total:plan.frames});
       }
       case 'of_stream':{
         check('run');
@@ -670,7 +841,15 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         }
         return describe(job);
       }
-      case 'of_results':return results(completed(a.job),a);
+      case 'of_results':{
+        const job=lookup(a.job);
+        if(a.partial&&job.state==='running'&&job.chunks.length){
+          const chunks=job.chunks.slice(),last=chunks.at(-1);
+          const view={...job,chunks,total:last.offset+last.count};
+          return {...await results(view,a),partial:true};
+        }
+        return results(completed(a.job),a);
+      }
       case 'of_promote':{
         check('run');checkRevision(a.revision);
         const job=completed(a.job);
@@ -679,7 +858,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         if(!row||row.partial)throw Error('Select an evaluated case without missing outputs.');
         const {project:next,...diff}=await invoke('promote',{recipe:job.output.recipe,index:a.index,parameters:row.parameters});
         checkRevision(expected);
-        return {...diff,case:row,...(a.mode==='commit'?{scenario:publish(next,expected,signal)}:{})};
+        return {...diff,case:row,...(a.mode==='commit'?{scenario:await publish(next,expected,signal)}:{})};
       }
       case 'of_export':{
         if(a.kind==='properties'){
@@ -742,23 +921,57 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     throw problem('UNKNOWN_TOOL','Unsupported operation.');
   }
   async function call(name,args={},options={}){
-    let locked=false;
+    // Persist compact receipts only. Never persist the payload, a permission
+    // token, an exported file, or an arbitrary job result in the retry log.
+    if(options.requestKey===undefined)return invokeTool(name,args,options);
+    const key=options.requestKey;
+    try{
+      check('read');
+      const tool=definition(name);
+      checkArguments(tool,args);check(tool.scope);
+      if(typeof key!=='string'||!/^[A-Za-z0-9._:-]{1,128}$/.test(key))throw problem('INVALID_ARGUMENT','Invalid request key.');
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([name,args])));
+      const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+      check('read');
+      const old=receipts.get(key)??inFlight.get(key);
+      if(old){
+        if(old.grants?.some(grant=>!scopes.has(grant)))throw problem('DENIED','Prior request used a different grant set.','requestKey','Ask the operator to review the saved workspace.');
+        if(old.hash!==hash)throw problem('KEY_CONFLICT','Request key already used for different inputs.','requestKey','Use a unique key for each distinct operation.');
+        if(old.promise)return structuredClone(await old.promise);
+        throw problem('ALREADY_APPLIED','This operation already succeeded at revision '+old.revision+'.','requestKey',
+          old.job&&scopes.has('run')?'Inspect job '+old.job+' via of_job.':'Inspect of_status and the current scenario. Do not repeat the edit.');
+      }
+      const promise=invokeTool(name,args,{...options,receipt:{key,hash,grants:[...scopes]}});
+      inFlight.set(key,{hash,promise});
+      try{return await promise}finally{inFlight.delete(key)}
+    }catch(e){return {version:1,ok:false,revision,error:failure(e)}}
+  }
+  async function invokeTool(name,args,options){
+    let locked=false,started;
     const readRevision=revision;
     const signal=options.signal?AbortSignal.any([lifetime.signal,options.signal]):lifetime.signal;
     try{
       check('read');
       const tool=definition(name);checkArguments(tool,args);check(tool.scope);
+      if(paused&&name!=='of_status'&&!(name==='of_job'&&args.action!=='forget')&&
+        !(name==='of_workflow'&&['status','list','pause','checkpoint','cancel'].includes(args.mode)))
+        throw problem('PAUSED','Operator paused the session.','','Wait for the operator to resume.');
       signal.throwIfAborted();
       const edit=artifactEdit(name,args)||name==='of_engineering'&&args.mode==='promote'||name==='of_reports'&&!['list','read'].includes(args.action)||name==='of_satellites'&&args.mode==='commit'||name==='of_compute'&&['configure','reset'].includes(args.mode)||tool.scope==='write'||name==='of_schedule'&&!['estimate','run','list'].includes(args.mode)||name==='of_commands'&&args.mode!=='inspect'||name==='of_study'&&args.mode!=='estimate';
       if(edit){
         if(busy)throw problem('BUSY','Another transaction is pending.','','Retry after it finishes and refresh of_status.');
         busy=locked=true;
       }
-      const data=await execute(name,structuredClone(args),signal);
+      const data=await execute(name,structuredClone(args),signal,options.onProgress,job=>{started=job});
+      if(options.receipt)receipts.set(options.receipt.key,{...options.receipt,revision,job:jobs.has(data?.id)?data.id:undefined});
       signal.throwIfAborted();
-      log(name,true,undefined,data?.job?.id??(jobs.has(data?.id)?data.id:undefined),locked?revision:readRevision);
+      // Polling shouldn't advance its own cursor or evict actual operator edits.
+      if(name!=='of_live')log(name,true,undefined,data?.job?.id??(jobs.has(data?.id)?data.id:undefined),locked?revision:readRevision);
       return {version:1,ok:true,revision:locked?revision:readRevision,data};
     }catch(e){
+      // A cancellation between allocation and delivery must not orphan work.
+      // Once returned, the job belongs to the session, independent of this call.
+      if(started?.state==='running')started.controller.abort();
       const error=failure(e);
       if(!closed)log(name,false,error.code);
       return {version:1,ok:false,revision,error};
@@ -766,7 +979,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
   }
   function close(){
     if(closed)return;
-    closed=true;lifetime.abort();artifacts.close();transfers.close();
+    closed=true;unsubscribe?.();lifetime.abort();flows?.close();artifacts.close();transfers.close();
     for(const job of jobs.values())if(job.state==='running')job.controller.abort();
     jobs.clear();sessionStates.clear();back.length=0;forward.length=0;
   }
@@ -787,5 +1000,18 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     check('read');check('run');check('export');
     return structuredClone(completed(id).project);
   }
-  return {call,close,capture,tables,reportProject,download:descriptor=>transfers.verifiedDownload(descriptor,lifetime.signal),snapshot:()=>{check('read');return structuredClone(project)},audit:()=>structuredClone(audit)};
+  return {call,close,capture,tables,reportProject,grants:[...scopes],download:descriptor=>transfers.verifiedDownload(descriptor,lifetime.signal),snapshot:()=>{check('read');return structuredClone(project)},audit:()=>structuredClone(audit),
+    inspectLocal:(includeRecovery=true)=>{check('read');return {revision,paused,name:project.name,jobs:[...jobs.values()].map(describe),
+      ...(includeRecovery&&{retries:structuredClone([...receipts.values()]),workflows:flows?.snapshot()??workflows}),workflowStatus:flows?.list()??[]}},
+    checkpointLocal:()=>{check('read');return checkpoint(project,sessionStates)},
+    restoreLocal:saved=>{check('run');return saveSession(project,saved)},
+    applyLocal:(next,expected)=>{
+      if(busy)throw problem('BUSY','Another transaction is pending.');
+      const result=publish(next,expected,lifetime.signal);
+      if(live)return result.then(value=>{log('operator.merge',true);return value});
+      log('operator.merge',true);
+      return result;
+    },
+    setPaused:value=>{check('read');paused=!!value;if(paused)flows?.pause()},
+  };
 }

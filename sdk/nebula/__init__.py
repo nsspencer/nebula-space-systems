@@ -1,0 +1,319 @@
+"""Synchronous, dependency-free local client for Nebula Space Systems."""
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass, field
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+from typing import Any, BinaryIO, Callable, Iterator
+
+__all__ = ["Session", "Preview", "NebulaError"]
+
+
+class NebulaError(RuntimeError):
+    """Structured Studio/MCP failure. Inspect detail for path and recovery hint."""
+
+    def __init__(self, detail: dict, revision: str | None = None):
+        self.detail = detail
+        self.revision = revision
+        self.code = detail.get("code", "FAILED")
+        super().__init__(detail.get("message", str(self.code)))
+
+
+@dataclass(frozen=True)
+class Preview:
+    review: dict
+    _session: Session
+    _document: str = field(repr=False)
+    _revision: str
+
+    def commit(self, *, request_key: str | None = None) -> dict:
+        """Commit exactly the reviewed inputs against their original revision."""
+        return self._session.call("of_commands", mode="commit", document=json.loads(self._document),
+                                  revision=self._revision, request_key=request_key)
+
+
+def _job_id(job: str | dict) -> str:
+    return job if isinstance(job, str) else job["id"]
+
+
+class Session:
+    """One isolated MCP workspace. Use as a context manager to release the child."""
+
+    def __init__(self, *, headless: bool = False, grants: tuple[str, ...] | None = None,
+                 origin: str | None = None, root: str | Path | None = None,
+                 bridge: str | Path | None = None, node: str = "node"):
+        repo = Path(root or os.environ.get("NEBULA_HOME") or Path(__file__).resolve().parents[2])
+        if headless:
+            if bridge or origin:
+                raise ValueError("Headless mode runs only the private local Studio")
+            path = repo / "sdk" / "headless.mjs"
+            args = ["--grants", ",".join(grants if grants is not None else ("read",))]
+        else:
+            if grants is not None:
+                raise ValueError("Choose interactive grants in Studio")
+            path = Path(bridge) if bridge else repo / "bridge.mjs"
+            args = ["--origin", origin or "https://www.nebulaspacesystems.com", "--port", "0"]
+        if not path.is_file():
+            raise FileNotFoundError("Set root or NEBULA_HOME to a checkout or supply the bridge path")
+        self._child = subprocess.Popen([node, str(path.resolve()), *args], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self._lock = threading.RLock()
+        self._seq = 0
+        self._closed = False
+        try:
+            self.info = self._rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                                 "clientInfo": {"name": "nebula-python", "version": "1.0.0"}})
+            self._send({"method": "notifications/initialized"})
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._child.stdin.close()
+        except BrokenPipeError:
+            pass
+        try:
+            self._child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self._child.terminate()
+            self._child.wait(timeout=5)
+        finally:
+            self._child.stdout.close()
+
+    def _send(self, message: dict):
+        if self._closed:
+            raise RuntimeError("MCP session closed")
+        line = json.dumps({"jsonrpc": "2.0", **message}, allow_nan=False, separators=(",", ":"))
+        self._child.stdin.write(line + "\n")
+        self._child.stdin.flush()
+
+    def _rpc(self, method: str, params: dict | None = None, *,
+             progress: Callable[[dict], None] | None = None,
+             request_key: str | None = None) -> dict:
+        with self._lock:
+            self._seq += 1
+            seq = self._seq
+            params = dict(params or {})
+            if request_key is not None:
+                params["_meta"] = {"com.nebulaspacesystems/requestKey": request_key}
+            if progress:
+                params.setdefault("_meta", {})["progressToken"] = seq
+            self._send({"id": seq, "method": method, "params": params})
+            try:
+                for line in self._child.stdout:
+                    msg = json.loads(line)
+                    if (progress and msg.get("method") == "notifications/progress"
+                            and msg["params"]["progressToken"] == seq):
+                        progress(msg["params"])
+                    if msg.get("id") != seq:
+                        continue
+                    if "error" in msg:
+                        raise NebulaError(msg["error"])
+                    return msg["result"]
+            except KeyboardInterrupt:
+                self._send({"method": "notifications/cancelled", "params": {"requestId": seq}})
+                raise
+            raise ConnectionError("MCP process exited. Check the bridge and local browser diagnostics.")
+
+    def tools(self) -> list[dict]:
+        return self._rpc("tools/list")["tools"]
+
+    def resources(self) -> list[dict]:
+        return self._rpc("resources/list")["resources"]
+
+    def resource(self, uri: str) -> list[dict]:
+        return self._rpc("resources/read", {"uri": uri})["contents"]
+
+    def call(self, name: str, /, *, request_key: str | None = None,
+             progress: Callable[[dict], None] | None = None, **arguments: Any) -> dict:
+        """Execute any advertised tool, preserving the response revision and data."""
+        result = self._rpc("tools/call", {"name": name, "arguments": arguments},
+                           progress=progress, request_key=request_key)
+        reply = result.get("structuredContent")
+        if reply is None:
+            reply = json.loads(result["content"][0]["text"])
+        if result.get("isError") or reply.get("ok") is False:
+            raise NebulaError(reply.get("error", reply), reply.get("revision"))
+        return reply
+
+    def pairing(self) -> dict:
+        """Keep port and one-time code private. Do not include them in logs."""
+        return self.call("orbital_pairing")
+
+    def wait_connected(self, timeout: float = 300) -> dict:
+        stop = time.monotonic() + timeout
+        while not self.pairing()["paired"]:
+            if time.monotonic() >= stop:
+                raise TimeoutError("Pair using a fresh code from pairing()")
+            time.sleep(0.4)
+        return self.status()
+
+    def status(self) -> dict:
+        return self.call("of_status")
+
+    def preview(self, document: dict, revision: str | None = None) -> Preview:
+        frozen = json.dumps(document, allow_nan=False)
+        base = revision if revision is not None else self.status()["revision"]
+        review = self.call("of_commands", mode="preview", revision=base, document=json.loads(frozen))
+        return Preview(review, self, frozen, base)
+
+    def run(self, request: dict, **options: Any) -> dict:
+        return self.call("of_run", request=request, **options)["data"]
+
+    def wait(self, job: str | dict, *, timeout: float | None = None,
+             progress: Callable[[dict], None] | None = None) -> dict:
+        """Wait for completion or pause. Interrupting this wait leaves the job active."""
+        end = time.monotonic() + timeout if timeout is not None else None
+        use_wait = any(t["name"] == "of_wait" for t in self.tools())
+        while True:
+            left = max(0, end - time.monotonic()) if end is not None else 10
+            if use_wait:
+                task = self.call("of_wait", job=_job_id(job), timeoutMs=int(1000 * min(10, left)),
+                                 progress=progress)["data"]
+            else:
+                task = self.call("of_job", job=_job_id(job))["data"]
+                if progress:
+                    progress(task)
+            if task["state"] in ("complete", "paused"):
+                return task
+            if task["state"] not in ("running", "queued"):
+                raise NebulaError(task.get("error") or {"code": task["state"]})
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError("Job still running. Inspect or cancel via of_job.")
+            if not use_wait:
+                time.sleep(min(left, 0.4))
+
+    def pages(self, job: str | dict, count: int = 250) -> Iterator[dict]:
+        offset = 0
+        while True:
+            page = self.call("of_results", job=_job_id(job), count=count, offset=offset)["data"]
+            yield page
+            if page["next"] is None:
+                return
+            if page["next"] <= offset:
+                raise ValueError("Invalid results offset")
+            offset = page["next"]
+
+    def rows(self, job: str | dict, count: int = 250) -> Iterator[Any]:
+        for page in self.pages(job, count):
+            yield from page["rows"]
+
+    def dataframe(self, job: str | dict, count: int = 250):
+        """Materialize a table with stable column IDs and sparse cell flags."""
+        import pandas as pd
+        pages = self.pages(job, count)
+        first = next(pages)
+        fields = first.get("summary", {}).get("table", {}).get("columns", [])
+        columns = [field["id"] for field in fields]
+        quality = {}
+
+        def records():
+            from itertools import chain
+            for page in chain((first,), pages):
+                for i, flags in enumerate(page.get("quality", [])):
+                    if flags:
+                        quality[page["offset"] + i] = flags
+                for row in page["rows"]:
+                    if columns and isinstance(row, list):
+                        if len(row) != len(columns):
+                            raise ValueError("Column count differs from result metadata")
+                        yield dict(zip(columns, row))
+                    else:
+                        yield row
+
+        frame = pd.DataFrame.from_records(records()) if first["rows"] else pd.DataFrame(columns=columns)
+        frame.attrs["nebula"] = {k: first[k] for k in ("job", "summary", "scenario") if k in first}
+        frame.attrs["nebula"]["quality"] = quality
+        return frame
+
+    def upload(self, kind: str, source: BinaryIO) -> dict:
+        """Verify a seekable binary source starting at the current offset."""
+        start = source.tell()
+        digest = hashlib.sha256()
+        while chunk := source.read(262144):
+            digest.update(chunk)
+        size = source.tell() - start
+        source.seek(start)
+        state = self.call("of_transfer", action="begin", kind=kind, bytes=size,
+                          sha256=digest.hexdigest())["data"]
+        transfer = state["transfer"]
+        sent = 0
+        try:
+            while sent < size:
+                n = state["chunkBytes"]
+                if not 0 < n <= 262144:
+                    raise ValueError("Invalid transfer chunk size")
+                chunk = source.read(min(n, size - sent))
+                if not chunk:
+                    raise ValueError("Interrupted upload")
+                state = self.call("of_transfer", action="append", transfer=transfer, offset=sent,
+                                  base64=base64.b64encode(chunk).decode("ascii"))["data"]
+                sent += len(chunk)
+                if state["offset"] != sent:
+                    raise ValueError("Unexpected upload offset")
+            result = self.call("of_transfer", action="finish", transfer=transfer)["data"]
+            if result["sha256"] != digest.hexdigest() or not result["ready"] or result["offset"] != size:
+                raise ValueError("Upload verification failed")
+            return result
+        except BaseException:
+            self.call("of_transfer", action="drop", transfer=transfer)
+            raise
+
+    def download(self, descriptor: dict, sink: BinaryIO) -> int:
+        """Write to a staging sink. Use it only after the final digest check succeeds."""
+        transfer, size = descriptor["transfer"], descriptor["bytes"]
+        if descriptor["direction"] != "download" or size < 0:
+            raise ValueError("Expected a download descriptor")
+        digest = hashlib.sha256()
+        offset = 0
+        while offset < size:
+            part = self.call("of_transfer", action="read", transfer=transfer, offset=offset)["data"]
+            chunk = base64.b64decode(part["base64"], validate=True)
+            end = offset + len(chunk)
+            if (part["offset"] != offset or part["transfer"] != transfer or not chunk or end > size
+                    or part["bytes"] != size or part["sha256"] != descriptor["sha256"]
+                    or part["next"] != (None if end == size else end)):
+                raise ValueError("Unexpected download range")
+            if sink.write(chunk) != len(chunk):
+                raise OSError("Short write")
+            digest.update(chunk)
+            offset = end
+        if digest.hexdigest() != descriptor["sha256"]:
+            raise ValueError("Checksum mismatch. Discard staged bytes.")
+        return offset
+
+    def pack(self, sink: BinaryIO, *, include_private: bool = False, checkpoint: bool = False) -> int:
+        """Pack a portable OFP1 archive. Default scope excludes private inputs."""
+        file = self.call("of_portable", action="pack", private=include_private, checkpoint=checkpoint)["data"]
+        try:
+            return self.download(file, sink)
+        finally:
+            self.call("of_transfer", action="drop", transfer=file["transfer"])
+
+    def restore(self, source: BinaryIO, revision: str, *, restore_checkpoint: bool = False) -> dict:
+        transfer = self.upload("portable", source)["transfer"]
+        try:
+            info = self.call("of_portable", action="inspect", transfer=transfer)["data"]
+            args = {k: info[k] for k in ("indexSha256", "expandedBytes")}
+            self.call("of_portable", action="verify", transfer=transfer, **args)
+            return self.call("of_portable", action="open", transfer=transfer, revision=revision,
+                             restoreCheckpoint=restore_checkpoint, **args)
+        finally:
+            self.call("of_transfer", action="drop", transfer=transfer)

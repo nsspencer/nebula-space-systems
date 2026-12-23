@@ -1,4 +1,5 @@
 import {budgetWorker} from './compute-settings.mjs';
+import {DISCONNECTED} from './site-mode.mjs';
 import { ECOM_TERMS, FORCE_DEFAULTS, FORCE_LIMITS, PRECISE_FORCES, normalizeForces, orbitUncertainty } from './forces.mjs';
 import { attachTrajectory, idealState } from './trajectory.mjs';
 
@@ -199,6 +200,10 @@ export function createForceEditor(host, { previous, build, epoch, refresh, proje
   for (const key of ['weather','eop']) {
     const source = host.querySelector('[data-env="' + key + '"]');
     const fetchButton = source.querySelector('[data-fetch]'), file = source.querySelector('input');
+    if(DISCONNECTED){
+      fetchButton.textContent='Use offline pack';
+      fetchButton.title='Use the dated snapshot installed on this network. Import CSV for other dates.';
+    }
     const path = '/api/space-weather?type=' + (key === 'weather' ? 'space' : key);
     async function load(selected) {
       const span = source.querySelector('span');
@@ -218,6 +223,7 @@ export function createForceEditor(host, { previous, build, epoch, refresh, proje
         if(key==='eop')field('iau').checked=true;
         describe(key);
         if(response?.headers.get('x-orbit-source')==='cached')span.textContent+=' · Cached snapshot';
+        if(response?.headers.get('x-orbit-source')==='disconnected')span.textContent+=' · Offline pack';
         refresh();
       } catch (error) {
         describe(key);

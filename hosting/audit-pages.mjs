@@ -11,7 +11,7 @@ const root='.orbital-cache/pages-public';
 const manifest={revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
   reviewedAt:new Date().toISOString(),files:{},archiveMembers:0,models:0};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const text=/\.(?:m?js|html|css|json|geojson|txt|tsv|csv|svg|md)$|^_headers$|^inspect$/i;
+const text=/\.(?:m?js|html|css|json|geojson|txt|tsv|csv|svg|md|yaml)$|^_headers$|^inspect$/i;
 function scan(name,bytes){
   if(name.startsWith('/')||name.includes('\\')||name.split('/').includes('..'))throw Error('Unsafe path');
   let content=null;
@@ -25,13 +25,16 @@ function scan(name,bytes){
     manifest.models++;
     content=header;
   }else if(name.endsWith('.zip')){
-    if(name!=='kestrel.zip')throw Error('Unexpected archive');
+    const skill=name==='nebula-mission-analysis.zip';
+    if(!skill&&name!=='kestrel.zip')throw Error('Unexpected archive');
     let total=0;
     const archive=unzipSync(bytes,{filter:file=>{
       if((total+=file.originalSize)>100*1024*1024)throw Error('Archive too large');
       return true;
     }});
+    if(skill&&Object.keys(archive).length!==3)throw Error('Incomplete skill');
     for(const [path,file] of Object.entries(archive)){
+      if(skill&&!/^nebula-mission-analysis\/(SKILL\.md|agents\/openai\.yaml|references\/tracking\.json)$/.test(path))throw Error('Unexpected skill member');
       if(!text.test(path)&&!/\.(jpg|png)$/.test(path))throw Error('Unexpected archive member');
       scan(path,Buffer.from(file.buffer,file.byteOffset,file.byteLength));
       manifest.archiveMembers++;
@@ -40,7 +43,9 @@ function scan(name,bytes){
     scan(name.slice(0,-3),gunzipSync(bytes,{maxOutputLength:32*1024*1024}));
   }
   checkPublicFile(name,content);
-  if(content&&/(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/|\.r2\.cloudflarestorage\.com|ORBIT_D1_TOKEN|CLOUDFLARE_API_TOKEN)/i.test(content))
+  // Public, opt-in model server suggestions. Never allow a configured private service.
+  const checked=name==='ai-providers.mjs'?content.replace(/url:'http:\/\/localhost:(?:1234|8000)\/v1'/g,''):content;
+  if(checked&&/(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/|\.r2\.cloudflarestorage\.com|ORBIT_D1_TOKEN|CLOUDFLARE_API_TOKEN)/i.test(checked))
     throw Error('Internal configuration in '+name);
 }
 for(const file of await readdir(root,{recursive:true,withFileTypes:true})){
@@ -53,6 +58,8 @@ for(const file of await readdir(root,{recursive:true,withFileTypes:true})){
   manifest.files[key]={bytes:bytes.length,sha256:hash(bytes)};
 }
 const read=name=>readFile(join(root,name),'utf8');
+if((await read('nebula-mission-analysis.sha256')).trim()!==hash(await readFile(join(root,'nebula-mission-analysis.zip')))+'  nebula-mission-analysis.zip')
+  throw Error('Skill digest mismatch');
 const {releaseAssets,staticSite,feedOrigin}=await import('../.orbital-cache/pages-public/site-mode.mjs');
 if(!staticSite||feedOrigin!==(process.env.ORBIT_FEED_ORIGIN||''))throw Error('Incorrect data mode');
 if(feedOrigin&&new URL(feedOrigin).protocol!=='https:')throw Error('Public data requires HTTPS');

@@ -21,7 +21,7 @@ Two further workflows exercise the installed client with no prior mission.
 
 The workflow editor previews and commits inside the isolated copy. Use **Step** to stop before a commit and examine the proposed changes. The **settings** steps explicitly export private values from these synthetic scenarios. Inspect those requests before adapting the workflows to sensitive missions.
 
-## What runs
+## Ordered version 1 workflows
 
 The browser and the [paired client](AUTOMATION.md) both call the same session dispatcher. The runner uses a private workspace with read, write, run and export access. It starts empty unless you explicitly select an open scenario copy. No pairing or model account is needed. Uploaded scripts can process the inputs available in this workspace. Inspect them first. An individual command batch is atomic. An entire workflow can include multiple committed batches within the isolated copy.
 
@@ -57,6 +57,72 @@ This creates an empty scenario and lists the Workbench operations involving dist
 
 To use the same JSON with a local agent, follow [Run a workflow from a shell](AUTOMATION.md#run-a-workflow-from-a-shell). The browser executes the study in both cases.
 
+## Dependency workflows in Studio and MCP
+
+Choose **Try sampling sweep** for a complete version 2 example. It builds the same look-angle mission, runs three sampling intervals and checks each result. Choose **Dependency plan** to see the order and which calls can share a worker wave. **Step** runs one iteration of the next available step. **Pause** lets current calls finish, then **Continue** resumes in the same private session. Closing this editor discards its session. Keep the document with **Save workflow**. For crash recovery, use a paired branch with checkpointing enabled.
+
+The expected sample counts for the one-hour report are 361, 181 and 121 for intervals of 10, 20 and 30 seconds. The first and last times are included. Set `parameters.seconds` in ascending order if using the built-in example's first row as the finest result. Verify the output of **samples** before increasing the number of cases. The full reports remain in session jobs, while each sweep row keeps the job ID and sample count.
+
+### Step reference
+
+Version 1 remains ordered. Version 2 derives dependencies from every `$ref` and the optional `after` list. Forward references are valid. If a read must follow an edit, depend explicitly on that edit even when its response is unused. Keep all dependent writes linked by revisions. An independent step may run before a dependent write further up the document.
+
+| Field | Behavior |
+| --- | --- |
+| `id` | Unique step key. Reserved names include `parameters`, `iteration`, `point`, `previous`, `response` and `local`. |
+| `tool` and `args` | Call an existing operation under its normal grants. Use `wait:true` for jobs. Nested `of_workflow` calls are rejected. |
+| `body` | Ordered array of calls with local IDs. `local.A.data` reads the response of an earlier call A. The last response becomes the step output. Pause may preserve a partially completed body. |
+| `value` | Compute a JSON value using the expression language. Choose exactly one of `tool`, `body` and `value`. |
+| `when` | Boolean checked before each iteration. False skips this point and returns `skipped:true` with null data. Guard consumers of skipped steps. |
+| `sweep` | Map of nonempty lists or references to them. Points are generated in Cartesian order with the final axis changing fastest. Each `data.rows` entry contains `point` and `response`. |
+| `repeat` | Supply a positive integer `max`. Omit `until` for a fixed loop. Otherwise a false test at the bound raises `NO_CONVERGENCE`. `iteration` starts at zero. `previous` holds the last projected response or `initial` on entry, default null. |
+| `assert`, `message` | Check a boolean on each successful iteration. False stops further scheduling with `ASSERTION_FAILED`. Prior commits remain in the private workspace. |
+| `select` | Project the response's `data` before keeping it. Inside `select`, `assert` and `until`, `response` refers to the original response. Repeated steps retain just the final iteration per point. |
+
+Set `concurrency` on the document to opt into parallel execution, default 1. Parallel reads and supported awaited calculations share a wave until the browser worker and memory budgets are reached. Potentially mutating calls run alone within that workflow. Sweep cases within a step run one at a time. Repeated job producers wait for new jobs before launching the next case. Standard `of_run` results reuse exact eligible session inputs unless `fresh:true`. Use `of_job` with `action:"forget"` in a body after extracting all needed fields to release a completed job in large studies. A later step cannot read a forgotten job.
+
+### Example with a convergence check
+
+This small arithmetic example doubles a sample count until the interval meets each requested resolution. It checks spacing only. Validate the physical result separately, for example with `of_precision`.
+
+```json
+{
+  "version": 2,
+  "parameters": {"spanSeconds":3600},
+  "steps": [
+    {
+      "id":"grid",
+      "sweep":{"maxSeconds":[60,30,10]},
+      "repeat":{
+        "max":12,
+        "initial":{"data":1},
+        "until":{"$op":"le","args":[
+          {"$op":"div","args":[{"$ref":"parameters.spanSeconds"},{"$ref":"response.data"}]},
+          {"$ref":"point.maxSeconds"}
+        ]}
+      },
+      "value":{"$op":"mul","args":[{"$ref":"previous.data"},2]},
+      "assert":{"$op":"gt","args":[{"$ref":"response.data"},0]}
+    },
+    {"id":"count","value":{"$op":"length","args":[{"$ref":"grid.data.rows"}]}}
+  ]
+}
+```
+
+Expect 64, 128 and 512 intervals. Expressions support numeric `add sub mul div min max abs`, scalar comparisons `eq ne`, numeric comparisons `lt le gt ge`, boolean `and or not`, conditional `if` and array `sum mean length at`. `if` takes test, true branch and false branch. `at` uses a zero-based index. Boolean operators short-circuit. Number operations reject nonfinite inputs or results. Use consistent units. Only literal workflow expressions execute. Tool response fields are data.
+
+### Agent control and recovery
+
+Use `of_workflow` with one of the following modes. Each operation returns the regular response envelope. Read the flow ID from `data.id`, distinct from a calculation job ID.
+
+1. Send `validate` with `document`, then `start` with the same reviewed document. Inspect dynamic arguments as each tool runs. Validate checks structure and static inputs.
+2. Use `list` or `status` with the run `id`. Inspect `active` for step, point, iteration and running job IDs. `completed` counts finished steps.
+3. Send `pause` or `checkpoint` with `id`. Wait for `paused` before `resume`. A short run may already be complete. Changes to the scenario or compute policy invalidate resume. If only the settings changed, restore the original `of_compute` settings first. Include deliberate engine changes as explicit workflow steps. A failed assertion, an external edit or a nonconverging loop requires review and a new run.
+4. Use `result` with `id` and `step`. For sweeps read `data.data.rows` and follow `data.data.next` with `offset` and `count`, default 50. The two levels are the MCP response and the saved step response.
+5. `cancel` stops scheduling and requests cancellation of jobs the flow created and is awaiting. It leaves other session work alone. `forget` drops the flow after it stops. Job data has a separate lifetime.
+
+Checkpointing a workflow pauses in memory. To recover across disconnects, enable **Checkpoint this branch in this browser** before pairing. This may store private inputs, workflow documents and step results. Only use it on a trusted device. Reconnect to the exact recovered branch with the original grants and resume explicitly. The runner refuses to replay an interrupted potential edit. After reload, dependent reads can reconstruct a completed, awaited `of_run` or `of_analysis` job at the same revision and compute policy. This runs the calculation again. `replayingJobs` counts such replacements. Original job handles, transient transfers, other job types and live environmental inputs are not restored by the flow. Archive critical results independently.
+
 ## Recording, study setup and drafts
 
 Use [Script console](SCRIPT-EDITOR.md) to record and debug editable commands, including reusable functions. Use **Parameter study → Save runnable workflow** for a scenario plus the study definition. Recording property edits alone does not capture a complete study or reproduce camera gestures.
@@ -64,6 +130,11 @@ Use [Script console](SCRIPT-EDITOR.md) to record and debug editable commands, in
 **Recover drafts → Save private workflow** packages one working project with uncommitted editor inputs. It includes private data. The last step lists the editors from the supplied file. Add a step calling `of_draft` with `draft:{"$ref":"parameters.draft"}` and a zero-based `index` to see one editor. Review unresolved form fields or unfinished script text before translating them to commands. They never execute automatically. Resume and discard controls for the original browser drafts remain local to their owner.
 
 ## Scope and evidence
+
+- [Dependency graph tests](tests/automation-flow-graph.test.mjs) cover validation, convergence, memory admission, permissions, cancellation and recovery.
+- [Studio and MCP comparison](tests/automation-flow-graph.browser.mjs) runs the sampling sweep from scratch in both interfaces under the graphics guard.
+
+On 23 December 2026 the Windows check returned 361, 181 and 121 samples through each interface. The MCP run paused, saved a named version, disconnected, reloaded Studio, paired again and resumed. With `NEBULA_VERIFY_SCHEMA=yes` and the optional [SDK test dependencies](BRIDGE.md#verification), 25 workflow replies and two status replies passed schema validation. The guarded browser and automation job peaked at 1,008.4 MiB on the deferred graphics route. This compares two entry points into the same analysis engine. It does not independently establish orbital accuracy.
 
 The saved workflow supplies commands, inputs and execution settings. Independent tools and data may require installed assets. The satellite catalog can change between runs. Pin specific elements and archive the resulting project for reproducibility. A changed decision rule can select a different winner. Review the selected case before using `of_promote`.
 

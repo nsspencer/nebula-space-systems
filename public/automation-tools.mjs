@@ -9,6 +9,12 @@ import {lunarTool} from './automation-lunar.mjs';
 import {rfTool} from './automation-rf.mjs';
 import {campaignTool} from './automation-campaign.mjs';
 import {artifactTools} from './automation-artifacts.mjs';
+import {workflowInput} from './workflow-schema.mjs';
+import {transformSchema} from './report-transform-schema.mjs';
+import {contract} from './automation-contracts.mjs';
+import {renderFields,liveViewFields} from './agent-camera.mjs';
+import {reportMapSchema} from './report-map.mjs';
+import {queryFields,validationFields} from './automation-query.mjs';
 const string=description=>({type:'string',minLength:1,description});
 const enumeration=(...values)=>({type:'string',enum:values});
 const int=(minimum,description)=>({type:'integer',minimum,description});
@@ -22,15 +28,45 @@ function tool(name,scope,description,properties={},required=[]){
   tools.push({name,scope,description:'['+scope+'] '+description,inputSchema:{type:'object',properties,required,additionalProperties:false}});
 }
 tool('of_status','read','Start here. Session grants, local scenario, revision, jobs and workflow. All operations use version 1.');
+tool('of_live','read','Read the Studio collaboration mode, current operator selection, clock, camera, layers and activity since an optional event sequence. Refresh before editing.',{since:int(0,'Last activity sequence received')});
+tool('of_view','write','Present results in Studio when the operator follows you. Use objectId, a typed jobId for report/table/plot/dashboard, or coverage jobId. Choose a pane, series, X axis, columns, styles or page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
+  ...liveViewFields,
+  window:enumeration('objects','properties','timeline','2d','3d','coverage','report','table','plot','dashboard','dismiss'),
+  objectId:string('Graph object ID'),jobId:job,resultId:string('Saved output ID'),timeSec:{type:'number',minimum:0},
+  latitudeDeg:{type:'number',minimum:-90,maximum:90},longitudeDeg:{type:'number',minimum:-180,maximum:180},zoom:{type:'number',exclusiveMinimum:0},
+  revision
+},['window']);
+tool('of_render','export','Requires run. Render the isolated mission as PNG, animated PNG or WebM. Combine globe, map, typed geographic overlays, multi-series XY or time plots and tables in a dashboard. Use preview with a finished single frame job or of_stream file for verified bytes. For vector plots use of_stream start with SVG.',renderFields,['mode']);
+tool('of_query','run','Summarize a typed job in the browser. Request exact percentiles or downsample to bucket extrema. Use of_transform first to filter, join, compare or group. Read of_results summary.stats.',queryFields,['job','column']);
+tool('of_orbit_check','run','Screen a vehicle for model bounds, finite states, WGS84 clearance and epoch age. Check energy and angular momentum conservation only for two-body coasts. Read of_results summary.checks. Repeat at shorter steps before interpreting extrema.',{
+  vehicle:string('Scenario sat: ID'),start:utc,end:utc,estimate:{type:'boolean'},
+  stepSeconds:{type:'number',minimum:.001,description:'Sample interval, rounded to milliseconds. Default 60 seconds.'},
+  minimumHeightKm:{type:'number',description:'WGS84 ellipsoidal height floor, default 0 km.'},
+  maxEpochDistanceHours:{type:'number',minimum:0},invariantTolerance:{type:'number',minimum:0,description:'Relative drift from initial state. Default 1e-9.'}
+},['vehicle']);
+tool('of_validate','run','Check typed samples against limits, uncertainty margins, sampling, unit, frame and an aligned reference. Read of_results summary.checks. Also use of_precision for convergence and of_controls for independent baselines.',validationFields,['job','column']);
+tool('of_session','write','Set the operator-visible objective and assumptions for this branch. Does not edit the scenario.',{
+  revision,objective:{type:'string'},assumptions:{type:'array',items:string('Explicit engineering assumption')}
+},['revision']);
+tool('of_workflow','read','Validate or run a data-only workflow. Define reusable functions and map, filter or reduce arrays with expressions. Each step requires the same grants as a direct tool call. Use status, result and checkpoint with the returned id.',workflowInput.properties,workflowInput.required);
+tool('of_wait','run','Wait for a job with optional MCP progress. Returns the latest job status at timeout. Cancelling the wait leaves the job running.',{
+  job,timeoutMs:{type:'integer',minimum:0,maximum:2147483647,description:'Milliseconds per wait. Default 15000. Repeat while running.'}
+},['job']);
 tool('of_catalog','read','Search schemas, executable examples, Workbench operations, live objects and study axes. Query text matches identifiers and labels.',{
-  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure'),
+  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure','layers','guides'),
   query:{type:'string'},id:string('Exact action, kind, operation, unit, tool name or object ID.'),
   detail:enumeration('summary','full'),...pagination},['section']);
-tool('of_new','write','Start an empty mission in this tab’s automation workspace. The GUI project stays intact. Use a duration of at least 60000 ms.',{
+tool('of_new','write','Start an empty mission in the approved workspace. Replacing an existing live mission needs operator confirmation. Use a duration of at least 60000 ms.',{
   revision,name:string('Scenario title'),start:utc,end:utc,epoch:utc,mask:{type:'number',minimum:0,exclusiveMaximum:90}},['revision','name','start','end']);
 tool('of_commands','read','Run version 1 Console commands as an atomic batch. inspect mode is read only. preview, validate or commit edits with write grant and revision. Computed requests also require run. Use of_run for long or paged output.',{
   mode:enumeration('inspect','validate','preview','commit'),revision,
-  document:{type:'object',description:'{version:1,commands:[...],request?:{id,mode,time,...}}. Discover via of_catalog.'}
+  document:{type:'object',required:['version','commands'],additionalProperties:false,description:'Find action fields via of_catalog or nebula://reference/commands/<action>. Functions may substitute {$param:name} before command validation.',properties:{
+    version:{type:'integer',enum:[1]},commands:{type:'array',items:{type:'object',properties:{
+      action:{type:['string','object']},call:{type:'string'},args:object}}},
+    args:object,functions:{type:'object',additionalProperties:{type:'object',required:['params','commands'],properties:{
+      params:{type:'array',items:{type:'string'},uniqueItems:true},commands:{type:'array',items:object}}}},
+    request:{type:['object','null'],properties:{id:{type:['string','object']},mode:{type:['string','object']},
+      time:{type:['integer','object','null']},stepSeconds:{type:['number','object','null']},block:object,includeRun:{type:['boolean','object']}}}}}
 },['mode','document']);
 tool('of_library','read','Use Studio calculation tool files without reading the operator library. Extract a component or report by id. Verify a supplied tool, or bind its inputs to produce a new of_commands document. No edits until a reviewed batch is committed.',{
   action:enumeration('extract','validate','bind'),id:string('Workbench component or report ID'),tool:object,
@@ -55,6 +91,10 @@ tool('of_run','run','Freeze the current inputs and run a report, grid, calculati
   fresh:{type:'boolean',description:'Skip reuse of an identical finished result.'},blockSize:int(1,'Report rows per worker batch. Default 2048.')
 },['request']);
 const numeric={type:'number'};
+tool('of_passes','run','Compute the same geometric access or illumination intervals as the Studio Analysis panel. Access requires a station. Includes peak geometry or shadow state. No terrain mask, refraction or link constraints. Pass the completed job to of_results, of_design or of_stream.',{
+  vehicle:string('Scenario vehicle sat: ID'),station:string('Target point: ID for access'),
+  table:enumeration('access','lighting'),minElevation:{type:'number',minimum:0,exclusiveMaximum:90,description:'Geometric elevation mask in degrees. Defaults to scenario mask.'},start:utc,end:utc
+},['vehicle','table']);
 tool('of_precision','run','Run Studio convergence tests. Use mode sampling for a report or component ID (axis sample, event or both), integration for an advanced spacecraft and time, coverage for coverage:<id> (axis spacing, time or refine), or trade with a finished study job and axis. Inspect trade axes with mode axes. Use mode table with this precision job to access secondary tables. Use proposal with a job and fresh id to generate a refined coverage or report insert command.',{
   mode:enumeration('axes','sampling','integration','coverage','trade','table','proposal'),job,id:string('Workbench ID'),time:utc,
   axis:string('Refinement axis'),stepSeconds:numeric,eventStep:numeric,boundaryTolerance:numeric,uncertainty:{type:'boolean'},saveCells:{type:'boolean'},
@@ -138,15 +178,15 @@ const inputDataset={type:'object',additionalProperties:false,required:['version'
 function textFieldSpec(){return {type:'string'}}
 tool('of_design','run','Run a Report Designer command. Each source has one live Workbench request, completed typed job, or frozen dataset. Include allowHistorical for a superseded job. Dataset version 1 uses typed values and preserves metadata. Time joins require spec.align. Use of_catalog section transform for the shared schema.',{
   sources:{type:'array',minItems:1,items:{type:'object',properties:{
-    id:string('Source alias'),request:{type:'object',properties:{id:string('Workbench ID'),time:utc,stepSeconds:{type:'number',minimum:.1,maximum:86400}},required:['id'],additionalProperties:false},
+    id:string('Source alias'),request:{type:'object',properties:{id:string('Workbench ID'),mode:enumeration('at','explain','run','intervals','routes'),time:utc,stepSeconds:{type:'number',minimum:.1,maximum:86400}},required:['id'],additionalProperties:false},
     job,allowHistorical:{type:'boolean'},dataset:inputDataset,capture:string('Frozen attachment bound locally by the designer. Use dataset for portable scripts.')
   },required:['id'],oneOf:[{required:['request']},{required:['job']},{required:['dataset']},{required:['capture']}],additionalProperties:false}},
-  spec:object,view:{...figureSchema,description:'Optional chart, map, table and export settings saved by Studio.'}
+  spec:transformSchema(),view:{...figureSchema,properties:{...figureSchema.properties,map:reportMapSchema()},description:'Optional chart, map, table and export settings saved by Studio.'}
 },['sources','spec']);
 tool('of_transform','run','Preview or start a table from reports, grids, studies and other tables. Use of_catalog section transform for a schema and examples. Get column IDs from of_results summary.table.columns. Refer to secondary columns by alias.field. A job is frozen at its original revision.',{
   mode:enumeration('preview','run'),
   sources:{type:'array',minItems:1,items:{type:'object',properties:{id:string('Unique source alias'),job},required:['id','job'],additionalProperties:false}},
-  spec:{type:'object',description:'Version 1 table transformations.'}
+  spec:transformSchema()
 },['mode','sources','spec']);
 tool('of_study','run','Estimate, start or resume a deterministic parameter study using the same planner and resume data as Studio. Discover valid dimensions in inputs and metrics in outputs. A resumable run retains one checkpoint per workspace scenario.',{
   mode:enumeration('estimate','start','resume'),
@@ -165,7 +205,7 @@ tool('of_stream','export','Export a complete result without assembling all rows 
   pageRows:int(1,'CSV and JSONL start only. Rows per page, default 512.'),pauseAfter:int(1,'CSV and JSONL start or resume only. Pause after at least this many additional rows at a page boundary.')
 },['mode','job']);
 tool('of_job','run','Check progress, pause a resumable study or file export, cancel or forget a finished job. Resume with of_study or of_stream.',{job,action:enumeration('status','pause','cancel','forget')},['job']);
-tool('of_results','run','Read frozen results, input revision, units and timing, even if the mission changed. Study cases retain their original index for promotion.',{job,...pagination},['job']);
+tool('of_results','run','Read frozen results, input revision, units and timing. For streaming jobs partial returns a snapshot of finished blocks while running.',{job,...pagination,partial:{type:'boolean'}},['job']);
 tool('of_promote','write','Review or apply a design using its original zero-based case index. Requires run and matching inputs. The original remains undoable.',{job,index:int(0,'Case index'),revision,mode:enumeration('preview','commit')},['job','index','revision','mode']);
 tool('of_transfer','read','Verified large transfers. Begin a project (write) or checkpoint (run) upload with byte length and SHA-256 hexadecimal digest. Append base64 chunks sequentially, finish, then use transfer with of_import or of_study. For chunked exports read bytes until next is null, verify SHA-256 and drop the transfer.',{
   action:enumeration('begin','append','finish','status','read','drop'),kind:enumeration('project','checkpoint','portable','reference'),transfer:string('Transfer ID'),
@@ -196,8 +236,10 @@ tool('of_draft','read','Inspect the parameters.draft supplied by a private Recov
     properties:{title:{type:'string'},kind:{type:'string'},data:{}},required:['title','kind'],additionalProperties:false}}},
     required:['version','updated','editors'],additionalProperties:false},index:int(0,'Editor position'),...pagination
 },['draft']);
-tool('of_import','write','Open a scenario exported by of_export in the isolated workspace, with a fresh identity.',{revision,text:string('Nebula Space Systems scenario JSON'),transfer:string('Completed project upload ID')},['revision']);
-export const automationTools=()=>structuredClone(tools);
+tool('of_import','write','Open a scenario exported by of_export in the approved workspace, with a fresh identity.',{revision,text:string('Nebula Space Systems scenario JSON'),transfer:string('Completed project upload ID')},['revision']);
+// Preserve the input definitions consumed by the specialist validators.
+const advertised=tools.map(entry=>({...entry,...contract(entry)}));
+export const automationTools=()=>structuredClone(advertised);
 export function definition(name){return tools.find(t=>t.name===name)}
 export function problem(code,message,path='',hint='Check of_catalog and correct the indicated field.'){
   return Object.assign(Error(message),{code,path,hint});
@@ -216,16 +258,19 @@ export function checkArguments(tool,args){
   };
   walk(args,'arguments');
   function check(s,v,path){
-    const type=s.type;
-    if(type==='integer'?!Number.isSafeInteger(v):type==='array'?!Array.isArray(v):type==='object'?!v||typeof v!=='object'||Array.isArray(v):type&&typeof v!==type)
-      fail(path,'Expected '+type+'.');
+    const type=v===null?'null':Array.isArray(v)?'array':typeof v;
+    const allowed=Array.isArray(s.type)?s.type:[s.type];
+    if(s.type&&!allowed.includes(type)&&!(allowed.includes('integer')&&Number.isSafeInteger(v)))
+      fail(path,'Expected '+allowed.join(' or ')+'.');
+    if(Object.hasOwn(s,'const')&&v!==s.const)fail(path,'Expected '+s.const+'.');
+    if(type==='string'&&v.length>s.maxLength)fail(path,'Provide at most '+s.maxLength+' characters.');
     if(s.enum&&!s.enum.includes(v))fail(path,'Choose '+s.enum.join(', ')+'.');
     if(v?.length<s.minItems)fail(path,'Provide at least '+s.minItems+' items.');
     if(v?.length>s.maxItems)fail(path,'Provide at most '+s.maxItems+' items.');
     if(s.uniqueItems&&Array.isArray(v)&&new Set(v).size!==v.length)fail(path,'Choose distinct items.');
     if(s.pattern&&!new RegExp(s.pattern).test(v))fail(path,'Value does not match '+s.pattern+'.');
     if(v<s.minimum||v>s.maximum||v<=s.exclusiveMinimum||v>=s.exclusiveMaximum||v?.length<s.minLength)fail(path,'Value out of range.');
-    if(type==='object'){
+    if(type==='object'&&(s.properties||s.additionalProperties!==undefined||s.required)){
       for(const k of s.required??[])if(!Object.hasOwn(v,k))fail(path+'.'+k,'Missing '+k+'.');
       for(const k of Object.keys(v)){
         if(Object.hasOwn(s.properties??{},k))check(s.properties[k],v[k],path+'.'+k);

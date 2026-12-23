@@ -1,0 +1,88 @@
+{
+  "reference": {
+    "version": "orekit-13.1.9.jar",
+    "policy": "d7001d7d4542e6ccabe14ab9d8b6e1b7e99c5459409acf4ea083556690e7bc67",
+    "archive": "192d29812ae672a0e899bf5cfb8f67572f83f167e437a01d6cfe3e2f71b0ec78",
+    "counts": {
+      "moonRelativeM": 361,
+      "earthGcrfM": 361,
+      "earthTemeM": 361,
+      "relayGcrfM": 361,
+      "stationGcrfM": 361,
+      "latitudeDeg": 361,
+      "longitudeDeg": 361,
+      "stationElevationDeg": 361,
+      "sunMarginDeg": 722,
+      "relayRangeM": 361,
+      "contactSeconds": 48
+    },
+    "worst": {
+      "moonRelativeM": 2.858959967988868e-7,
+      "earthGcrfM": 0.005916082274922752,
+      "earthTemeM": 0.017124171341537233,
+      "relayGcrfM": 0.0016893356904252735,
+      "stationGcrfM": 0.010146336140576702,
+      "latitudeDeg": 1.234070623468142e-10,
+      "longitudeDeg": 2.600068000901956e-7,
+      "stationElevationDeg": 0.0000017872587676492913,
+      "sunMarginDeg": 3.841758910994031e-9,
+      "relayRangeM": 0.003969413228332996,
+      "contactSeconds": 0.0009561462393321563
+    },
+    "contacts": {
+      "station": {
+        "edges": 12,
+        "maxSeconds": 0.0007196044898591936
+      },
+      "relay": {
+        "edges": 12,
+        "maxSeconds": 0.0008355712889169808
+      },
+      "shadow": {
+        "edges": 12,
+        "maxSeconds": 0.0009561462393321563
+      },
+      "umbra": {
+        "edges": 12,
+        "maxSeconds": 0.0008049926755120396
+      }
+    },
+    "tolerances": {
+      "moonRelativeM": 0.001,
+      "earthGcrfM": 0.05,
+      "earthTemeM": 0.1,
+      "stationGcrfM": 5,
+      "relayGcrfM": 0.02,
+      "relayRangeM": 0.1,
+      "latitudeDeg": 0.0002,
+      "longitudeDeg": 0.001,
+      "stationElevationDeg": 0.003,
+      "sunMarginDeg": 0.00001,
+      "contactSeconds": 0.5
+    },
+    "failures": []
+  },
+  "samples": 361,
+  "contacts": 24,
+  "events": 48,
+  "chainFar": {
+    "count": 0,
+    "seconds": 0,
+    "percent": 0
+  },
+  "chainNear": {
+    "count": 6,
+    "seconds": 3446.722,
+    "percent": 7.978523148148148
+  },
+  "inputSha256": "fb039f8c1f3e607146b15a8592f629babd555f63c9ce86310167f135644fe3a8",
+  "revision": "82be60e3e0401799",
+  "commands": 24,
+  "workbenchRows": 361,
+  "workbenchChannels": 20,
+  "verifiedSearchSeconds": [
+    15,
+    7.5
+  ],
+  "errors": []
+}

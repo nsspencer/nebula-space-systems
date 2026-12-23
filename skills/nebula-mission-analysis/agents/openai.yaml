@@ -1,0 +1,3 @@
+interface:
+  display_name: "Nebula Mission Analysis"
+  short_description: "Build, validate and review missions in Nebula Studio"

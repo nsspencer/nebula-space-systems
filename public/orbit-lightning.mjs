@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {staticSite} from './site-mode.mjs';
+import {staticSite,DISCONNECTED} from './site-mode.mjs';
 import { createFlashFeed, directFlashes } from './lightning-feed.mjs';
 export { flashPosition } from './lightning-feed.mjs';
 
@@ -179,6 +179,7 @@ export function createLightningLayer(scene) {
     sprite.visible = false;
     active.start = active.end = 0;
     if (!enabled && !mapEnabled) return;
+    if (DISCONNECTED) { status.state='unavailable'; return; }
     if (!pending && now >= nextCheck) {
       nextCheck = now + 8000;
       pending = refresh().catch(() => {

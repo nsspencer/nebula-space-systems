@@ -114,7 +114,7 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
         const {project}=await runWorker({...input,action:'reopen'},signal);
         active(signal);
         // Orbit-only versions need an empty workspace and calculation graph.
-        const scenario=publish(makeProject(project),expected,signal);
+        const scenario=await publish(makeProject(project),expected,signal);
         parents.set(scenario.id,a.versionId);
         return {scenario,version:structuredClone(saved.info)};
       }
@@ -131,7 +131,7 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
     const id=saved.info.versionId;
     if(versions.has(id))throw failure('DUPLICATE_VERSION','That version ID is already in this session.','transfer',
       'List versions and compare SHA-256 digests. A second upload cannot overwrite a saved version.');
-    const scenario=project?publish(project,expected,signal):undefined;
+    const scenario=project?await publish(project,expected,signal):undefined;
     versions.set(id,saved);
     if(!importing)parents.set(scenario?.id??source.id,id);
     return {version:structuredClone(saved.info),...(scenario&&{scenario})};
@@ -176,7 +176,7 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
       await restoreCheckpoint(project,result.checkpoint);
       active(signal);
     }
-    const scenario=publish(project,expected,signal);
+    const scenario=await publish(project,expected,signal);
     const entry={version:history.length+1,openedUTC:new Date().toISOString(),scenario,sha256,
       manifest:result.info,checkpointRestored:!!a.restoreCheckpoint};
     history.push(entry);
@@ -215,7 +215,7 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
     if(a.action==='instantiate'){
       const {project}=await runWorker({type:'template',action:'instantiate',name:a.scenarioName??name,content:old.content},signal);
       active(signal);
-      return {scenario:publish(makeProject(project),expected,signal),template:structuredClone(old.info)};
+      return {scenario:await publish(makeProject(project),expected,signal),template:structuredClone(old.info)};
     }
     check('export');
     const content=a.private?old.content:(await runWorker({type:'template',action:'redact',content:old.content},signal)).content;

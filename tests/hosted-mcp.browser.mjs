@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {createHash} from 'node:crypto';
-import {mkdir,mkdtemp,readFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {unzipSync} from '../node_modules/three/examples/jsm/libs/fflate.module.js';
 import {resolve,join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
@@ -17,6 +18,18 @@ const live=process.env.NEBULA_CHECK_LIVE==='yes';
 const root=resolve('.orbital-cache/pages-public');
 const file=join(root,'nebula-mcp.mjs');
 const home=await mkdtemp(resolve('.orbital-cache/codex-test-'));
+const missions=process.env.NEBULA_AGENT_MISSIONS==='yes';
+const skill='nebula-mission-analysis';
+if(missions){
+  const zip=await readFile(join(root,skill+'.zip'));
+  assert.equal(createHash('sha256').update(zip).digest('hex'),(await readFile(join(root,skill+'.sha256'),'utf8')).split(' ')[0]);
+  const archive=unzipSync(zip);
+  for(const f of ['SKILL.md','agents/openai.yaml','references/tracking.json']){
+    const dest=join(home,'skills',skill,f);
+    await mkdir(resolve(dest,'..'),{recursive:true});
+    await writeFile(dest,archive[skill+'/'+f]);
+  }
+}
 const command=process.platform==='win32'?'codex.exe':'codex';
 const env={...process.env,CODEX_HOME:home};
 for(const k of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL'])delete env[k];
@@ -46,13 +59,19 @@ function rpc(method,params){
     send({id,method,params});
   });
 }
+const validate=process.env.NEBULA_VERIFY_SCHEMA==='yes'?(await import('../sdk/validate.mjs')).validateToolReply:(_,v)=>v;
 async function call(tool,args={}){
   const answer=await rpc('mcpServer/tool/call',{server:'nebula',threadId,tool,arguments:args});
-  return answer.structuredContent??JSON.parse(answer.content[0].text);
+  return validate(tool,answer.structuredContent??JSON.parse(answer.content[0].text));
 }
 try{
   await rpc('initialize',{clientInfo:{name:'nebula_qa',version:'1'},capabilities:{experimentalApi:true}});
   send({method:'initialized',params:{}});
+  if(missions){
+    const scan=await rpc('skills/list',{cwds:[home],forceReload:true});
+    assert.ok(scan.data.some(group=>group.skills.some(s=>s.name===skill&&s.enabled!==false)),'Codex did not load the distributed skill');
+    console.log('Codex discovered',skill);
+  }
   const info=await rpc('thread/start',{ephemeral:true,cwd:home,sandbox:'read-only',approvalPolicy:'never'});
   threadId=info.thread.id;
   let tools=[];
@@ -86,7 +105,11 @@ try{
     await page.goto(webOrigin+'/?mode=analysis&tool=agent&earthMemory=compact',{waitUntil:'domcontentloaded'});
     const panel=page.locator('#of-pair');
     await panel.waitFor();
-    await panel.locator('summary').click();
+    if(await panel.locator('[name=provider]').count()){
+      await panel.locator('[name=provider]').selectOption('bridge');
+      await panel.locator('[name=collaboration]').selectOption('independent');
+    }
+    await panel.locator('[data-setup] summary').click();
     const link=panel.locator('a[download="nebula-mcp.mjs"]');
     assert.ok(await link.isVisible());
     if(live){
@@ -95,7 +118,7 @@ try{
       const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
       assert.equal(digest(Buffer.from(await response.arrayBuffer())),digest(await readFile(file)));
     }
-    await panel.locator('summary').click();
+    await panel.locator('[data-setup] summary').click();
     const connect=async(grants)=>{
       const {port,code}=await call('orbital_pairing');
       await panel.locator('[name=port]').fill(String(port));
@@ -122,10 +145,16 @@ try{
     let revision;
     const run=async(name,args={})=>{
       const result=await call(name,args);
-      assert.ok(result.ok,name+' '+result.error?.code);
+      assert.ok(result.ok,name+' '+JSON.stringify(result.error));
       revision=result.revision;
       return result.data;
     };
+    run.revision=()=>revision;
+    if(missions){
+      assert.equal((await call('orbital_pairing')).schemaDrift,false);
+      const {exerciseAgent}=await import('./agent-acceptance.mjs');
+      await exerciseAgent(run,page);
+    }
     await run('of_status');
     await run('of_new',{revision,...scenario,name:'Launch review'});
     await run('of_commands',{revision,mode:'preview',document});
@@ -134,6 +163,20 @@ try{
     for(let i=0;i<80&&(await run('of_job',{job})).state==='running';i++)await sleep(100);
     const data=await run('of_results',{job,count:5});
     assert.equal(data.total,361);
+    if(missions){
+      const recipe=JSON.parse(await readFile(join(home,'skills',skill,'references/tracking.json'),'utf8'));
+      await run('of_workflow',{mode:'validate',document:recipe});
+      const {id}=await run('of_workflow',{mode:'start',document:recipe});
+      for(let i=0;i<100;i++){
+        const state=await run('of_workflow',{mode:'status',id});
+        if(state.state==='complete')break;
+        assert.equal(state.state,'running',JSON.stringify(state.error));
+        await sleep(80);
+      }
+      const proof=await run('of_workflow',{mode:'result',id,step:'summary'});
+      assert.equal(proof.data.valid,data.total);
+      console.log('Skill recipe and interactive sample counts agree',data.total);
+    }
     assert.match((await run('of_export',{kind:'csv',job,count:10})).text,/UTC/);
     assert.equal(await page.locator('canvas[data-earth-memory]').count(),0);
     console.log('Permissions, 361 samples and CSV passed without WebGL Earth');

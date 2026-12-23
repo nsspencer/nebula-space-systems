@@ -1,6 +1,6 @@
 // Two passes over immutable chunks. Keep axis statistics per series and
 // emit bounded SVG path segments. Never connect gaps or drop extreme values.
-import {readChunks} from './automation-reports.mjs';
+import {readChunks,visualValue} from './automation-reports.mjs';
 import {artifactBuilder} from './automation-transfer.mjs';
 
 const strokes=['auto','line','points','step','dash','both'];
@@ -24,6 +24,7 @@ function limits(r,fixed,path='limits'){
 export async function renderFigure(source,view={},progress=()=>{}){
   const {table,total}=source;
   const columns=new Map(table.columns.map((c,i)=>[c.id,{...c,index:i}]));
+  for(const c of columns.values())if(c.qualityColumn)c.qualityIndex=columns.get(c.qualityColumn)?.index;
   const xKey=view.x||table.time,x=columns.get(xKey);
   const numeric=c=>c&&['number','scalar'].includes(c.type??'number');
   if(xKey&&!numeric(x)&&x?.type!=='time')throw invalid('Choose a numeric or UTC horizontal axis from the displayed columns.','x');
@@ -41,19 +42,18 @@ export async function renderFigure(source,view={},progress=()=>{}){
   });
   const joined=!!view.overlay&&new Set(series.map(s=>s.c.unit)).size===1;
   const xr=range(),all=range();
-  const val=(row,c)=>Array.isArray(row)?row[c.index]:row[c.id];
-  const xv=(row,i)=>{const t=x?val(row,x):i+1;return timed&&typeof t==='string'?Date.parse(t):t};
+  const xv=(row,i,flags)=>x?visualValue(row,flags,x):i+1;
   const rowPass=columns.get('pass');
   const stepSeconds=table.run?.settings?.stepSeconds??table.run?.provenance?.sources?.[0]?.run?.settings?.stepSeconds;
   let read=0,pages=0;
   for await(const page of readChunks(source)){
     pages++;
-    for(const row of page.rows){
-      const vx=xv(row,read++);
+    for(const [j,row] of page.rows.entries()){
+      const flags=page.quality?.[j],vx=xv(row,read++,flags);
       if(!Number.isFinite(vx))continue;
       add(xr,vx);
       for(const s of series){
-        const y=val(row,s.c);if(Number.isFinite(y)){add(all,y);add(s.range,y)}
+        const y=visualValue(row,flags,s.c);if(Number.isFinite(y)){add(all,y);add(s.range,y)}
       }
     }
     progress(.5*read/Math.max(1,total));
@@ -110,11 +110,11 @@ export async function renderFigure(source,view={},progress=()=>{}){
   for(const s of series)s.d=s.markers='';
   let i=0,lastX,pass;
   for await(const page of readChunks(source)){
-    for(const row of page.rows){
-      const vx=xv(row,i++),current=rowPass?val(row,rowPass):null;
+    for(const [j,row] of page.rows.entries()){
+      const flags=page.quality?.[j],vx=xv(row,i++,flags),current=rowPass?visualValue(row,flags,rowPass):null;
       const split=pass!==current||timed&&stepSeconds&&vx-lastX>1500*stepSeconds;
       for(const s of series){
-        const value=val(row,s.c);
+        const value=visualValue(row,flags,s.c);
         if(split)end(s);
         if(!Number.isFinite(vx)||!Number.isFinite(value)){end(s);continue}
         const px=round(horizontal(vx)),py=round(s.y(value)),point=px+','+py;

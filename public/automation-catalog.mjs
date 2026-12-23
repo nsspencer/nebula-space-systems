@@ -220,7 +220,7 @@ export async function executeSatelliteCatalog(a,{source,expected,signal,lifetime
       signal.throwIfAborted();check('write');checkRevision(expected);
       checkSnapshot(pending.catalog,pending.policy,Date.now());
       const updated=pinProposal(source,pending.candidate);
-      const scenario=publish(updated,expected,signal);
+      const scenario=await publish(updated,expected,signal);
       state.preview=null;
       const {record,evidence,state:change}=pending.candidate;
       return {committed:true,scenario,id:'sat:'+record[0],change,snapshot:pending.snapshot,

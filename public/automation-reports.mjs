@@ -76,6 +76,25 @@ export async function* readChunks(source){
   for(const chunk of source.chunks)yield await decode(chunk);
 }
 
+// All visual backends share the same typed reads. A quality mask can exclude
+// even a finite value. Imported pages may use either field IDs or positions.
+export function cellQuality(row,flags,field){
+  const flag=Array.isArray(flags)?flags[field.index]:flags?.[field.id];
+  const cell=field.qualityColumn?(Array.isArray(row)?row[field.qualityIndex]:row[field.qualityColumn]):undefined;
+  const q=flag??cell;
+  if(flag!=null&&cell!=null&&flag!==cell||q!=null&&!['valid','excluded','missing'].includes(q))
+    throw Object.assign(Error('Invalid or conflicting quality flags for '+field.id+'.'),{code:'INVALID_DATASET'});
+  return q;
+}
+export function visualValue(row,flags,field){
+  const q=cellQuality(row,flags,field);
+  if(q==='excluded'||q==='missing')return null;
+  const value=Array.isArray(row)?row[field.index]:row[field.id];
+  if(field.type!=='time')return value;
+  const t=typeof value==='string'?Date.parse(value):value;
+  return Number.isFinite(t)&&Math.abs(t)<=8.64e15?t:null;
+}
+
 export function previewTables(sources,spec){
   return describeTransform(sources.map(s=>s.table),spec);
 }
@@ -165,6 +184,6 @@ export async function executeReports(a,ctx){
     change={removed:a.id};
   }else throw Error('Unknown report action.');
   signal.throwIfAborted();checkRevision(expected);
-  if(a.mode==='commit')publish(next,expected,signal);
+  if(a.mode==='commit')await publish(next,expected,signal,{report:a.action!=='bindStyle'});
   return {committed:a.mode==='commit',...change};
 }

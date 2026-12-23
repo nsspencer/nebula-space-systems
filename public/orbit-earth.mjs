@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {staticSite,releaseAssets} from './site-mode.mjs';
+import {staticSite,releaseAssets,DISCONNECTED,offlineCloud} from './site-mode.mjs';
 import { createTerrain, terrainSampling } from './orbit-terrain.mjs';
 import { createRelief, reliefLighting } from './orbit-relief.mjs';
 import { createMoon } from './orbit-moon.mjs';
@@ -1368,7 +1368,11 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
     nextCheck = now + 60000;
     checking = (async () => {
       let latest;
-      if (staticSite) {
+      if (DISCONNECTED) {
+        nextCheck=Infinity;
+        if (!offlineCloud) { weather={status:'reference'}; return; }
+        latest={...offlineCloud,serverTime:Date.now(),offline:true,regions:{},status:'cached'};
+      } else if (staticSite) {
         latest = (await trackClouds({acquire:true}))?.weather;
         if (!latest) throw Error('Browser cloud acquisition unavailable');
       } else {
@@ -1444,7 +1448,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
       else if (!latest.native) {
         // Old cached JPEGs are valid observations while the host acquires
         // its first raw infrared imagery. Their motion still runs locally.
-        publish(await loadRaster(`/orbit-weather/${quality}/${latest.revision}.jpg`, textureLimit));
+        publish(await loadRaster(DISCONNECTED?'/feeds/cloud.jpg':`/orbit-weather/${quality}/${latest.revision}.jpg`, textureLimit,false,DISCONNECTED&&compact?2048:undefined));
       } else if (!tracking?.native) throw Error('Missing cloud observations');
       if (!tracking || (!newImage && tracking.revision === trackedRevision)) return;
       const result = await trackClouds({ ...tracking, compact, textureLimit, requestImage:newImage }, publish);

@@ -159,7 +159,7 @@ export async function executeEngineering(a,{source,expected,signal,transfers,che
     const receipt=prior.receipt;
     if(!receipt||receipt.token!==a.token||receipt.design!==a.design||receipt.revision!==a.revision)
       invalid('Missing or mismatched preview token.','token','Preview this design on the current scenario revision and use its latest token.');
-    const scenario=publish(promoteEngineeringDesign(source,config,a.design),a.revision,signal);
+    const scenario=await publish(promoteEngineeringDesign(source,config,a.design),a.revision,signal);
     delete prior.receipt;
     return {scenario,design:a.design,sourceJob:prior.id,score};
   }

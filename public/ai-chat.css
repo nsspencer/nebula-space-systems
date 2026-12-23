@@ -1,0 +1,54 @@
+.nebula-chat {
+  --nc-rule:#30475c;--nc-muted:#a9bed0;--nc-mint:#99e6d8;
+  position:fixed;z-index:1498;right:max(16px,env(safe-area-inset-right));bottom:max(98px,env(safe-area-inset-bottom));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  width:min(390px,calc(100vw - 32px));height:min(604px,calc(100dvh - 116px));
+  border:1px solid #496076;border-radius:12px;color:#ebf3ff;color-scheme:dark;
+  font:14px/1.5 system-ui,sans-serif;letter-spacing:normal;text-align:left;
+  background:#091725f7;box-shadow:0 16px 64px #0008;overflow:hidden;box-sizing:border-box;
+}
+.nebula-chat[hidden],.nebula-chat [hidden] {display:none!important}
+.nebula-chat * {box-sizing:border-box}
+.nebula-chat :is(textarea,input,button,summary) {font:inherit;color:inherit}
+.nebula-chat button {
+  border:1px solid #44596e;border-radius:6px;background:#112739;font-size:13px;
+  padding:6px 10px;cursor:pointer;min-height:34px;
+}
+.nebula-chat button:not(:disabled):hover {border-color:var(--nc-mint);box-shadow:0 0 0 1px var(--nc-mint)}
+.nebula-chat button:disabled {opacity:.55;cursor:default}
+.nebula-chat :focus-visible {outline:2px solid var(--nc-mint);outline-offset:1px}
+.nebula-chat .nc-heading,.nebula-chat .nc-actions {display:flex;align-items:center;gap:8px}
+.nebula-chat .nc-heading {border-bottom:1px solid var(--nc-rule);padding:12px 14px;line-height:1.3}
+.nebula-chat .nc-heading>div {flex:1;min-width:0}
+.nebula-chat .nc-heading strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nebula-chat .nc-heading span,.nebula-chat .nc-entry strong {
+  font:11px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--nc-mint);
+}
+.nebula-chat .nc-heading button:last-child {font-size:20px;line-height:1}
+.nebula-chat .nc-log {overflow:auto;overscroll-behavior:contain;padding:14px;scrollbar-width:thin;overflow-wrap:anywhere}
+.nebula-chat .nc-intro {margin:12px 2px}
+.nebula-chat .nc-intro strong {font:23px Georgia,serif;color:#f6e4cc}
+.nebula-chat p {margin:6px 0;color:var(--nc-muted);font-size:13px}
+.nebula-chat .nc-intro button {margin:7px 6px 0 0}
+.nebula-chat .nc-entry {margin:0 2px 12px;white-space:pre-wrap}
+.nebula-chat .nc-user {background:#17314b;border-radius:8px;margin-left:22px;padding:9px 12px}
+.nebula-chat .nc-user strong {color:#bed5e9}
+.nebula-chat summary {font-size:12px;color:var(--nc-muted);cursor:pointer}
+.nebula-chat .nc-tool {margin:0 0 8px;padding:7px 10px;border:1px solid var(--nc-rule);border-radius:6px}
+.nebula-chat .nc-tool summary {font:12px/1.5 ui-monospace,monospace;color:var(--nc-mint)}
+.nebula-chat pre {font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.nebula-chat .nc-error,.nebula-chat .nc-error :is(summary,strong) {color:#ffbc9f}
+.nebula-chat .nc-footer {max-height:52dvh;overflow:auto;border-top:1px solid var(--nc-rule);padding:10px 14px 14px}
+.nebula-chat .nc-state {font-size:12px;color:var(--nc-mint);overflow-wrap:anywhere}
+.nebula-chat .nc-options {display:flex;align-items:end;gap:8px;margin:6px 0 0}
+.nebula-chat .nc-options label {flex:1;min-width:0;font-size:12px;color:var(--nc-muted)}
+.nebula-chat :is(input,textarea) {display:block;background:#040f1a;color:inherit;border:1px solid #44596e;border-radius:6px;width:100%;padding:6px}
+.nebula-chat textarea {margin:8px 0;resize:vertical;max-height:24dvh;padding:9px 10px}
+.nebula-chat .nc-actions span {flex:1;font-size:11px;color:var(--nc-muted)}
+.nebula-chat button.nc-primary {background:#f6cc92;color:#071221;font-weight:600;padding-inline:17px}
+.nebula-chat button.nc-stop {color:#ffc4a8;border-color:#a3674b}
+@media(max-height:530px),(max-width:480px) {
+  .nebula-chat {right:6px;bottom:6px;width:min(390px,calc(100vw - 12px));height:calc(100dvh - 12px);z-index:1502}
+  .nebula-chat textarea {font-size:16px}
+  .nebula-chat .nc-heading,.nebula-chat .nc-footer {padding:7px 10px}
+}

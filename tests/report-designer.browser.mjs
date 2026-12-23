@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {automationFixture} from './automation-fixture.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+guardGraphics(import.meta.url);
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const out=process.env.ORBITAL_TEST_OUTPUT??'output/Automation/designer';
 await mkdir(out,{recursive:true});
-const {client,page,connect,errors,close}=await automationFixture();
+const {client,page,connect,errors,close}=await automationFixture({agentOnly:true});
 let revision;
 const call=async(name,args={})=>{
   const r=await client.call(name,args);
@@ -51,8 +53,7 @@ try{
   await button('Previous').click();
   await pane.getByText('1–250 / 361',{exact:true}).waitFor();
   await button('Graph').click();
-  await pane.locator('canvas').first().waitFor();
-  await page.waitForTimeout(280);
+  await pane.locator('canvas[data-renderer="echarts"]').first().waitFor({timeout:12000});
   await pane.screenshot({path:out+'/graph.png'});
   const trace=await pane.locator('canvas').first().evaluate(c=>{
     const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;

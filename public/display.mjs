@@ -218,6 +218,7 @@ export function movieHeader(width,height,fps,frames){
   return new Blob([header,uint(0x18538067),Uint8Array.of(1,255,255,255,255,255,255,255),info,tracks]);
 }
 export function imageBlob(canvas,type,quality){
+  if(typeof canvas.convertToBlob==='function')return canvas.convertToBlob({type,quality});
   return new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(Error('This browser could not encode the requested dimensions.')),type,quality));
 }
 function movieCluster(packet,index,fps){

@@ -1,5 +1,5 @@
 import { CLOUD_CYCLE_HOURS } from './orbit-imagery.mjs';
-import { directTiles, loadTile, tileImage } from './earth-tiles.mjs';
+import { directTiles, loadTile, tileImage, tilePresent } from './earth-tiles.mjs';
 
 // The map and the flight use the same equirectangular grid. The only
 // additional imagery requested is visible terrain and lights in Follow.
@@ -340,7 +340,7 @@ export function createMapSurface(assets) {
     }
     queue.length = 0;
     for (const key of wanted) {
-      if (!detail.has(key) || detail.get(key).retryAt <= performance.now()) queue.push(key);
+        if (tilePresent(key) && (!detail.has(key) || detail.get(key).retryAt <= performance.now())) queue.push(key);
     }
     pump();
     ctx.fillStyle = 'rgba(15,48,76,0.36)';

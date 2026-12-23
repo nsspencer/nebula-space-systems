@@ -2,11 +2,13 @@
 // are embedded. The private workspace and analysis implementation stay in Studio.
 import {readFile} from 'node:fs/promises';
 import {automationTools} from '../public/automation-tools.mjs';
+import {publicReferences} from '../bridge/reference.mjs';
 
 export async function webBridge(){
   const template=(await readFile(new URL('../bridge.mjs',import.meta.url),'utf8')).replaceAll('\r\n','\n');
-  const schemas=automationTools().map(({name,description,inputSchema})=>({name,description,inputSchema}));
+  const schemas=automationTools();
   const source=template
+    .replace("import {publicReferences} from './bridge/reference.mjs';",()=> 'const publicReferences=()=>('+JSON.stringify(publicReferences())+');')
     .replace("import {automationTools} from './public/automation-tools.mjs';",()=> 'const automationTools=()=>'+JSON.stringify(schemas)+';')
     .replace("const defaultOrigin='http://127.0.0.1:4173';",'const defaultOrigin=webOrigin;');
   if(!source.includes('const defaultOrigin=webOrigin;')||!source.includes('const automationTools=()=>[')||
