@@ -186,11 +186,16 @@ try {
     const time=new Date(Date.now()-600000).toISOString();
     const xml=['msg_fes','msg_iodc'].flatMap(id=>['ir108','clm'].map(k=>
       '<Layer><Name>'+id+':'+k+'</Name><Dimension name="time" default="'+time+'"/></Layer>')).join('');
-    await page.route('https://view.eumetsat.int/**',r=>{
+    // Force the two valid previews to arrive separately, independent of
+    // network and decoder speed. The first must already be usable.
+    const ocean=Promise.withResolvers();
+    await page.exposeFunction('releaseOcean',()=>ocean.resolve());
+    await page.route('https://view.eumetsat.int/**',async r=>{
       const url=new URL(r.request().url());
       const headers={'Access-Control-Allow-Origin':'*'};
       if(url.href.includes('GetCapabilities'))return r.fulfill({headers,body:xml});
       const width=Number(url.searchParams.get('WIDTH'));
+      if(width===395)await ocean.promise;
       // A missing full-resolution Indian Ocean pair must retain its preview.
       if(!images.has(width))return r.abort();
       return r.fulfill({headers,body:images.get(width),contentType:'image/png'});
@@ -203,21 +208,47 @@ try {
           worker.onmessage=e=>resolve(e.data);
           worker.postMessage(msg);
         });
-        const {weather}=await receive({acquire:true});
+        const settle=async()=>{
+          const until=performance.now()+12000;
+          do{
+            const {weather}=await receive({acquire:true});
+            if(!weather)throw Error('Missing weather manifest');
+            if(!weather.acquisitionPending)return weather;
+            await new Promise(resolve=>setTimeout(resolve,80));
+          }while(performance.now()<until);
+          throw Error('Cloud acquisition did not finish');
+        };
+        // Tracking sends a raster first, followed by a motion result. Drain
+        // both messages before sending the worker the next request.
+        const assemble=weather=>new Promise((resolve,reject)=>{
+          let raster;
+          worker.onerror=e=>reject(Error(e.message));
+          worker.onmessage=({data})=>{
+            if(data.raster)raster=data.raster;
+            else if(!raster?.coverage?.some(x=>x))reject(Error('No cloud image'));
+            else resolve(raster);
+          };
+          worker.postMessage({...weather.tracking,compact:true,textureLimit:2048});
+        });
+        const {weather:first}=await receive({acquire:true});
+        if(!first?.acquisitionPending||first.previews?.join()!=='Meteosat')throw Error('No early Meteosat preview');
+        await assemble(first);
+        await window.releaseOcean();
+        const weather=await settle();
         if(!weather?.observations?.Meteosat || !weather.observations['Indian Ocean'])throw Error('Missing MSG region');
         if(weather.previews.length!==2)throw Error('Missing initial reduced resolution flag');
-        const {raster}=await receive({...weather.tracking,compact:true,textureLimit:2048});
-        if(!raster?.coverage?.some(x=>x))throw Error('No cloud image');
+        const raster=await assemble(weather);
+        if(!raster.coverage[450*1800+265*5])throw Error('Missing Indian Ocean preview');
         await new Promise(resolve=>setTimeout(resolve,8100));
-        const {weather:updated}=await receive({acquire:true});
+        const updated=await settle();
         if(updated.previews.join()!=='Indian Ocean')throw Error('Incorrect reduced resolution region');
         const [west,east]=updated.tracking.pairs;
         if(west.current===weather.tracking.pairs[0].current || west.time!==weather.observations.Meteosat ||
            east.current!==weather.tracking.pairs[1].current || west.from===west.time)
           throw Error('Preview upgrade or failed-sector retention error');
-        const second=await receive({...updated.tracking,compact:true,textureLimit:2048});
-        if(!second.raster.coverage[450*1800+265*5])throw Error('Indian Ocean sector lost on upgrade');
-      } finally {worker.terminate();}
+        const second=await assemble(updated);
+        if(!second.coverage[450*1800+265*5])throw Error('Indian Ocean sector lost on upgrade');
+      } finally {await window.releaseOcean();worker.terminate();}
       const {default:h5}=await import('/vendor/h5/hdf5_hl.js');
       const {FS}=await h5.ready;
       const file=new h5.File('/scan.nc','w');
