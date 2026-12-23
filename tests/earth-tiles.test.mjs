@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTileQueue, tileBudget } from '../public/earth-tiles.mjs';
-import { tileArgs, tileSource } from '../public/orbit-imagery.mjs';
+import { creditLandImage, tileArgs, tileSource } from '../public/orbit-imagery.mjs';
+
+test('cloud detail credits survive bitmap export independently of land imagery',()=>{
+  function credits(dataset){
+    const lines=[];
+    const context={save(){},restore(){},setTransform(){},fillRect(){},
+      measureText:s=>({width:s.length*7}),fillText:s=>lines.push(s)};
+    creditLandImage({width:1024,height:512,getContext:()=>context},{dataset});
+    return lines.join(' ');
+  }
+  assert.equal(credits({}),'');
+  assert.match(credits({geoColor:'1'}),/CIRA\/NOAA GeoColor/);
+  assert.doesNotMatch(credits({himawari:'1'}),/GeoColor|EOx/);
+  assert.match(credits({eox:'2016',geoColor:'1',himawari:'1'}),/EOxCloudless.*CC BY 4.0.*NASA GIBS.*CIRA\/NOAA.*JMA Himawari/);
+});
 
 test('both transports address native EOX, NASA and timestamped weather grids', () => {
   const source = key => tileSource(...tileArgs(key))?.url;

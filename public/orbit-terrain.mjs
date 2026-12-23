@@ -895,6 +895,11 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     // The atlas can keep displaying parent tiles through changes of zoom.
     if(land && renderer.domElement?.dataset && !renderer.domElement.dataset.eox)
       renderer.domElement.dataset.eox='2016';
+    if(layers[choice.layer].name==='cloud' && renderer.domElement?.dataset){
+      const region=cloudRegion(THREE.MathUtils.radToDeg(choice.tile.longitude));
+      const credit=region?.product.includes('GeoColor')?'geoColor':'himawari';
+      if(region && !renderer.domElement.dataset[credit])renderer.domElement.dataset[credit]='1';
+    }
     changed.add(entry);
   }
 

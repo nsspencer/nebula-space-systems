@@ -2,12 +2,15 @@ import {releaseAssets} from './site-mode.mjs';
 
 // Source credit stays in the bitmap even when annotations are turned off.
 export function creditLandImage(output,source,height=output.height){
-  if(!source?.dataset?.eox)return;
+  const {eox,geoColor,himawari}=source?.dataset??{};
+  if(!eox&&!geoColor&&!himawari)return;
   const c=output.getContext('2d'), w=output.width;
   const size=Math.max(9,Math.min(24,w/94)),pad=size*.45;
-  const lines=['EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH',
-    '(Contains modified Copernicus Sentinel data 2016) · CC BY 4.0'];
-  if(w>=800)lines.splice(0,2,lines.join(' '));
+  const lines=eox?['EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH',
+    '(Contains modified Copernicus Sentinel data 2016) · CC BY 4.0']:[];
+  if(eox&&w>=800)lines.splice(0,2,lines.join(' '));
+  const clouds=[geoColor&&'CIRA/NOAA GeoColor',himawari&&'JMA Himawari'].filter(Boolean);
+  if(clouds.length)lines.push('Modified imagery via NASA GIBS · '+clouds.join(' · '));
   c.save();
   c.setTransform(1,0,0,1,0,0);
   c.globalAlpha=1;c.globalCompositeOperation='source-over';

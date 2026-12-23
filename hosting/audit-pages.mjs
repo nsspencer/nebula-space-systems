@@ -64,6 +64,12 @@ manifest.feedOrigin=feedOrigin;
 publicObserver(JSON.parse(await read('feeds/config.json')).observer);
 const credits=await read('credits.html');
 if(!credits.includes('id="privacy"')||!credits.includes('USSPACECOM'))throw Error('Missing release notices');
+// Live cloud detail remains available even when archived weather is omitted.
+for(const page of [credits,await read('index.html')]){
+  for(const credit of ['CIRA/NOAA','GeoColor','JMA Himawari']){
+    if(!page.includes(credit))throw Error('Missing cloud imagery credit for '+credit);
+  }
+}
 for(const [,link] of credits.matchAll(/href="\/([^"#?]+)"/g)){
   if(!Object.hasOwn(manifest.files,link))throw Error('Missing credit target '+link);
 }
