@@ -9,7 +9,7 @@ import { createOrbitScene } from './orbit-scene.mjs';
 import {displayEditor,displayOverlay,workspaceMarkers,compositeViewer,captionSpace,paintCaptions} from './workspace-markers.mjs';
 import {activeWindow,captureSettings,shotCamera,renderedRecords,catalogColors,displaySettings,visualDefaults,explainCatalogMarker,noradKey} from './workspace-view.mjs';
 import { Quaternion, Vector3 } from 'three';
-import { EARTH_RADIUS_KM, MIN_GLOBE_ZOOM, globeRotation, orbitControl, globeDistance, orbitFitFraction, CAMERA_FOV } from './orbit-camera.mjs';
+import { EARTH_RADIUS_KM, MIN_GLOBE_ZOOM, globeRotation, orbitControl, globeDistance, orbitFitFraction, CAMERA_FOV, glide, advanceFlight } from './orbit-camera.mjs';
 import {editPlaybackRate} from './timeline.mjs';
 import { globeBuffer,catalogPins,fleetTracker } from './orbit-catalog.mjs';
 import { createWorldMap, mapWindow, coverageFootprint } from './world-map.mjs';
@@ -21,10 +21,9 @@ import { cloudReadout } from './orbit-imagery.mjs';
 import * as satellite from '/assets/satellite.mjs';
 
 const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
-const ease = value => value * value * (3 - 2 * value);
-const segment = (value, from, to) => ease(clamp((value - from) / (to - from), 0, 1));
 const degrees = (value, plus, minus) => `${Math.abs(value).toFixed(1)}° ${value < 0 ? minus : plus}`;
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const boardingMs = 1620;
 const timestamp = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
 
 export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError }) {
@@ -59,6 +58,9 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   const ground = document.querySelector('.plate');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = await createOrbitScene(canvas);
+  const hintRide = () => { if (globe && selectedRecord && !fly.hidden) scene.prefetchModel(selectedRecord); };
+  fly.addEventListener('pointerenter',hintRide);
+  fly.addEventListener('focus',hintRide);
   let studioView;
   const paths=createPathRenderer(satellite);
   const liveGeometry=liveGeometryRenderer(satellite);
@@ -314,6 +316,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   let restoreFocus;
   let center;
   let motion;
+  let pendingSwap, dissolve, preload;
   let progress = 0;
   let frame = 0;
   const pointers = new Map();
@@ -426,8 +429,16 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     zoomChart(value);
   }
 
+  function cancelApproach(){
+    if(!controls.approach)return;
+    controls.approach.fade.cancel();
+    controls.approach=null;
+    scene.cancelModel();
+  }
+
   function steer(horizontal, vertical, zoom = 0) {
     if (shell.dataset.phase !== 'orbit') return;
+    cancelApproach();
     if ((horizontal || vertical) && !tap) followFootprint(false);
     cloudLink = false;
     interactiveUntil = performance.now() + 850;
@@ -619,26 +630,25 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   function compose(phase) {
     const departing = phase === 'departing';
     const orbiting = phase === 'orbit';
-    if (globe) {
-      const alpha = orbiting ? 1 : ease(departing ? progress : 1 - progress);
-      windowLayer.style.opacity = String(alpha);
-      shell.style.setProperty('--orbit-hud', alpha);
+    if (phase === 'boarding' || phase === 'pullback') {
+      windowLayer.style.opacity = '1';
+      shell.style.setProperty('--orbit-hud', phase === 'boarding' ? glide(progress,.66,.97) : 1-glide(progress,0,.22));
       return;
     }
-    const focus = departing ? segment(progress, 0.0, 0.44) : 0;
-    const opacity = departing ? segment(progress, 0.25, 0.50) : orbiting ? 1 : 1 - segment(progress, 0.67, 0.96);
-    setZoom(departing && opacity < 1 && !reducedMotion.matches);
-    if (departing && opacity < 1) {
+    const focus = departing ? glide(progress,0,.5) : 0;
+    const opacity = orbiting ? 1 : departing ? (globe?glide(progress,0,.58):glide(progress,.19,.52)) : 1-glide(progress,.55,.94);
+    setZoom(!globe && departing && opacity < 1 && !reducedMotion.matches);
+    if (!globe && departing && opacity < 1) {
       const x = center.x * window.innerWidth;
       const y = center.y * window.innerHeight;
       ground.style.transformOrigin = `${x}px ${y + window.scrollY}px`;
-      ground.style.transform = `translate(${(window.innerWidth * 0.5 - x) * focus}px, ${(window.innerHeight * 0.5 - y) * focus}px) scale(${1 + 4.4 * focus ** 2})`;
+      ground.style.transform = `translate(${(window.innerWidth * 0.5 - x) * focus}px, ${(window.innerHeight * 0.5 - y) * focus}px) scale(${Math.pow(4.2,focus)})`;
     } else if (ground.style.transform) {
       ground.style.transform = '';
       ground.style.transformOrigin = '';
     }
     windowLayer.style.opacity = String(opacity);
-    shell.style.setProperty('--orbit-hud', departing ? segment(progress, 0.72, 0.99) : orbiting ? 1 : 1 - segment(progress, 0, 0.22));
+    shell.style.setProperty('--orbit-hud', departing ? glide(progress,.60,.97) : orbiting ? 1 : 1-glide(progress,0,.20));
   }
 
   function currentCamera(inertial=!!controls.inertial){
@@ -802,6 +812,10 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
 
   function finish() {
+    scene.cancelModel();
+    pendingSwap?.(false);pendingSwap=null;
+    dissolve?.cancel();preload?.cancel();
+    controls.trip=controls.approach=null;
     if(screenText.waiting())screenText.present(Error('The viewer closed before readouts rendered.'));
     paths.clear();pathCanvas.width=pathCanvas.height=1;
     captureJob?.reject(Error('Viewer closed during capture.'));captureJob=null;
@@ -837,7 +851,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     frame = 0;
     if (document.hidden) return;
     const transitioning = Boolean(motion);
-    const active = transitioning || playbackRate() > 1 || now < interactiveUntil;
+    const active = transitioning || controls.approach || playbackRate() > 1 || now < interactiveUntil;
     const cap = frameRate.value === 'auto' ? (active ? 60 : 30) : Number(frameRate.value);
     if (cap !== lastCap) {
       nextRender = 0;
@@ -851,12 +865,22 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     // Accumulate the intended deadlines so a 60 fps cap works on a 144 Hz
     // display. Drop missed frames after a stall instead of catching up.
     nextRender = interval && now - nextRender < interval ? nextRender + interval : now + interval;
+    if(controls.approach) {
+      // If the network is slow, settle gently into the approach while we
+      // wait. Resume at the last rendered point, never jump to catch up.
+      const prep=controls.approach;
+      const t=Math.max(0,now-prep.at)/boardingMs;
+      prep.progress=t<.14?t:.14+.10*(1-Math.exp(-10*(t-.14)));
+    }
     if (motion) {
-      progress = motion.duration ? clamp((now - motion.start) / motion.duration, 0, 1) : 1;
+      progress = advanceFlight(motion,now,reducedMotion.matches);
       if (progress === 1) {
         if (shell.dataset.phase === 'returning') { finish(); return; }
+        const lift = shell.dataset.phase === 'pullback' ? controls.trip : null;
         shell.dataset.phase = 'orbit';
         motion = null;
+        controls.trip = null;
+        if (lift) launchEarth(observer,null,lift.flat,null,false,true);
         if (!globe && openMapOnArrival) {
           openMapOnArrival = false;
           toggleMap();
@@ -893,6 +917,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if (shell.dataset.phase === 'returning') { finish(); return; }
       if (motion) {
         motion = null;
+        controls.trip = null;
         shell.dataset.phase = 'orbit';
         ground.style.transform = ground.style.transformOrigin = '';
         setZoom(false);
@@ -982,6 +1007,14 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if (map.visible) map.drawFlashes(now);
       if(captureJob&&(!plotsPending||!captureJob.settings.annotations))presentFrame(time);
       if (transitioning) compose(phase);
+      if (phase==='pullback'&&controls.trip?.flat&&progress>=.89&&!controls.trip.captured) {
+        controls.trip.captured=true;
+        holdProjection();
+      }
+      if(pendingSwap){
+        const swap=pendingSwap;pendingSwap=null;
+        swap(true);
+      }
       if(screenText.waiting())screenText.present();
     } catch (error) {
       finish();
@@ -992,10 +1025,16 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     frame = requestAnimationFrame(animate);
   }
 
-  function transition(phase) {
-    motion = { start: performance.now(), duration: reducedMotion.matches ? 0 : globe ? 720 : phase === 'departing' ? 3220 : 3330 };
+  function transition(phase,trip=null) {
+    controls.trip=trip;
+    shell.classList.toggle('initial-globe',phase==='departing'&&globe&&earthLink);
+    const duration=phase==='boarding'?boardingMs:phase==='pullback'?1370:
+      phase==='returning'?(globe?1110:1460):globe?(trip?.station?1160:740):1580;
+    motion = { duration: reducedMotion.matches ? 0 : duration, headStart:trip?.progress??0 };
+    nextRender=0;
     progress = 0;
     shell.dataset.phase = phase;
+    if(phase==='boarding')shell.style.setProperty('--orbit-hud',0);
     if (phase === 'returning') {
       windowLayer.style.opacity = '1';
       wakeSky();
@@ -1041,13 +1080,14 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     canvas.setAttribute('aria-label', earth
       ? 'Drag or use arrows to rotate Earth. Scroll, pinch or use plus and minus to zoom. Tap an object to select it.' : rideLabel);
     if (!earth) setProjection(false);
-    scene.begin(earth);
+    scene.begin(earth,!shell.hidden);
     applyFlightSettings();
   }
 
   function selectRecord(record) {
     controls.sites?.clear();
     if (selectedRecord?.[0] !== record?.[0]) {
+      scene.cancelModel();
       pinnedElevation = null;
       clearFootprint();
     }
@@ -1069,6 +1109,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     trajectoryActions(record, time, activeAt(record, time));
     fly.disabled = false;
     fly.textContent = 'Fly alongside ↗';
+    if(record&&!fly.hidden&&globe)scene.prefetchModel(record);
     lastUpdate = -Infinity;
   }
 
@@ -1359,15 +1400,67 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     steer(0, 0, (band < 2 ? 0 : band === 2 ? 1.73 : 2.15) - targetZoom);
   }
 
-  function switchScene() {
-    // Both cameras share the same renderer, imagery cache and orbital clock.
-    // Fade the new frame in over the dark sky, without flashing the chart.
-    windowLayer.style.opacity = '1';
-    shell.style.setProperty('--orbit-hud', 1);
-    shell.dataset.phase = 'orbit';
-    if (!reducedMotion.matches) windowLayer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' });
-    canvas.focus({ preventScroll: true });
-    interactiveUntil = performance.now() + 850;
+  const currentPose=()=>{
+    const c=scene.pathCamera;
+    return {position:c.position.clone(),rotation:c.quaternion.clone(),fov:c.fov};
+  };
+  function stationPoint(){
+    const v=satellite.geodeticToEcf({latitude:observer.latitude*Math.PI/180,longitude:observer.longitude*Math.PI/180,height:observer.heightKm??0});
+    return new Vector3(v.x,v.z,-v.y).multiplyScalar(1/EARTH_RADIUS_KM);
+  }
+
+  // Flat and perspective projections have no common camera transform. Keep
+  // one bounded colour frame, sampled immediately after drawing (WebGL may
+  // discard the back buffer on presentation). No additional renderer.
+  function holdProjection(){
+    dissolve?.cancel();
+    if(reducedMotion.matches||!canvas.width||!canvas.height)return;
+    const image=document.createElement('canvas');
+    const k=Math.min(1,Math.sqrt(600000/(canvas.width*canvas.height)));
+    image.width=Math.max(1,Math.round(canvas.width*k));
+    image.height=Math.max(1,Math.round(canvas.height*k));
+    const context=image.getContext('2d');
+    if(!context)return;
+    context.drawImage(canvas,0,0,image.width,image.height);
+    image.className='orbit-outgoing';
+    image.setAttribute('aria-hidden','true');
+    windowLayer.append(image);
+    const animation=image.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.065)'}],
+      {duration:420,easing:'cubic-bezier(.32,0,.18,1)',fill:'forwards'});
+    dissolve=animation;
+    animation.onfinish=animation.oncancel=()=>{
+      image.remove();image.width=image.height=1;
+      if(dissolve===animation)dissolve=null;
+    };
+  }
+  function outgoingFrame(){
+    if(reducedMotion.matches||document.hidden)return Promise.resolve(true);
+    pendingSwap?.(false);
+    nextRender=0;
+    return new Promise(resolve=>{
+      pendingSwap=ok=>{if(ok)holdProjection();resolve(ok)};
+    });
+  }
+
+  function leaveRide(flat){
+    if(!canRide(selectedRecord,timeNow()) || reducedMotion.matches){
+      launchEarth(observer,null,flat);
+      return;
+    }
+    const home=globeView ?? scene.locate(selectedRecord,observer,timeNow()) ?? globeHome;
+    const orbit=home.rotation ?? globeRotation(home.yaw+frameAngle(),home.pitch);
+    map.show(false);analysis.show(false);
+    transition('pullback',{flat,home:{orbit,zoom:home.zoom,inertial:controls.inertial}});
+  }
+
+  function switchScene(arrived=false) {
+    windowLayer.style.opacity='1';
+    shell.style.setProperty('--orbit-hud',1);
+    shell.dataset.phase='orbit';
+    if(arrived&&!reducedMotion.matches)get('orbit-view').querySelector('.orbit-hud').animate(
+      [{opacity:0},{opacity:1}],{duration:230,easing:'ease-out'});
+    canvas.focus({preventScroll:true});
+    interactiveUntil = performance.now()+650;
     clearView(false);
   }
 
@@ -1492,6 +1585,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   // A projection change keeps the globe catalog, interpolation buffer, clock,
   // selected orbit and the independent 2D and 3D camera poses alive.
   function setProjection(flat) {
+    if(flat!==isFlat())cancelApproach();
     pointers.clear();
     tap = null;
     if (flat && !world) {
@@ -1520,12 +1614,18 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     world.centerSatellite(selectedRecord, timeNow(), window.innerWidth >= window.innerHeight);
   }
 
+  async function switchWorld(flat){
+    if(shell.dataset.phase!=='orbit'||exporting)return;
+    if(!globe)return leaveRide(flat);
+    if(flat===isFlat())return;
+    const version=selectionVersion;
+    if(await outgoingFrame()&&version===selectionVersion&&shell.dataset.phase==='orbit')showWorld(flat);
+  }
   function showWorld(flat = isFlat()) {
     if (shell.dataset.phase !== 'orbit') return;
     if (!globe) { launchEarth(observer, null, flat); return; }
     if (flat === isFlat()) return;
     setProjection(flat);
-    if (!reducedMotion.matches) windowLayer.animate([{opacity: .35}, {opacity: 1}], {duration: 275});
     if (controls.followFootprint) return;
     if (selectedRecord && flat) frameMapSelection();
     if (selectedRecord && !flat) aimAt(selectedRecord);
@@ -1561,7 +1661,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
   get('cancel-pick').addEventListener('click', () => completePick(null));
 
-  function launchEarth(location, trigger, flat = false, selectedId, analyze = false) {
+  function launchEarth(location, trigger, flat = false, selectedId, analyze = false, arrived = false) {
     directUntil = 0;
     const fromGround = shell.hidden;
     if (!fromGround && (globe || shell.dataset.phase !== 'orbit')) return;
@@ -1604,7 +1704,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       shell.hidden = false;
       ground.inert = true;
       clearView(document.body.classList.contains('wall'));
-      transition('departing');
+      transition('departing',!earthLink&&!flat?{station:stationPoint()}:null);
       if (selectedId) {
         void selectGlobe(selectedId, true);
         if (analyze) analysis.show(true);
@@ -1619,7 +1719,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
         if (initial.get('analysis') === '1') analysis.show(true);
       }
     } else {
-      switchScene();
+      switchScene(arrived);
       if (flat && selectedRecord && !globeView?.flat) frameMapSelection();
     }
   }
@@ -1648,36 +1748,76 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     get('orbit-model').textContent = label;
   }
 
-  async function rideSelected() {
-    if (!globe || !selectedRecord || fly.disabled) return;
+  async function prepareRide(record,source,instant){
+    // A small, reversible camera push gives immediate feedback on a cold
+    // transfer. Never count network or shader time against the actual flight.
+    const push=!instant&&!reducedMotion.matches&&source.animate(
+      [{transform:'scale(1)'},{transform:'scale(1.055)'}],
+      {duration:780,delay:65,easing:'cubic-bezier(.22,.5,.32,1)',fill:'forwards'});
+    if(push){preload?.cancel();preload=push}
+    try{return await scene.prepareModel(record)}
+    finally{
+      if(push&&preload===push){
+        const scale=getComputedStyle(source).transform;
+        push.cancel();
+        preload=scale==='none'?null:source.animate([{transform:scale},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
+      }
+    }
+  }
+
+  async function rideSelected(instant=false) {
+    instant=instant===true;
+    if (!globe || !selectedRecord || fly.disabled || shell.dataset.phase!=='orbit') return;
     if (!canRide(selectedRecord, timeNow())) return;
-    const version = selectionVersion;
+    const version = selectionVersion, record = selectedRecord;
     fly.disabled = true;
     fly.textContent = 'Loading…';
+    const prep=!instant&&!reducedMotion.matches&&!isFlat()&&!controls.sites?.selected?
+      {start:currentPose(),progress:0,at:performance.now(),
+       fade:shell.querySelector('.orbit-hud').animate([{opacity:1},{opacity:.18}],
+         {duration:145,easing:'ease-out',fill:'forwards'})}:null;
+    controls.approach=prep;
     try {
-      const label = await scene.prepareModel(selectedRecord);
-      if (version !== selectionVersion || shell.dataset.phase !== 'orbit') return;
+      const [label] = await Promise.all([prepareRide(record,windowLayer,instant||!!prep),prep?.fade.finished]);
+      if(prep&&controls.approach!==prep)throw new DOMException('Approach canceled','AbortError');
+      if(controls.approach===prep)controls.approach=null;
+      if (version !== selectionVersion || record!==selectedRecord || shell.dataset.phase !== 'orbit') return;
+      const flat=isFlat();
+      if(flat&&!instant&&!(await outgoingFrame()))return;
+      if (version !== selectionVersion || record!==selectedRecord || shell.dataset.phase !== 'orbit') return;
       if (!canRide(selectedRecord, timeNow())) {
         fly.disabled = false;
         fly.textContent = 'Fly alongside ↗';
         lastUpdate = -Infinity;
         return;
       }
-      globeView = { flat: isFlat(), rotation: orbit.current.clone(), zoom: controls.zoom, band: controls.band };
+      globeView = { flat, rotation: orbit.current.clone(), zoom: controls.zoom, band: controls.band };
+      const start=flat?null:currentPose();
+      const point=flat&&(scene.locate(selectedRecord,observer,timeNow())??globeHome);
+      const home=flat?{orbit:globeRotation(point.yaw,point.pitch),zoom:point.zoom}:null;
       startRide(selectedRecord, label);
-      switchScene();
+      if(instant)switchScene();
+      else {
+        clearView(false);
+        transition('boarding',prep??{start,home});
+      }
     } catch (error) {
       if (version !== selectionVersion) return;
       fly.disabled = false;
       fly.textContent = 'Fly alongside ↗';
-      get('globe-hint').textContent = error.message;
+      if(error.name!=='AbortError')get('globe-hint').textContent = error.message;
+    }finally{
+      prep?.fade.cancel();
+      if(controls.approach===prep)controls.approach=null;
     }
   }
 
   async function launch(record, location, marker, trigger, stillSelected) {
     if (!record || !shell.hidden) return;
     if (!canRide(record, timeNow())) return launchEarth(location, trigger, false, record[0]);
-    const label = await scene.prepareModel(record);
+    let label;
+    try{label=await prepareRide(record,ground,false)}
+    catch(error){if(error.name==='AbortError')return;throw error}
     if (!stillSelected() || !shell.hidden) return;
     if (!canRide(record, timeNow())) return launchEarth(location, trigger, false, record[0]);
     pinnedElevation = globeView = selectedRecord = null;
@@ -1697,11 +1837,13 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function returnToGround() {
     if (shell.hidden || shell.dataset.phase === 'returning') return;
+    scene.cancelModel();preload?.cancel();
+    selectionVersion++;
     map.show(false);
     analysis.show(false);
     enterSky(satelliteId);
     if (shell.dataset.phase === 'departing' && progress < 0.52) finish();
-    else transition('returning');
+    else transition('returning',globe&&!isFlat()?{station:stationPoint(),start:currentPose()}:null);
   }
 
   // A fast drag can suppress the next synthetic click on mobile browsers.
@@ -1717,13 +1859,13 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     }, { passive: false });
   }
   function returnFromRide() {
-    if (globeView) showWorld(globeView.flat);
+    if (globeView) void switchWorld(globeView.flat);
     else returnToGround();
   }
   flightButton(back, returnFromRide);
   flightButton(reset, resetView);
-  flightButton(get('orbit-earth'), () => showWorld(false));
-  flightButton(get('world-view'), () => showWorld(true));
+  flightButton(get('orbit-earth'), () => switchWorld(false));
+  flightButton(get('world-view'), () => switchWorld(true));
   flightButton(get('view-sky'), () => openLocation('sky'));
   flightButton(fly, rideSelected);
   function jumpTo(time, play = false) {
@@ -1814,10 +1956,10 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     const step = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, -0.14], ArrowDown: [0, 0.14] }[event.key];
     if (step) { event.preventDefault(); steer(...step); }
     if (globe && ['+', '=', '-'].includes(event.key)) { event.preventDefault(); steer(0, 0, event.key === '-' ? 0.21 : -0.21); }
-    if (event.key.toLowerCase() === 'g' && !event.repeat) showWorld(false);
+    if (event.key.toLowerCase() === 'g' && !event.repeat) void switchWorld(false);
     if (event.key.toLowerCase() === 'r') resetView();
     if (event.key.toLowerCase() === 'h' && !event.repeat) clean.click();
-    if (event.key.toLowerCase() === 'm' && !event.repeat) globe?showWorld(true):toggleMap();
+    if (event.key.toLowerCase() === 'm' && !event.repeat) globe?void switchWorld(true):toggleMap();
     if (event.key === 'Escape') {
       event.preventDefault();
       if (event.repeat) return;
@@ -1827,7 +1969,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       else if (!controls.instruments) clearView(false);
       else if (!globe) returnFromRide();
       else if (controls.sites) hideSites();
-      else if (isFlat()) showWorld(false);
+      else if (isFlat()) void switchWorld(false);
     }
   });
 
@@ -2067,7 +2209,9 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       controls.sidereal = rotationAt(timeNow());
       selectRecord(record);
       setBand(camera?.band ?? 0);
-      if (camera?.view === 'ride' && record) await rideSelected();
+      // Studio re-applies saved poses during edits, including repeated changes
+      // to the same ride. Do not animate intermediate restore transactions.
+      if (camera?.view === 'ride' && record) await rideSelected(true);
       if (camera && camera.view !== 'sky' && (camera.view !== 'ride' || !globe)) {
         selectFrame(camera.inertial);
         controls.yaw = camera.yaw;
@@ -2088,8 +2232,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     get satelliteId() { return satelliteId; },
     get inOrbit() { return shell.dataset.phase === 'orbit'; },
     get hidesGround() {
-      return shell.dataset.phase === 'orbit' || (shell.dataset.phase === 'departing' && progress > 0.54)
-        || (shell.dataset.phase === 'returning' && progress < 0.5);
+      return shell.dataset.phase === 'orbit' || shell.dataset.phase === 'boarding' ||
+        shell.dataset.phase === 'pullback' || (shell.dataset.phase === 'departing' && progress > .59);
     },
     get active() { return !shell.hidden; },
     refreshCatalog() {

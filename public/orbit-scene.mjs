@@ -13,8 +13,8 @@ import { auroraPole, cloudShadowView, movingCloudView } from './orbit-imagery.mj
 import { createOrbitObjects, createGlobeObjects, createOrbitTrace, earthBlocks, globeSpeed, rideDepthLayer } from './orbit-objects.mjs';
 import { createLightningLayer } from './orbit-lightning.mjs';
 import { attitudeController, attitudeNote, batchRigidParts, localFrame, mountFor, solarArrays } from './orbit-attitude.mjs';
-import { CAMERA_FOV, EARTH_RADIUS_KM, MODEL_RADIUS, RADIUS_METERS, chaseCamera, descentPose, exposureMeter, flightPose, globeDistance, globeFov, globePose } from './orbit-camera.mjs';
-import { spacecraftFor } from './spacecraft.mjs';
+import { CAMERA_FOV, EARTH_RADIUS_KM, MODEL_RADIUS, RADIUS_METERS, chaseCamera, descentPose, exposureMeter, flightPose, globeDistance, globeFov, globePose, transferPose, glide } from './orbit-camera.mjs';
+import { modelTransfer, spacecraftFor } from './spacecraft.mjs';
 import { pickEarth, projectEarth } from './earth-picking.mjs';
 
 const DEGREES = Math.PI / 180;
@@ -97,9 +97,9 @@ async function compactMaps(materials) {
   }
 }
 
-async function loadSpacecraft(key, earth, reduced) {
+async function loadSpacecraft(key, earth, reduced, bytes) {
   const decoder = reduced && key==='iss' ? stationLoader : loader;
-  const { scene: model } = await decoder.loadAsync('/orbit-assets/' + key + '.glb');
+  const { scene: model } = await decoder.parseAsync(bytes, '/orbit-assets/');
   const bounds = new THREE.Box3().setFromObject(model, true);
   const center = bounds.getCenter(new THREE.Vector3());
   // The docking modules extend asymmetrically. Pivot through the central
@@ -344,18 +344,10 @@ export async function createOrbitScene(canvas) {
   let ratioCheck = 0;
   const models = new Map();
 
-  async function prepareModel(record) {
-    const { key, label } = spacecraftFor(record);
-    let craft = models.get(key);
-    if (!craft) craft = await loadSpacecraft(key, earth, reduced);
+  function useModel(key, craft) {
     if (spacecraft) vehicleScene.remove(spacecraft);
     spacecraft = craft;
     vehicleScene.add(craft);
-    if (!models.has(key)) {
-      vehicleCamera.position.set(0, 0, 90);
-      vehicleCamera.quaternion.identity();
-      await renderer.compileAsync(vehicleScene, vehicleCamera);
-    }
     // A single resident vehicle is sufficient in reduced memory mode.
     models.delete(key);
     models.set(key, craft);
@@ -364,6 +356,31 @@ export async function createOrbitScene(canvas) {
       releaseSpacecraft(models.get(oldest));
       models.delete(oldest);
     }
+  }
+
+  const transfer = modelTransfer(async (key, bytes, signal) => {
+    const craft = await loadSpacecraft(key, earth, reduced, bytes);
+    try {
+      signal.throwIfAborted();
+      // Prepare with the real lighting without changing the visible craft.
+      await renderer.compileAsync(craft, vehicleCamera, vehicleScene);
+      signal.throwIfAborted();
+    } catch (error) {
+      releaseSpacecraft(craft);
+      throw error;
+    }
+    useModel(key, craft);
+  });
+  function prefetchModel(record) {
+    const key = record && spacecraftFor(record).key;
+    transfer.prefetch(models.has(key) ? null : key);
+  }
+  async function prepareModel(record) {
+    const { key, label } = spacecraftFor(record);
+    if (models.has(key)) {
+      transfer.cancel();
+      useModel(key, models.get(key));
+    } else await transfer.prepare(key);
     return label;
   }
 
@@ -383,8 +400,8 @@ export async function createOrbitScene(canvas) {
     renderer.render(scene, camera);
   }
 
-  function begin(earthView = false) {
-    meter.reset();
+  function begin(earthView = false, continuous = false) {
+    if (!continuous) meter.reset();
     globe = earthView;
     camera.fov = CAMERA_FOV;
     camera.updateProjectionMatrix();
@@ -486,23 +503,48 @@ export async function createOrbitScene(canvas) {
     if (!(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1)) return null;
     return { x: (1 + point.x) * width / 2, y: (1 - point.y) * height / 2 };
   }
+  function lens(fov) {
+    if (camera.fov === fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  function destinationCamera(pose) {
+    landingCamera.copy(camera, false);
+    landingCamera.position.copy(pose.position);
+    landingCamera.quaternion.copy(pose.rotation);
+    landingCamera.fov = pose.fov ?? CAMERA_FOV;
+    landingCamera.updateProjectionMatrix();
+    landingCamera.updateMatrixWorld(true);
+    return landingCamera;
+  }
+
   function renderGlobe(observer, time, phase, progress, controls, now, trails, interval, cloudLead) {
     resize();
     adjustResolution(now, phase, interval);
     const sun = worldVector(sunAt(time)).normalize();
     const fov = controls.sites?.selected ? CAMERA_FOV : globeFov(controls.zoom);
-    if (camera.fov !== fov) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
     const focus = focusAt(observer, time, controls);
     if (focus) controls.followFootprint?.(focus);
-    const pose = controls.stationPose??globePose(camera.aspect, controls);
-    const intro = phase === 'departing' ? 1 - ease(progress) : 0;
-    camera.position.copy(pose.position).multiplyScalar(1 + intro * 0.65);
+    const destinationPose = controls.stationPose??globePose(camera.aspect, controls);
+    let pose = destinationPose, angle = fov;
+    const trip = controls.trip;
+    if (controls.approach && focus && phase === 'orbit') {
+      const prep=controls.approach;
+      pose=transferPose(prep.start,worldVector(focus.position,1/EARTH_RADIUS_KM),null,prep.progress,prep);
+      angle=pose.fov;
+    } else if (trip?.station) {
+      const down = phase === 'returning' ? progress : 1-progress;
+      pose = descentPose(trip.station,trip.start??destinationPose,new THREE.Vector3(0,1,0),down);
+      angle = THREE.MathUtils.lerp(trip.start?.fov??fov,CAMERA_FOV,glide(down,0,.42));
+    } else if (phase === 'departing') {
+      const scale = 1 + .32 * (1-glide(progress,0,1));
+      pose = {...destinationPose,position:destinationPose.position.clone().multiplyScalar(scale)};
+    }
+    lens(angle);
+    camera.position.copy(pose.position);
     camera.quaternion.copy(pose.rotation);
     camera.updateMatrixWorld();
-    const siteView = controls.sites?.applyCamera(camera,now,reducedMotion.matches);
+    const siteView = !trip?.station && controls.sites?.applyCamera(camera,now,reducedMotion.matches);
     stars.position.copy(camera.position);
     const distance = camera.position.length();
     stars.rotation.y = -controls.sidereal;
@@ -516,7 +558,8 @@ export async function createOrbitScene(canvas) {
     lightning.update(sun, camera, height, pixelRatio, now);
     const destination = controls.stationPose?distance:globeDistance(camera.aspect, controls.targetZoom ?? controls.zoom);
     earth.update(sun, camera, height * pixelRatio, now, destination < 2.2, null, 0,
-      siteView ? camera.position.length() : destination, cloudLead, siteView?.altitude, null,
+      siteView ? camera.position.length() : destination, cloudLead, siteView?.altitude,
+      phase === 'departing' && !siteView ? destinationCamera({...destinationPose,fov}) : null,
       siteView ? camera.fov : globeFov(controls.targetZoom ?? controls.zoom));
     if (analysisLayer) {
       analysisLayer.group.visible=true;
@@ -583,11 +626,28 @@ export async function createOrbitScene(canvas) {
       worldSpan.set(1, 0, 0).applyQuaternion(spacecraft.quaternion).cross(arrays.normal);
     }
     const shot = chase.update(frame, position.length(), worldSpan, arrays.normal, sun, light, dt);
-    const ride = flightPose(position, velocity, camera.aspect, phase === 'departing' ? progress : 1,
+    const ride = flightPose(position, velocity, camera.aspect, phase === 'departing' ? glide(progress,0,.96) : 1,
       shot.seconds, controls, fill, shot.bearing, frame);
-    const station = worldVector(state.local, 1 / EARTH_RADIUS_KM);
-    if (phase === 'returning') descentStart ??= lastCamera ?? ride;
-    const pose = phase === 'returning' ? descentPose(station, descentStart, ride.forward, progress) : ride;
+    let pose = ride, destination;
+    if (phase === 'boarding' || phase === 'pullback') {
+      const trip = controls.trip;
+      const wide = trip.start ?? {...globePose(camera.aspect,{...trip.home,sidereal}),fov:globeFov(trip.home.zoom)};
+      pose = transferPose(wide,position,ride,phase === 'boarding'?progress:1-progress,trip);
+      destination = phase === 'boarding' ? ride : wide;
+    } else if (phase === 'returning') {
+      descentStart ??= lastCamera ?? ride;
+      const station = worldVector(state.local, 1 / EARTH_RADIUS_KM);
+      pose = descentPose(station,descentStart,ride.forward,Math.max(0,(progress-.15)/.85));
+      // Leave along the current line of sight before heading for the observer.
+      // Keep pace with a fast craft until it has receded to a point.
+      if (progress < .31) {
+        const pull = ride.position.clone().sub(position).multiplyScalar(Math.pow(240,glide(progress,0,.30))).add(position);
+        const radius = pose.position.length();
+        pose.position.lerp(pull,1-glide(progress,.17,.31));
+        if (pose.position.length() < Math.min(radius,1.003)) pose.position.setLength(Math.min(radius,1.003));
+      }
+    }
+    lens(pose.fov??CAMERA_FOV);
     camera.position.copy(pose.position);
     camera.quaternion.copy(pose.rotation);
     lastCamera = { position: camera.position.clone(), rotation: camera.quaternion.clone() };
@@ -609,17 +669,11 @@ export async function createOrbitScene(canvas) {
     lightning.update(sun, camera, height, pixelRatio, now);
     // While the lens is still turning down, stream the final shot. Don't
     // spend the first seconds of the pass loading where the camera was.
-    const arriving = phase === 'departing' && progress < 0.93;
-    if (arriving) {
-      const arrival = flightPose(position, velocity, camera.aspect, 1, shot.seconds, controls, fill, shot.bearing, frame);
-      landingCamera.copy(camera, false);
-      landingCamera.position.copy(arrival.position);
-      landingCamera.quaternion.copy(arrival.rotation);
-      landingCamera.updateMatrixWorld(true);
-    }
-    const detail = phase === 'orbit' || phase === 'departing' || (phase === 'returning' && progress < 0.47);
+    if (phase === 'departing' && progress < .93)
+      destination = flightPose(position, velocity, camera.aspect, 1, shot.seconds, controls, fill, shot.bearing, frame);
+    const detail = phase !== 'returning' || progress < .47;
     earth.update(sun, camera, height * pixelRatio, now, detail, velocity, phase === 'orbit' ? (accelerated ? 75 : 18) : 0,
-      undefined, cloudLead, undefined, arriving ? landingCamera : undefined);
+      destination?.position.length(), cloudLead, undefined, destination ? destinationCamera(destination) : undefined, destination?.fov);
     if (analysisLayer) analysisLayer.group.visible=false;
     drawEarth(sun, time, now, light);
     vehicleDepth=vehicleCamera.position.lengthSq()<2350**2;
@@ -728,7 +782,7 @@ export async function createOrbitScene(canvas) {
       renderer.setViewport(before);renderer.setScissor(oldScissor);renderer.setScissorTest(test);
     }
   }
-  return { prepareModel, begin, setRecord, render, view, renderMap, focusAt, compare,
+  return { prepareModel, prefetchModel, cancelModel:transfer.cancel, begin, setRecord, render, view, renderMap, focusAt, compare,
     rideDepth(w,h){
       if(globe||!vehicleDepth)return;
       guides??=rideDepthLayer(renderer,vehicleScene,vehicleCamera);

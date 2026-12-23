@@ -4,13 +4,85 @@ import { readFileSync } from 'node:fs';
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { modelFiles, spacecraftFor } from '../public/spacecraft.mjs';
+import { modelFiles, modelTransfer, spacecraftFor } from '../public/spacecraft.mjs';
 import { matchesQuery } from '../public/display.mjs';
 import { CAMERA_FOV, flightPose, MODEL_RADIUS, RADIUS_METERS } from '../public/orbit-camera.mjs';
 
 function record(id, name, type = 'payload', orbit = 'LEO', purposes = []) {
   return [String(id), name, ...Array(10), type, 'US', orbit, purposes];
 }
+
+test('flight hints share exactly one local GLB with the ride and never decode speculatively', async t => {
+  const downloads = [], decoded = [];
+  const bytes = new ArrayBuffer(8);
+  const transfer = modelTransfer((key, data) => decoded.push([key,data]), async (url,options) => {
+    downloads.push({url,...options});
+    return {ok:true,arrayBuffer:async () => bytes};
+  });
+  t.after(transfer.cancel);
+  transfer.prefetch('iss',{saveData:true});
+  transfer.prefetch('iss',{effectiveType:'slow-2g'});
+  assert.throws(() => transfer.prefetch('../bad',{}), /Unknown/);
+  assert.equal(downloads.length,0);
+  transfer.prefetch('iss',{});
+  transfer.prefetch('iss',{});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(decoded.length,0);
+  assert.equal(downloads[0].url,'/orbit-assets/iss.glb');
+  assert.equal(downloads[0].mode,'same-origin');
+  assert.equal(downloads[0].priority,'low');
+  const flight = transfer.prepare('iss');
+  transfer.prefetch(null);
+  assert.equal(transfer.prepare('iss'),flight);
+  await flight;
+  assert.equal(downloads.length,1);
+  assert.equal(downloads[0].signal.aborted,false);
+  assert.deepEqual(decoded,[['iss',bytes]]);
+});
+
+test('superseding a flight releases the old hint and waits for a cancelled decode to leave', async t => {
+  const requests = [], decoded = [], visible = [];
+  let finish, start;
+  const started = new Promise(resolve=>{start=resolve});
+  const transfer = modelTransfer(async (key,data,signal) => {
+    decoded.push(key);
+    if (key==='iss') await new Promise(resolve=>{finish=resolve;start()});
+    signal.throwIfAborted();
+    visible.push(key);
+  },async (_,options) => {
+    requests.push(options);
+    return {ok:true,arrayBuffer:async () => new ArrayBuffer(1)};
+  });
+  t.after(transfer.cancel);
+  transfer.prefetch('hubble',{});
+  transfer.prefetch('iss',{});
+  assert.ok(requests[0].signal.aborted);
+  const old = assert.rejects(transfer.prepare('iss'),{name:'AbortError'});
+  await started;
+  const replacement = transfer.prepare('hubble');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests.length,3);
+  assert.deepEqual(decoded,['iss']);
+  finish();
+  await Promise.all([old,replacement]);
+  assert.deepEqual(visible,['hubble']);
+  const stopped = transfer.prepare('iss');
+  transfer.cancel();
+  assert.ok(requests[3].signal.aborted);
+  await assert.rejects(stopped,{name:'AbortError'});
+  assert.deepEqual(decoded,['iss','hubble']);
+});
+
+test('a failed speculative model download can be retried by flying', async () => {
+  let tries=0,shown;
+  const transfer = modelTransfer(key=>{shown=key},async () =>
+    ++tries===1 ? {ok:false,status:503} : {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});
+  transfer.prefetch('iss',{});
+  await new Promise(resolve=>setImmediate(resolve));
+  await transfer.prepare('iss');
+  assert.equal(tries,2);
+  assert.equal(shown,'iss');
+});
 
 test('the model catalog points to complete, self-contained local GLBs', () => {
   for (const file of modelFiles) {

@@ -32,6 +32,61 @@ const models = {
 if(!releaseAssets.grab)delete models['grab-1'];
 export const modelFiles = Object.keys(models).map(key => key + '.glb');
 
+// A hint owns at most one local GLB and never creates textures or geometry.
+// A flight that claims it uses the very same bytes, even while still in transit.
+export function modelTransfer(decode, request = fetch) {
+  let current, decoding;
+  function cancel() {
+    const old = current;
+    current = null;
+    if (!old) return;
+    clearTimeout(old.timeout);
+    old.controller.abort();
+  }
+  function start(key, hint) {
+    if (!Object.hasOwn(models, key)) throw Error('Unknown spacecraft model.');
+    cancel();
+    const controller = new AbortController();
+    const job = current = { key, controller };
+    job.data = (async () => {
+      const response = await request('/orbit-assets/' + key + '.glb', {
+        signal:controller.signal, mode:'same-origin', priority:hint ? 'low' : 'auto',
+      });
+      if (!response.ok) throw Error('Spacecraft model unavailable (HTTP ' + response.status + ').');
+      return response.arrayBuffer();
+    })();
+    if (hint) {
+      // Keep a failed speculative fetch from poisoning a subsequent flight.
+      job.data.catch(() => { if (current === job && !job.ready) cancel(); });
+      job.timeout = setTimeout(() => { if (current === job && !job.ready) cancel(); }, 15000);
+    }
+    return job;
+  }
+  function prefetch(key, connection = globalThis.navigator?.connection) {
+    if (current?.ready) return;
+    if (!key || connection?.saveData || /2g/.test(connection?.effectiveType)) return cancel();
+    if (current?.key !== key) start(key, true);
+  }
+  function prepare(key) {
+    const job = current?.key === key ? current : start(key, false);
+    if (job.ready) return job.ready;
+    clearTimeout(job.timeout);
+    const {signal} = job.controller;
+    job.ready = job.data.then(async bytes => {
+      // Parsing and shader compilation aren't interruptible. Overlap the
+      // next download with them but never decode two models simultaneously.
+      if (decoding) await decoding;
+      signal.throwIfAborted();
+      const work = Promise.resolve(decode(key, bytes, signal));
+      decoding = work.catch(() => {});
+      await work;
+      signal.throwIfAborted();
+    }).finally(() => { if (current === job) current = null; });
+    return job.ready;
+  }
+  return { prefetch, prepare, cancel };
+}
+
 const missions = {
   46: 'grab-1',
   25544: 'iss', 25575: 'iss', 26400: 'iss', 26700: 'iss', 49044: 'iss',

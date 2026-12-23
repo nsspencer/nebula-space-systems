@@ -273,22 +273,104 @@ export function flightPose(position, track, aspect, progress, seconds, controls,
   return { position: position.clone().addScaledVector(offset, distance), rotation, radial, forward, side };
 }
 
+// All transfers use the same clock, independent of the display refresh rate.
+// Ignore the setup frame and limit the amount of a transition lost to a
+// first-use shader compile. Long gaps still finish on a bounded wall clock.
+export function advanceFlight(move, now, reduced = false) {
+  if (reduced || !move.duration) return 1;
+  if (move.last == null) {
+    move.last = now;
+    move.elapsed = (move.headStart??0)*move.duration;
+    move.start = now-move.elapsed;
+    return move.elapsed/move.duration;
+  }
+  const dt = Math.max(0, now - move.last);
+  move.last = now;
+  move.elapsed += Math.min(dt, 80);
+  const elapsed = Math.max(move.elapsed, now - move.start - Math.min(270, move.duration * .2));
+  return Math.min(1, elapsed / move.duration);
+}
+
+export const glide = THREE.MathUtils.smootherstep;
+const identity = new THREE.Quaternion();
+function arcBetween(from, to, fallback) {
+  const cross = from.clone().cross(to);
+  const angle = Math.atan2(cross.length(), from.dot(to));
+  // At the antipode an arbitrary tiny lateral error mustn't decide the route.
+  if (cross.lengthSq() < 1e-18) cross.copy(fallback).projectOnPlane(from);
+  if (cross.lengthSq() < 1e-18) cross.set(Math.abs(from.x)<.9?1:0,Math.abs(from.x)<.9?0:1,0).projectOnPlane(from);
+  return new THREE.Quaternion().setFromAxisAngle(cross.normalize(), angle);
+}
+
+// Keep a consistent rotation branch when the target crosses the 180° seam.
+// Re-choosing the shortest quaternion independently per frame flips the roll.
+function partial(q, u, memory) {
+  if (q.dot(memory.previous ?? identity) < 0) q.set(-q.x,-q.y,-q.z,-q.w);
+  memory.previous = q.clone();
+  const length = Math.hypot(q.x,q.y,q.z);
+  if (length < 1e-12) return new THREE.Quaternion();
+  const angle = Math.atan2(length,q.w)*u, s = Math.sin(angle)/length;
+  return q.set(q.x*s,q.y*s,q.z*s,Math.cos(angle));
+}
+
+// One route in both directions. Travel along Earth's surface normal first,
+// then pivot around the moving craft as the remaining distance drops from
+// thousands of km to metres. No chord through Earth or switch of up vectors.
+export function transferPose(wide, position, ride, t, memory = {}) {
+  const origin = wide.position.clone().normalize(), radial = position.clone().normalize();
+  const arc = memory.arc ??= arcBetween(origin, radial, new THREE.Vector3(0,1,0).applyQuaternion(wide.rotation));
+  const initial = memory.initial ??= radial.clone();
+  const drift = arcBetween(initial, radial, ride?.forward??origin);
+  const travel = glide(t,0,.48);
+  const turn = identity.clone().slerp(arc,travel).premultiply(identity.clone().slerp(drift,travel));
+  const ray = origin.clone().applyQuaternion(turn);
+  const rotation = turn.multiply(wide.rotation);
+  if(ride) {
+    const final = drift.multiply(arc).multiply(wide.rotation);
+    const offset = final.invert().multiply(ride.rotation);
+    rotation.multiply(partial(offset,glide(t,.33,.94),memory));
+  }
+  const start = wide.position.length(), radius = position.length();
+  const range = Math.max(start-radius, .25 + .55*(1-arc.w));
+  // The first quarter is independent of the model. It can run while the
+  // selected GLB, shaders and final framing are still being prepared.
+  const near = THREE.MathUtils.lerp(40/RADIUS_METERS,ride?.position.distanceTo(position)??40/RADIUS_METERS,glide(t,.26,.63));
+  const zoom = glide(t,.025,.99);
+  // Bring the model into view early enough to read its shape as the
+  // horizon rolls into place, with zero velocity at both ends.
+  const distance = range * Math.pow(near/range, zoom + .38*zoom*zoom*(1-zoom));
+  // At street scale, gain clearance before sweeping across the globe.
+  // Let the rise lead the lateral turn so the lens never skims the surface.
+  const lift = (1-glide(t,0,.20)) * (start-radius-range);
+  const eye = ray.multiplyScalar(radius + lift + distance);
+  const back = opticalAxis.clone().applyQuaternion(rotation);
+  // Blend out the radial constraint once close enough to orbit the model,
+  // including manually rolled or inverted ride cameras.
+  const pivot = glide(t,.38,.57);
+  eye.lerp(position.clone().addScaledVector(back,distance),pivot);
+  const floor = Math.min(1.0028,start,radius);
+  if (eye.length() < floor) eye.setLength(floor);
+  const fov = THREE.MathUtils.lerp(wide.fov ?? CAMERA_FOV,CAMERA_FOV,glide(t,0,.36));
+  return {position:eye, rotation, fov};
+}
+
 export function descentPose(station, start, track, progress) {
-  const nadir = station.clone().normalize();
-  const startUp = start.position.clone().normalize();
-  const arc = new THREE.Quaternion().setFromUnitVectors(startUp, nadir);
-  const movement = segment(progress, 0.04, 0.94);
-  const radial = startUp.clone().applyQuaternion(new THREE.Quaternion().slerp(arc, movement));
-  const height = THREE.MathUtils.lerp(start.position.length() - station.length(), 0.0013, 1 - (1 - movement) ** 1.45);
-  const position = radial.clone().multiplyScalar(station.length() + height);
-  const course = tangent(nadir, radial);
-  if (course.lengthSq() < 1e-6) course.copy(tangent(track, radial));
-  const tilt = THREE.MathUtils.lerp(-64, 89, segment(progress, 0.31, 0.91)) * DEGREES;
-  const direction = course.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(radial, Math.sin(tilt));
-  const up = course.clone().multiplyScalar(-Math.sin(tilt)).addScaledVector(radial, Math.cos(tilt));
-  const north = tangent(new THREE.Vector3(0, 1, 0), nadir);
-  if (north.lengthSq() < 1e-6) north.copy(course);
-  const rotation = start.rotation.clone().slerp(orientation(direction, up), segment(progress, 0, 0.23));
-  rotation.slerp(orientation(nadir, north), segment(progress, 0.73, 1));
-  return { position, rotation };
+  const nadir = station.clone().normalize(), startUp = start.position.clone().normalize();
+  const arc = arcBetween(startUp,nadir,track);
+  const movement = glide(progress,0,.96);
+  const turn = identity.clone().slerp(arc,movement);
+  const radial = startUp.clone().applyQuaternion(turn);
+  // Use the ellipsoid radius along the current ray, not the final latitude.
+  const surface = n => 1 / Math.sqrt(1 + n.y*n.y*(1/polarSquared - 1));
+  const height = Math.max(1e-8,start.position.length()-surface(startUp));
+  const terminal = Math.max(.003,station.length()-surface(nadir)+.0013);
+  const range = height*Math.pow(terminal/height,glide(progress,.09,1));
+  const position = radial.clone().multiplyScalar(surface(radial)+range);
+  const up = tangent(north,nadir);
+  if (up.lengthSq() < 1e-6) up.copy(tangent(new THREE.Vector3(0,0,-1),nadir));
+  // Interpolate between two fixed orientations in a transported frame.
+  // A per-frame course is undefined at the station and can invert the horizon.
+  const end = arc.invert().multiply(orientation(nadir,up));
+  const rotation = turn.multiply(start.rotation.clone().slerp(end,glide(progress,.16,.94)));
+  return {position,rotation};
 }

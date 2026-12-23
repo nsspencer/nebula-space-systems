@@ -851,6 +851,16 @@ function showFlightError(message) {
 const shortcuts = document.querySelectorAll('[data-flight]');
 const shortcutNote = el('shortcut-note').textContent;
 const earthButton = el('open-earth');
+// Warm only the module graph on deliberate sky-view intent. WebGL and
+// high-resolution assets remain lazy until the user actually launches.
+function hintFlight(){
+  if(flightLoading||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))return;
+  void import('/flight.mjs').catch(()=>{});
+}
+for(const button of [earthButton,el('open-world'),el('fly-alongside'),...shortcuts]){
+  button.addEventListener('pointerenter',hintFlight,{once:true});
+  button.addEventListener('focus',hintFlight,{once:true});
+}
 function loadFlight() {
   flightLoading ??= import('/flight.mjs').then(module => module.createFlight({
     timeNow, openLocation, enterSky: id => select(id ? { id } : null), playbackRate, isLive, scenarioWindow, selectionChanged, setPlaybackRate, limitPlayback, wakeSky, onError: showFlightError,

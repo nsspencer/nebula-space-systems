@@ -29,7 +29,8 @@
 }
 .fly-alongside:disabled { opacity: .62; cursor: wait; }
 .orbit-view { position: fixed; inset: 0; z-index: 8; isolation: isolate; color: #f1ede6; }
-.orbit-view[data-phase="orbit"] { background: #01030a; }
+.orbit-view:is([data-phase="orbit"],[data-phase="boarding"],[data-phase="pullback"]) { background: #01030a; }
+.orbit-view .orbit-outgoing {position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
 html:has(.orbit-view:not([hidden])) { overflow: hidden; }
 .orbit-view:not([data-phase='orbit']) .orbit-hud button { pointer-events: none; }
 .orbit-window { position: absolute; inset: 0; overflow: hidden; }
