@@ -42,7 +42,7 @@ export async function inspectLibraryRevision(json){
     'Unsupported or invalid project version information.');
   if(meta.scope==='orbit'){
     const p=data.project;
-    check(p.targets.length===0&&!p.workspace&&!p.lab&&!p.study&&!p.coverageDefinitions&&!p.reports&&!p.runs&&!p.camera&&
+    check(p.targets.length===0&&!p.workspace&&!p.lab&&!p.study&&!p.coverageDefinitions&&!p.reports&&!p.runs&&!p.science&&!p.camera&&
       p.records.every(r=>!r[16]?.samples&&r[16]?.insertion==null&&!r[16]?.exchange&&!r[16]?.positionFit),
       'This file contains data outside the advertised orbit-only scope.');
   }

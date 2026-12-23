@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Any, BinaryIO, Callable, Iterator
 
-__all__ = ["Session", "Preview", "NebulaError"]
+__all__ = ["Session", "Preview", "CustomPreview", "NebulaError"]
 
 
 class NebulaError(RuntimeError):
@@ -36,6 +36,17 @@ class Preview:
         """Commit exactly the reviewed inputs against their original revision."""
         return self._session.call("of_commands", mode="commit", document=json.loads(self._document),
                                   revision=self._revision, request_key=request_key)
+
+
+@dataclass(frozen=True)
+class CustomPreview:
+    """The exact scientific edit submitted for review, including the original revision."""
+    review: dict
+    _session: Session
+    _payload: str = field(repr=False)
+
+    def commit(self, *, request_key: str | None = None) -> dict:
+        return self._session.call("of_custom", **json.loads(self._payload), commit=True, request_key=request_key)
 
 
 def _job_id(job: str | dict) -> str:
@@ -177,6 +188,25 @@ class Session:
     def run(self, request: dict, **options: Any) -> dict:
         return self.call("of_run", request=request, **options)["data"]
 
+    def custom(self, mode: str, **arguments: Any) -> dict:
+        """Call of_custom with a named mode. Returns the revision and data envelope."""
+        return self.call("of_custom", mode=mode, **arguments)
+
+    def preview_custom(self, mode: str, **arguments: Any) -> CustomPreview:
+        """Inspect a capture, definition, retained result, style or removal before committing."""
+        if mode not in {"capture", "define", "retain", "style", "remove"} or "commit" in arguments:
+            raise ValueError("Choose a custom edit without a commit flag")
+        if "revision" not in arguments:
+            arguments["revision"] = self.status()["revision"]
+        frozen = json.dumps(dict(mode=mode, **arguments), allow_nan=False)
+        return CustomPreview(self.custom(**json.loads(frozen)), self, frozen)
+
+    def custom_job(self, mode: str, **arguments: Any) -> dict:
+        """Start a run or open a typed result for wait(), pages() or dataframe()."""
+        if mode not in {"run", "open"}:
+            raise ValueError("A custom job must use run or open")
+        return self.custom(mode, **arguments)["data"]
+
     def wait(self, job: str | dict, *, timeout: float | None = None,
              progress: Callable[[dict], None] | None = None) -> dict:
         """Wait for completion or pause. Interrupting this wait leaves the job active."""
@@ -299,9 +329,11 @@ class Session:
             raise ValueError("Checksum mismatch. Discard staged bytes.")
         return offset
 
-    def pack(self, sink: BinaryIO, *, include_private: bool = False, checkpoint: bool = False) -> int:
-        """Pack a portable OFP1 archive. Default scope excludes private inputs."""
-        file = self.call("of_portable", action="pack", private=include_private, checkpoint=checkpoint)["data"]
+    def pack(self, sink: BinaryIO, *, include_private: bool = False, checkpoint: bool = False,
+             results: list[dict[str, str]] | None = None) -> int:
+        """Pack an OFP1 archive. Use results=[{"run": ..., "output": ...}] for selected datasets only."""
+        options = {} if results is None else {"results": results}
+        file = self.call("of_portable", action="pack", private=include_private, checkpoint=checkpoint, **options)["data"]
         try:
             return self.download(file, sink)
         finally:

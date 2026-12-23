@@ -4,9 +4,9 @@ Review the [workflow crosswalk](operation-matrix.csv) or load [inventory.json](i
 
 | Surface | Direct | Partial | Gap | Local UI |
 | --- | ---: | ---: | ---: | ---: |
-| menu | 85 | 0 | 0 | 12 |
+| menu | 89 | 0 | 0 | 11 |
 | object | 19 | 0 | 0 | 0 |
-| workflow | 51 | 0 | 0 | 1 |
+| workflow | 53 | 0 | 0 | 2 |
 
 Menu commands include contextual selection actions and toolbar aliases. Object rows inspect the Insert object dialog. Workflow rows identify deeper controls, so totals overlap across surfaces. Do not sum them into a percentage of application coverage.
 
@@ -19,11 +19,15 @@ The browser column uses of_ names for session tools, bare verbs for v1 commands,
 
 ## Gaps to investigate first
 
-All listed mission operations have a public route. Check new dynamic controls and alternate paths first. The twelve local menu entries and pairing stay with the operator.
+All listed mission operations have a public route within the scope shown. Check new dynamic controls and alternate paths first. The 11 local menu entries, pairing and Python approval stay with the operator.
+
+## Scientific analysis and live controls
+
+The tests in tests/science-workflow.test.mjs exercise the shared workflow through the browser command handler, including review, recovery and undo. tests/result-channel.test.mjs checks typed publication. sdk/test_science.py compares sample statistics with local NumPy. tests/agent-live.test.mjs and tests/panel-layout.test.mjs exercise panel authorization and placement. Inspect tests/science-studio.browser.mjs and tests/panel-layout.browser.mjs for the separate GUI comparisons.
 
 ## Drift and verification
 
-The scan identified 42 session tools, 27 v1 actions, 19 insert kinds, 185 public Workbench operations and 24 worker modules. Literal button labels from 57 selected modules provide an additional change signal. Dynamic forms, conditional controls and workflows absent from these modules need manual review.
+The scan identified 54 session tools, 27 v1 actions, 19 insert kinds, 185 public Workbench operations and 25 worker modules. Literal button labels from 61 selected modules provide an additional change signal. Dynamic forms, conditional controls and workflows absent from these modules need manual review.
 
 Run `node --test tests/operation-inventory.test.mjs` before refreshing. Compare changed interfaces with the affected rows. Update the assessment and tests in `validation/operation-inventory.mjs`, then run `node validation/operation-inventory.mjs --write` and rerun the tests. The command without --write prints the current counts and leaves files unchanged.
 

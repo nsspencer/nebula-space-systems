@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import {annualExamples} from './public/meridian-examples.mjs';
+import {scienceFiles} from './public/science-python-lock.mjs';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, readdirSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
@@ -83,6 +84,8 @@ export const assets = new Map([
   ['/annual-reference.json', ['public/annual-reference.json', 'application/json; charset=utf-8']],
   ...['stanford-reference','policy','eop'].map(name=>['/gmat-'+name+'.json',['validation/inputs/gmat-'+name+'.json','application/json; charset=utf-8']]),
   ['/inspect', ['public/inspect.html','text/html; charset=utf-8']],
+  ['/science-python-frame',['public/science-python-frame.html','text/html; charset=utf-8']],
+  ...scienceFiles.map(name=>['/science-python/'+name,['data/science-python/'+name,'application/octet-stream']]),
   ['/inspect.css', ['public/inspect.css','text/css; charset=utf-8']],
   ['/compute-kernel.wasm', ['public/compute-kernel.wasm', 'application/wasm']],
   ['/tidewatch-validation.html', ['output/Tidewatch-validation/index.html', 'text/html; charset=utf-8']],
@@ -150,10 +153,13 @@ export const assets = new Map([
     'estimation-provenance',
     'worker-protocol','scenario-inspect','inspection-page','inspection-worker','portable-index',
     'extension-schema','extension-worker','extension-client','extension-panel',
+    'workflow-runner','science-digest','science-data','science-model','science-python-lock','science-python','science-python-worker',
+    'report-chunks','science-contract','science-session','science-execution','science-consent','science-editor','science-results','science-library',
+    'science-study','science-study-schema',
     'workspace-model','workspace-ui','workspace-results','workspace-markers','catalog-freeze',
     'ground-footprint','link-geometry','link-chart','link-worker','link-panel']
     .map(name => ['/' + name + '.mjs', ['public/' + name + '.mjs', 'text/javascript; charset=utf-8']]),
-  ...['mission', 'timeline', 'studies','workbench','studio','studio-desk','lab-trade','link','calculation-builder','calculation-library',
+  ...['science','mission', 'timeline', 'studies','workbench','studio','studio-desk','lab-trade','link','calculation-builder','calculation-library',
     'rf-antenna','rf-spectrum','rf-study','rf-equipment','rf-operations','studio-export','studio-data-tools',
     'vehicle-systems','engineering','radiation','pnt','pnt-mount','script-editor','automation','ai-chat','object-templates','report-designer','validation-desk','compute-panel','studio-engineering','studio-monitor'].map(name => ['/' + name + '.css', ['public/' + name + '.css', 'text/css; charset=utf-8']]),
   ['/spaceports.mjs', ['public/spaceports.mjs', 'text/javascript; charset=utf-8']],

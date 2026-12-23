@@ -4,6 +4,8 @@ import {describeTransform,transformReport,reportSource} from './report-transform
 import {reportRows} from './lab-engine.mjs';
 import {revisionKey} from './run-manifest.mjs';
 import {measureUnit} from './lab-trade.mjs';
+import {chunkFor,readChunks} from './report-chunks.mjs';
+export {chunkFor,readChunks,decode,cellQuality,visualValue} from './report-chunks.mjs';
 
 export function tableLayout(result,run){
   const {pages,...table}=reportSource(result,{id:'base',run});
@@ -57,42 +59,6 @@ export function studyTable({start,end,titles,recipe},catalog,run){
     columns.push({id,name:titles[id],type:m.stat==='parameter'&&input(m)?.type==='select'?'text':'number',unit:unit||'1'});
   }
   return {columns,epoch:run.epoch,revision:revisionKey(run.revision,JSON.stringify(recipe)),run:{...run,start,end,recipe}};
-}
-export function chunkFor(rows,offset,quality){
-  const encoded=quality?.length?{rows,quality}:rows;
-  return {blob:new Blob([JSON.stringify(encoded)],{type:'application/json'}),offset,count:rows.length};
-}
-
-export async function decode(chunk){
-  const value=JSON.parse(await chunk.blob.text());
-  return Array.isArray(value)?{rows:value}:value;
-}
-export async function* readChunks(source){
-  if(source.cases){
-    for(let start=0;start<source.cases.length;start+=512)
-      yield {rows:source.cases.slice(start,start+512).map(r=>({...r,...r.parameters}))};
-    return;
-  }
-  for(const chunk of source.chunks)yield await decode(chunk);
-}
-
-// All visual backends share the same typed reads. A quality mask can exclude
-// even a finite value. Imported pages may use either field IDs or positions.
-export function cellQuality(row,flags,field){
-  const flag=Array.isArray(flags)?flags[field.index]:flags?.[field.id];
-  const cell=field.qualityColumn?(Array.isArray(row)?row[field.qualityIndex]:row[field.qualityColumn]):undefined;
-  const q=flag??cell;
-  if(flag!=null&&cell!=null&&flag!==cell||q!=null&&!['valid','excluded','missing'].includes(q))
-    throw Object.assign(Error('Invalid or conflicting quality flags for '+field.id+'.'),{code:'INVALID_DATASET'});
-  return q;
-}
-export function visualValue(row,flags,field){
-  const q=cellQuality(row,flags,field);
-  if(q==='excluded'||q==='missing')return null;
-  const value=Array.isArray(row)?row[field.index]:row[field.id];
-  if(field.type!=='time')return value;
-  const t=typeof value==='string'?Date.parse(value):value;
-  return Number.isFinite(t)&&Math.abs(t)<=8.64e15?t:null;
 }
 
 export function previewTables(sources,spec){

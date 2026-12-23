@@ -733,7 +733,7 @@ export function displayResult(container,{project,graph,result,seek,layer,earth,c
     if(chart&&order)period=order.length?time(result.times[order[0]])+' – '+time(result.times[order.at(-1)]):'No samples in this range';
     const layerInfo=panel?.heightKm==null?'':' · Height '+panel.heightKm+' km';
     const visual=grid||chart?figureImage(body,item.name,period+layerInfo,result.coverageBasis):undefined;
-    let rows,units;
+    let rows,units,frames,qualityAt;
     if(mode==='Groups'||mode==='Passes'&&panel){
       const all=mode==='Groups'?groupRows(result):panel.rows;
       rows=all.map((row,i)=>i?row.map((v,k)=>v&&all[0][k].endsWith(' UTC')?v.replace(' ','T')+'Z':v):row);
@@ -755,13 +755,19 @@ export function displayResult(container,{project,graph,result,seek,layer,earth,c
     }else{
       const series=panel?.visibleSeries??result.series;
       rows=reportRows({...result,series},false,order);
-      units=[...Array(result.selection?5:1).fill(''),...series.flatMap(s=>s.type==='vector'?[s.unit,s.unit,s.unit]:[s.unit])];
+      const columns=[...Array(result.selection?5:1),...series.flatMap(s=>s.type==='vector'?[s,s,s]:[s])];
+      units=columns.map(s=>s?.unit??'');
+      frames=columns.map(s=>s?.frame??s?.provenance?.frame);
+      if(series.some(s=>s.excluded?.length)){
+        const sourceOrder=order?.slice();
+        qualityAt=(i,c)=>excludedSample(columns[c],sourceOrder?.[i]??i)?'excluded':undefined;
+      }
     }
-    return exportView({title:item.name+' · '+mode,filename:item.name+'-'+mode.toLowerCase(),rows,units,visual,
+    return exportView({title:item.name+' · '+mode,filename:item.name+'-'+mode.toLowerCase(),rows,units,visual,frames,qualityAt,
       metadata:{run:run&&{...run,state:state()},period,view:mode,stepSeconds:result.stepSeconds,frozen,source:item.id,
         ...(result.coverageBasis&&{coverageBasis:result.coverageBasis}),
         ...(partial?{block:result.block,sampleStatistics:'block only',events:'entire window'}:{}),
-        channels:result.series?.map(({id,name,unit,provenance,excluded})=>({id,name,unit,...provenance,
+        channels:result.series?.map(({id,name,unit,frame,provenance,excluded})=>({id,name,unit,frame,...provenance,
           excludedSampleSpansUTC:excluded?.map(([a,b])=>[time(result.times[a]),time(result.times[b-1])])})),
         ...(layerInfo?{imageHeightKm:panel.heightKm,dataHeightsKm:item.heights}:{})}});
   });

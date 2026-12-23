@@ -712,6 +712,11 @@ body.studio-open:has(#studio:not(.starting)) #orbit-view:not(.picking) .orbit-wi
 #st-portable-dialog strong{color:#ffcf93}
 #st-portable-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 #st-portable-dialog input{appearance:auto;accent-color:#ffcf93}
+#st-portable-dialog fieldset{border:1px solid #486077;border-radius:5px;max-height:32dvh;overflow:auto;min-width:0}
+#st-portable-dialog fieldset label{display:flex;align-items:start;gap:9px;padding:7px 0;overflow-wrap:anywhere;cursor:pointer}
+#st-portable-dialog fieldset label+label{border-top:1px solid #48607755}
+#st-portable-dialog fieldset small{display:block;color:#b4c9da}
+#st-portable-dialog fieldset label:has(:checked){background:#10273e}
 #st-portable-dialog button{background:#11263a;border:1px solid #86b1cb55;color:#e4f2fc;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}
 #st-portable-dialog button.primary{background:#ffcf93;color:#091728}
 #st-portable-dialog button:disabled{opacity:.5;cursor:wait}

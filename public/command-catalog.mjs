@@ -141,7 +141,8 @@ const providerMeta={name:label,source:label,revision:label,unit:text,frame:label
 const provider=(kind,fields,required=Object.keys(fields))=>obj({kind:{const:kind},...providerMeta,...fields},
   ['kind','source','revision','unit','from','until',...required]);
 const providerSpec={oneOf:[
-  provider('series',{samples:note(list(tuple(utc,nullable(number)),1),'Strictly increasing UTC ms and values. Null denotes a gap.'),
+  provider('series',{samples:note(list({anyOf:[tuple(utc,nullable(number)),tuple(utc,{type:'null'},choice('excluded'))]},1),
+    'Strictly increasing UTC ms and values. Use [time,null] for missing or [time,null,"excluded"] for excluded.'),
     interpolation:choice('linear','nearest','hold','exact'),gapSeconds:nonnegative},['samples']),
   provider('formula',{formula:label,refs}),
   provider('event',{value:id,relation:choice('gte','lte'),threshold:number})]};

@@ -28,6 +28,21 @@ test('repeated UTC values are valid event table cells but never silently used as
   assert.equal(src.table.columns[0].type,'time');
   await assert.rejects(captureStudio({data},{signal:AbortSignal.abort()}),{name:'AbortError'});
 });
+test('GUI handoff preserves frame, zero and distinct masks across a page break',async()=>{
+  const data={header:['UTC','Distance (km)'],count:515,
+    rowAt:i=>[new Date(epoch+i*1000),i],
+    qualityAt:(i,c)=>c===1?i===511?'excluded':i===512?'missing':undefined:undefined};
+  const source=await captureStudio({data,units:['','km'],frames:[undefined,'GCRF']});
+  const copy=await portableInput(source);
+  assert.equal(copy.columns[1].frame,'GCRF');
+  assert.equal(copy.rows[0][1],0);
+  assert.equal(copy.rows[511][1],null);
+  assert.equal(copy.rows[512][1],null);
+  assert.equal(copy.quality[511].Distance,'excluded');
+  assert.equal(copy.quality[512].Distance,'missing');
+  assert.equal(copy.rows[513][1],513);
+  assert.equal((await analyzeTables({sources:[inputTable(copy)],spec:{version:1}},()=>{})).total,515);
+});
 test('captured runs retain flags and provenance without modifying the original run',async()=>{
   const {total,table,chunks}=inputTable(definition);
   const job={id:'result-1',input:{resolution:10},output:{table},type:'run',revision:'scenario_a',total,chunks};

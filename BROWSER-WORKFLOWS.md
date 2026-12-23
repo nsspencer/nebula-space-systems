@@ -123,6 +123,12 @@ Use `of_workflow` with one of the following modes. Each operation returns the re
 
 Checkpointing a workflow pauses in memory. To recover across disconnects, enable **Checkpoint this branch in this browser** before pairing. This may store private inputs, workflow documents and step results. Only use it on a trusted device. Reconnect to the exact recovered branch with the original grants and resume explicitly. The runner refuses to replay an interrupted potential edit. After reload, dependent reads can reconstruct a completed, awaited `of_run` or `of_analysis` job at the same revision and compute policy. This runs the calculation again. `replayingJobs` counts such replacements. Original job handles, transient transfers, other job types and live environmental inputs are not restored by the flow. Archive critical results independently.
 
+### Reusable scientific analysis
+
+Call `of_catalog` with `{"section":"science"}` and read `data.rows[0].workflow` for an executable v2 transform. Validate it first. Running the example in a scratch project adds a synthetic dataset, a named analysis and a retained result. Use distinct IDs before trying it in an existing project. A custom edit is a scheduling barrier. Set `wait:true` on `of_custom` steps that run or open a result. Inspect the checks before using that result in other calculations.
+
+Explicitly retain the completed custom job before checkpointing. At the same project revision and compute policy, a dependent read can reopen the saved output after recovery without running the calculation again. Unretained script results cannot be recovered this way. Reopen the original definition and start a newly reviewed run. Approval to execute Python never survives recovery.
+
 ## Recording, study setup and drafts
 
 Use [Script console](SCRIPT-EDITOR.md) to record and debug editable commands, including reusable functions. Use **Parameter study → Save runnable workflow** for a scenario plus the study definition. Recording property edits alone does not capture a complete study or reproduce camera gestures.

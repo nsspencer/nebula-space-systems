@@ -160,7 +160,7 @@ namespace NebulaPortable
 
         static string ContentType(string path)
         {
-            if (path == "/inspect") return "text/html";
+            if (path == "/inspect" || path == "/science-python-frame") return "text/html";
             switch (Path.GetExtension(path))
             {
                 case ".js": case ".mjs": return "text/javascript";
@@ -208,6 +208,7 @@ namespace NebulaPortable
                     string error = Parse(ReadHeaders(stream), out path, out head);
                     if (path == "/") path = "/index.html";
                     if (path == "/inspect" && files.ContainsKey("/inspect.html")) path = "/inspect.html";
+                    if (path == "/science-python-frame" && files.ContainsKey(path + ".html")) path += ".html";
                     using (Stream body = error == null ? Open(path) : null)
                     {
                         if (body == null)

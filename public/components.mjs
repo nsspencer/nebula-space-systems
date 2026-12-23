@@ -41,6 +41,9 @@ const xyz = ([x,y,z]) => ({x,y,z});
 const native = new Set(['satellite','point','body']);
 const check = (ok,message) => { if (!ok) throw new Error(message); };
 const valid = value => typeof value==='boolean'||Number.isFinite(value)||Array.isArray(value)&&value.length===3&&value.every(Number.isFinite);
+// Internal marker. Numeric callers continue to see null for both classes of
+// unavailable value unless they explicitly request a distinct exclusion token.
+const EXCLUDED=Symbol('excluded');
 const typeOf = node => node?.type ?? operations[node?.op]?.type;
 const offsetStep = seconds => Math.max(1, Math.round(seconds*1000));
 const squareUnit=a=>/[·/²³^]/.test(a)?'('+a+')²':a+'²';
@@ -924,7 +927,7 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       return result[op==='waterAltimeter'?'retrievedM':p.quantity];
     }
     if(op==='pntClock')return clockValue(p,(time-start-Math.round(p.offsetS*1000))/1000);
-    if(op==='measurements')return measurementAt(node.samples,time,p);
+    if(op==='measurements')return measurementAt(node.samples,time,p,EXCLUDED);
     if(op==='pointingPhase')return time<end&&pointingStatus(node.id,time)===p.phase;
     if(op==='mountMotion')return mountSample(node.id,time)?.axes[2]??null;
     if(op==='mountX')return mountSample(r.vector,time)?.axes[0]??null;
@@ -1009,11 +1012,25 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       const delta=op==='derivative'?y-x:angle(x,y);
       return delta==null?null:delta*rate;
     }
-    const v={};
-    for(const {key} of node.slots) {
-      v[key]=at(r[key],time);
-      if(v[key]==null)return null;
+    if(op==='restrict'){
+      // A closed gate excludes a sample even when its value is missing.
+      const enabled=at(r.source,time,EXCLUDED);
+      if(enabled==null)return null;
+      return enabled===true?at(r.value,time,EXCLUDED):EXCLUDED;
     }
+    const v={};
+    let missing=false;
+    for(const {key} of node.slots) {
+      v[key]=at(r[key],time,EXCLUDED);
+      if(v[key]===EXCLUDED)return EXCLUDED;
+      if(v[key]==null){
+        // An exclusion wins over an ordinary gap independent of alias order,
+        // matching report-transform formulas. Native geometry can bail early.
+        if(!node.fn&&op!=='arithmetic')return null;
+        missing=true;
+      }
+    }
+    if(missing)return null;
     // Formula aliases such as “from” and “to” are scalars, never a request
     // to run the native object-pair path below.
     if(node.fn) {
@@ -1225,7 +1242,6 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       case 'flag':return +v.source;
       case 'elapsed':return (time-start)/1000;
       case 'gate':return v.source?v.value:p.fallback;
-      case 'restrict':return v.source?v.value:null;
       case 'threshold':return (v.value-p.threshold)*(p.relation==='gte'?1:-1);
       case 'between':return Math.min(v.value-p.low,p.high-v.value);
       case 'compare':return (v.a-v.b)*(p.relation==='gte'?1:-1);
@@ -1272,17 +1288,19 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       default:throw new Error('Unsupported operation '+op+'.');
     }
   }
-  function raw(id,time) {
+  function raw(id,time,keepMask=false) {
     const ctx=context(time);
-    if(ctx.values.has(id))return ctx.values.get(id);
-    const value=calculate(prepare(id),ctx);
-    const result=valid(value)?value:null;
-    ctx.values.set(id,result);
-    return result;
+    if(!ctx.values.has(id)){
+      const value=calculate(prepare(id),ctx);
+      ctx.values.set(id,value===EXCLUDED||valid(value)?value:null);
+    }
+    const result=ctx.values.get(id);
+    return result===EXCLUDED&&!keepMask?null:result;
   }
-  function at(id,time) {
+  function at(id,time,excluded=null) {
     if(!Number.isFinite(time)||time<start||time>end)return null;
-    const value=raw(id,Math.round(time));
+    const value=raw(id,Math.round(time),true);
+    if(value===EXCLUDED)return excluded;
     return value!=null&&prepare(id).type==='condition'?value>=0:value;
   }
   // Ground access dominates spatial studies. Share exact Earth-fixed states

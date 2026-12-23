@@ -10,6 +10,7 @@
     "pretest": "npm run fixtures",
     "pretest:release": "npm run fixtures",
     "test": "node validation/release-check.mjs --unit",
+    "test:science": "node --max-old-space-size=192 --test --test-concurrency=1 tests/science-*.test.mjs",
     "test:release": "node validation/release-check.mjs",
     "test:navigation": "node validation/release-check.mjs --navigation",
     "start": "node server.mjs",

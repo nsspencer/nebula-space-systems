@@ -54,10 +54,12 @@ export function providerChannel(spec){
     Object.assign(node,{type:'condition',op:'threshold',refs:{value:spec.value},params:{relation:spec.relation,threshold:spec.threshold}});
   }else if(series){
     const {samples,interpolation='linear',gapSeconds=0}=spec;
-    check(Array.isArray(samples)&&samples.length,'Supply [UTC ms, value] pairs.');
+    check(Array.isArray(samples)&&samples.length,'Supply [UTC ms, value] samples.');
     const csv=samples.map(row=>{
-      check(Array.isArray(row)&&row.length===2&&(row[1]===null||Number.isFinite(row[1])),'Each sample needs a time and a finite value or null.');
-      return new Date(instant(row[0])).toISOString()+','+(row[1]??'NA');
+      const excluded=Array.isArray(row)&&row.length===3&&row[1]===null&&row[2]==='excluded';
+      check(excluded||Array.isArray(row)&&row.length===2&&(row[1]===null||Number.isFinite(row[1])),
+        'Use [UTC ms, value], [UTC ms, null] or [UTC ms, null, "excluded"].');
+      return new Date(instant(row[0])).toISOString()+','+(excluded?'EXCLUDED':row[1]??'NA');
     }).join('\n');
     parseMeasurements(csv);
     check(['exact','hold','linear','nearest'].includes(interpolation)&&Number.isFinite(gapSeconds)&&gapSeconds>=0,

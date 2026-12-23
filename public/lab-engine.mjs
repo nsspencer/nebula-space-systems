@@ -230,6 +230,11 @@ export function buildGraph(project) {
   for (const n of lab.nodes) {
     if (!Object.hasOwn(operations,n.op)) throw new Error('Unknown operation '+n.op+'.');
     const resolved={...n,type:operations[n.op].type};
+    if(n.op==='constant'&&n.origin?.domain==='table'){
+      // A selected scalar component still belongs to the source axes.
+      const frame=lab.publications?.[n.origin.revision]?.settings?.frame;
+      if(frame)resolved.frame=frame;
+    }
     if(n.op==='access'&&n.inheritConstraints){
       // Keep authored values in lab. Expose the effective mask and range
       // to both evaluation and the cache signature on every rebuild.
@@ -433,6 +438,7 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
     return result;
   }
   function run(project,request) {
+    const EXCLUDED=Symbol('excluded');
     const graph=buildGraph(project);
     const {items,objects,signature,unit}=graph;
     const {start,end}=project;
@@ -440,6 +446,12 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
     if (!Number.isSafeInteger(time)||time<start||time>end) throw new Error('Select a time inside the scenario.');
     const item=items.get(request.id);
     if (!item) throw new Error('Unknown workbench item '+request.id+'.');
+    const contextFrame=dependency=>{
+      if(dependency.op!=='measurements'&&!dependency.origin&&!dependency.external)return;
+      const value=dependency.external?.frame??dependency.params?.frame??
+        graph.lab.publications?.[dependency.origin?.revision]?.settings?.frame;
+      return value&&value!=='Scalar'?value:undefined;
+    };
     const stats={reused:0,calculated:0};
     // Repeated cursor previews of a live field should not redo an entire
     // coverage study. Retain at most one evaluator and invalidate on edits.
@@ -462,7 +474,10 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
         const n=items.get(id),calculable=objects.has(id);
         const row={id,depth,name:n.name,type:n.type,operation:n.op?operations[n.op].label:n.type};
         if(calculable){
-          row.value=e.at(id,time);row.unit=n.op?unit(id):'km';
+          row.value=e.at(id,time,EXCLUDED);row.unit=n.op?unit(id):'km';
+          if(row.value===EXCLUDED){row.value=null;row.quality='excluded';}
+          const frame=contextFrame(n);
+          if(frame)row.frame=frame;
           if(isEvent(n)&&time>start&&time<end){
             const before=e.at(id,Math.max(start,time-1000)),after=e.at(id,Math.min(end,time+1000));
             if(before!==after)row.transition={before,after};
@@ -490,7 +505,17 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
       visit(item.id,0);
       return {kind:'explain',time,id:item.id,rows,revision:(hash>>>0).toString(16).padStart(8,'0')};
     }
-    if (request.mode==='at') return {kind:'value',time,id:item.id,value:e.at(item.id,time),unit:item.op?unit(item.id):'km'};
+    if(request.mode==='at'){
+      const value=e.at(item.id,time,EXCLUDED);
+      const frames=new Set();
+      if(item.op)for(const k of graph.walk(item.id)){
+        const frame=contextFrame(items.get(k));
+        if(frame)frames.add(frame);
+      }
+      return {kind:'value',time,id:item.id,unit:item.op?unit(item.id):'km',
+        ...(frames.size===1?{frame:[...frames][0]}:{}),
+        ...(value===EXCLUDED?{value:null,quality:'excluded'}:{value})};
+    }
     const stepSeconds=request.stepSeconds??item.stepSeconds??Math.max(1,Math.ceil((end-start)/2000000));
     if (!(stepSeconds>=0.1 && stepSeconds<=86400)) throw new Error('Invalid sample interval.');
     const step=Math.round(stepSeconds*1000);
@@ -548,7 +573,19 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
     const missing=plan.filter(({key,n})=>!cache.has(key)&&!isEvent(n));
     if(missing.length>1) {
       for(const entry of missing)entry.values=new Array(times.length);
-      for(let i=0;i<times.length;i++)for(const entry of missing)entry.values[i]=e.at(entry.id,times[i]);
+      for(let i=0;i<times.length;i++)for(const entry of missing)entry.values[i]=e.at(entry.id,times[i],EXCLUDED);
+    }
+    // Compress masks before caching. Numeric rows remain nullable and no
+    // extra evaluator pass is needed for a large sparse report.
+    function mask(values,always=false){
+      const excluded=[];
+      for(let i=values.indexOf(EXCLUDED);i>=0;i=values.indexOf(EXCLUDED,i+1)){
+        values[i]=null;
+        const previous=excluded.at(-1);
+        if(previous&&previous[1]===i)previous[1]++;
+        else excluded.push([i,i+1]);
+      }
+      return always||excluded.length?{values,excluded}:{values};
     }
     const series=plan.map(({id,n,key,values:samples})=>{
       const data=cached(key,()=>{
@@ -557,8 +594,8 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
           let p=0,q=0;
           const values=times.map(t=>{
             if(n.type==='condition') {
-              const value=e.at(id,t);
-              return value==null?null:+value;
+              const value=e.at(id,t,EXCLUDED);
+              return value==null||value===EXCLUDED?value:+value;
             }
             while(p<intervals.length && t>=intervals[p].end) p++;
             while(q<known.length && t>=known[q].end) q++;
@@ -578,24 +615,15 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
               return matches;
             });
           };
-          return {intervals:restrict(intervals),known:restrict(known),values};
+          return {intervals:restrict(intervals),known:restrict(known),...mask(values)};
         }
-        const values=samples??times.map(t=>e.at(id,t));
-        // Keep quality separate from numerical values. A false eligibility gate
-        // is different from an unknown gate, or a gap within an open gate.
-        if(n.op!=='restrict')return {values};
-        const excluded=[];
-        for(let i=0;i<values.length;i++){
-          if(values[i]!=null||e.at(n.refs.source,times[i])!==false)continue;
-          const previous=excluded.at(-1);
-          if(previous&&previous[1]===i)previous[1]++;
-          else excluded.push([i,i+1]);
-        }
-        return {values,excluded};
+        return mask(samples??times.map(t=>e.at(id,t,EXCLUDED)),n.op==='restrict');
       },stats);
-      const origins=new Set(),orbits=new Set(),bodies=new Set();
+      const origins=new Set(),orbits=new Set(),bodies=new Set(),frames=new Set();
       for(const k of graph.walk(id)){
         const dependency=items.get(k),origin=dependency.origin;
+        const frame=contextFrame(dependency);
+        if(frame)frames.add(frame);
         if(dependency.type==='satellite'){bodies.add(k);orbits.add('Scenario trajectories');}
         if(origin){
           origins.add(origin.revision);
@@ -608,7 +636,7 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
       const provenance={revision:revisionKey(key),parents:[...origins],objects:[...bodies],
         referenceOrbit:[...orbits].join(' + ')||'No trajectory input',start:times[0],end:times.at(-1),
         domain:items.get(intervalId)?.name??'Report period',timeScale:'UTC',valid,excluded,missing:times.length-valid-excluded};
-      return {id,type:n.type,name:n.name,unit:unit(id),...data,provenance,
+      return {id,type:n.type,name:n.name,unit:unit(id),...data,provenance,...(frames.size===1?{frame:[...frames][0]}:{}),
         ...(n.op==='measurements'?{interpolation:n.params.interpolation}:{})};
     });
     if(selection?.groupId){

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "basis": "Source-derived coverage assessment of the isolated browser session. Planned comparisons need paired execution.",
+  "basis": "Source-derived assessment of Studio and the browser session. Live layout controls require Follow. Planned GUI comparisons need paired execution.",
   "legend": {
     "direct": "A dedicated public route exists for the stated operation. Functional equivalence still requires the specified comparison.",
     "partial": "Some inputs, results or substeps are accessible. A full workflow cannot be issued through the stated route.",
@@ -9,10 +9,10 @@
   },
   "totals": {
     "menu": {
-      "direct": 85,
+      "direct": 89,
       "partial": 0,
       "gap": 0,
-      "ui": 12
+      "ui": 11
     },
     "object": {
       "direct": 19,
@@ -21,10 +21,10 @@
       "ui": 0
     },
     "workflow": {
-      "direct": 51,
+      "direct": 53,
       "partial": 0,
       "gap": 0,
-      "ui": 1
+      "ui": 2
     }
   },
   "rows": [
@@ -106,8 +106,25 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
+    },
+    {
+      "group": "menu",
+      "key": "panelLayout",
+      "label": "Panel layout…",
+      "paths": [
+        "Window / Arrange"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_live",
+        "of_windows"
+      ],
+      "scripts": [],
+      "scope": "Inspect and arrange live panels and tabs using advertised actions with Follow enabled. Panel reset preserves mission data.",
+      "check": "Hide and restore panels, move a window and check its position after a resize. Reject edits after Follow is disabled."
     },
     {
       "group": "menu",
@@ -623,7 +640,7 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
     },
     {
@@ -913,6 +930,27 @@
       "scripts": [],
       "scope": "Run a saved report definition, combine sources, derive columns, filter rows and export a table.",
       "check": "Replay the exported design and compare row order, units, missing data, chart settings and statistics."
+    },
+    {
+      "group": "menu",
+      "key": "science",
+      "label": "Custom Analysis…",
+      "paths": [
+        "Analysis / Create & inspect"
+      ],
+      "module": "studio-actions",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_catalog",
+        "of_workflow",
+        "of_wait",
+        "of_results",
+        "of_publish"
+      ],
+      "scripts": [],
+      "scope": "Create, review and retain typed scientific analyses. Python execution requires independent operator consent. External Python runs only through the local SDK.",
+      "check": "Run the transform workflow, retain its typed output and reopen it without recalculation. Reject changed inputs and review each proposed scientific edit."
     },
     {
       "group": "menu",
@@ -1626,6 +1664,23 @@
     },
     {
       "group": "menu",
+      "key": "connectAI",
+      "label": "Connect AI…",
+      "paths": [
+        "Utilities / Data & automation"
+      ],
+      "module": "studio-actions",
+      "status": "ui",
+      "browser": [
+        "of_status",
+        "of_live"
+      ],
+      "scripts": [],
+      "scope": "The operator chooses the provider, connection and grants. The paired agent can inspect capabilities and live state.",
+      "check": "Deny access before pairing and after disconnect. Confirm an observer cannot apply edits or inspect an unrelated session."
+    },
+    {
+      "group": "menu",
       "key": "globe",
       "label": "New 3D Earth…",
       "paths": [
@@ -1674,11 +1729,14 @@
         "Window / Arrange"
       ],
       "module": "studio-actions",
-      "status": "ui",
-      "browser": [],
+      "status": "direct",
+      "browser": [
+        "of_live",
+        "of_windows"
+      ],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
-      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+      "scope": "Activate, float or dock an eligible result tab in a live session with Follow enabled. Other sessions retain their own tabs.",
+      "check": "Open two results, float and restore one tab and switch focus. Verify attempts to modify another session’s tab fail."
     },
     {
       "group": "menu",
@@ -1691,7 +1749,7 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
     },
     {
@@ -1769,11 +1827,14 @@
         "Window / Arrange"
       ],
       "module": "studio-actions",
-      "status": "ui",
-      "browser": [],
+      "status": "direct",
+      "browser": [
+        "of_live",
+        "of_windows"
+      ],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
-      "check": "Verify keyboard access, focus retention and undisturbed project contents."
+      "scope": "Activate, float or dock an eligible result tab in a live session with Follow enabled. Other sessions retain their own tabs.",
+      "check": "Open two results, float and restore one tab and switch focus. Verify attempts to modify another session’s tab fail."
     },
     {
       "group": "menu",
@@ -1828,7 +1889,7 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
     },
     {
@@ -1842,7 +1903,7 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
     },
     {
@@ -1928,7 +1989,7 @@
       "status": "ui",
       "browser": [],
       "scripts": [],
-      "scope": "Local panel placement, toolbar, window navigation or notifications.",
+      "scope": "Local panel placement, toolbar, automatic tiling, global layout reset or notifications.",
       "check": "Verify keyboard access, focus retention and undisturbed project contents."
     },
     {
@@ -2332,6 +2393,67 @@
       "scripts": [],
       "scope": "Define coverage curve, figure map and table windows. Query frozen values using their coverage definition.",
       "check": "Open all three kinds and check the selected figure, raw cell and curve values and settings on restore."
+    },
+    {
+      "group": "workflow",
+      "key": "customAnalysis",
+      "label": "Fit example",
+      "parent": "science",
+      "module": "science-editor",
+      "fixture": "tests/science-studio.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_workflow",
+        "of_results",
+        "of_validate"
+      ],
+      "scripts": [],
+      "scope": "Bind selected quantities or datasets to a versioned calculation and inspect numerical checks.",
+      "check": "Fit the five-point example. Compare the intercept, slope and RMS against 10, 2 and sqrt(0.8), with absolute tolerance 1e-10.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "retainedAnalysis",
+      "label": "Inspect source",
+      "parent": "science",
+      "module": "science-results",
+      "fixture": "tests/science-studio.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_results",
+        "of_design",
+        "of_publish",
+        "of_portable"
+      ],
+      "scripts": [],
+      "scope": "Review saved source and evidence, graph typed results and capture an output as a Workbench quantity.",
+      "check": "Open the retained percentile vector after disconnect. Compare with the independent notebook result and verify exact masks, frames and valid zero after publication.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceConsent",
+      "label": "Allow this run",
+      "parent": "science",
+      "module": "science-consent",
+      "fixture": "tests/science-studio.browser.mjs",
+      "status": "ui",
+      "browser": [
+        "of_custom"
+      ],
+      "scripts": [],
+      "scope": "The operator reviews the exact Python execution. A tool can request a run and cannot grant approval.",
+      "check": "Decline the first request and verify no runtime download. Review a new request, then verify replay and recovery never restore permission.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
     },
     {
       "group": "workflow",
@@ -3724,6 +3846,17 @@
       "of_estimate",
       "of_lunar",
       "of_status",
+      "of_live",
+      "of_view",
+      "of_windows",
+      "of_render",
+      "of_query",
+      "of_orbit_check",
+      "of_validate",
+      "of_session",
+      "of_workflow",
+      "of_wait",
+      "of_custom",
       "of_catalog",
       "of_new",
       "of_commands",
@@ -3733,6 +3866,7 @@
       "of_reports",
       "of_history",
       "of_run",
+      "of_passes",
       "of_precision",
       "of_controls",
       "of_compute",
@@ -3976,6 +4110,7 @@
       "rf-operations-worker.mjs",
       "rf-spectrum-worker.mjs",
       "rf-study-worker.mjs",
+      "science-python-worker.mjs",
       "validation-worker.mjs",
       "vehicle-systems-worker.mjs"
     ],
@@ -4255,6 +4390,7 @@
         "Reset selected overrides",
         "Select matching"
       ],
+      "panel-layout": [],
       "pnt": [
         "Add shown",
         "Antenna settings",
@@ -4302,6 +4438,7 @@
         "Apply script",
         "CSV",
         "Cancel export",
+        "Clear custom chart",
         "Clear map style",
         "Edit design",
         "Format page…",
@@ -4370,6 +4507,38 @@
         "Save settings",
         "Stop"
       ],
+      "science-consent": [],
+      "science-editor": [
+        "Apply bindings",
+        "Bind input",
+        "Build controls",
+        "Cancel calculation",
+        "Estimate study",
+        "Fit example",
+        "Keep as copy",
+        "New",
+        "Reload latest",
+        "Remove",
+        "Remove template",
+        "Review definition",
+        "Save",
+        "Save & run",
+        "Save & run study",
+        "Save template",
+        "Use as new analysis",
+        "Validate"
+      ],
+      "science-results": [
+        "Charts, maps & exports",
+        "Compare runs",
+        "Dashboard",
+        "Inspect source",
+        "Publish quantity",
+        "Replay saved inputs",
+        "Reset",
+        "Save defaults",
+        "Table"
+      ],
       "script-editor": [
         "Add example",
         "Append edits",
@@ -4404,10 +4573,11 @@
         "Spectrum analyzer…"
       ],
       "studio": [
-        "AI session",
         "Add to report",
         "Cancel",
         "Clear matches",
+        "Connect AI",
+        "Custom analysis",
         "Duplicate",
         "Edit",
         "Example",
@@ -4518,6 +4688,7 @@
         "Export inputs and samples",
         "Export…",
         "Fit layer",
+        "Float",
         "Fold",
         "Later",
         "Layers  ·  ",
@@ -4532,6 +4703,7 @@
         "Sources…",
         "Stream…",
         "Style…",
+        "Tabs",
         "Tile"
       ],
       "studio-explore": [

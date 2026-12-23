@@ -392,7 +392,7 @@ export function captureExportMetadata(metadata){
   return copy;
 }
 
-export function openExport({title='Studio data',filename='studio',rows,visual,metadata,units,format}={}){
+export function openExport({title='Studio data',filename='studio',rows,visual,metadata,units,format,frames,qualityAt}={}){
   metadata=captureExportMetadata(metadata);
   const old=document.getElementById('studio-export');
   if(old){old.close();old.remove();}
@@ -501,7 +501,7 @@ export function openExport({title='Studio data',filename='studio',rows,visual,me
   const heading=el(tools,'strong','Columns');
   const publish=data?.count&&publisher?.();
   if(publish){
-    const original=()=>({data,title,metadata,units:header.map((h,i)=>{
+    const original=()=>({data:qualityAt?{...data,qualityAt}:data,title,metadata,frames,units:header.map((h,i)=>{
       const s=sourceUnit(h,units?.[i]);
       return units?.[i]||(s.embedded?s.from:'');
     })});

@@ -8,6 +8,7 @@ import { normalizeForces } from './forces.mjs';
 import { normalizeWorkspace,pruneAppearance } from './workspace-model.mjs';
 import {normalizeObjectTemplates} from './object-templates.mjs';
 import {catalogReceipts} from './catalog-freeze.mjs';
+import {validateScience} from './science-model.mjs';
 
 const DAY = 86400000;
 import {FORMAT,readEnvelope,newId,snapshot,SCENARIO_VERSION,SCENARIO_PROVENANCE,LEGACY_SCENARIO_PROVENANCE,PREVIOUS_ANALYSIS,summarizeProviders,validateTle,isAdvancedV1} from './scenario-contract.mjs';
@@ -176,6 +177,7 @@ export function validateScenario(value) {
   for (const key of ['study', 'reports', 'runs']) {
     if (value[key] !== undefined) project[key] = snapshot(value[key]);
   }
+  if(value.science!==undefined)project.science=validateScience(value.science);
   return project;
 }
 
@@ -261,6 +263,7 @@ export function importScenario(json,{onStudy}={}) {
 }
 export function importEnvelope(data,{onStudy}={}) {
   const project = unpack(data);
+  if(project.science)validateScience(project.science,{deep:true});
   // A shared file must never overwrite a local project with a matching id.
   project.id = newId();
   delete project.updatedAt;

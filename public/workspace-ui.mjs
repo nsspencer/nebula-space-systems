@@ -222,6 +222,11 @@ export function workspaceUI(ctx) {
     action('Preview portable project…',async()=>(await import('./portable-dialog.mjs')).portableDialog(ctx,{full:full.checked}),'portable');
     action('Export scenario JSON ↓',()=>downloadJSON(exportScenario(snapshot(),{includePrivate:full.checked}),p.name),'export');
     el(host,'p','Both formats default to orbits only. Names remain visible. Include study data to retain pointing programs and linked hardware. Choose a portable project for large studies and checkpoints.');
+    if(p.science){
+      el(host,'p','Including study data also shares all Custom Analysis source, parameters, input snapshots and run history.');
+      if(p.science.runs.some(r=>r.outputs.length))
+        action('Share selected results…',async()=>(await import('./portable-dialog.mjs')).portableDialog(ctx,{resultsOnly:true}),'portable-results');
+    }
   }
   function home() {
     const p=project();

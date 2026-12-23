@@ -1057,6 +1057,7 @@ export function createStudio(api) {
     runScript.id='st-execute';
     btn(bar,'Connect AI',showAutomation).id='st-automation';
     btn(bar,'Workflow',showWorkflow).id='st-workflow';
+    btn(bar,'Custom analysis',()=>desk.command('science')).id='st-science';
     source.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) {e.preventDefault();handle(execute)();}};
     btn(bar,'Save script',()=>download(source.value,source.value.trimStart().startsWith('{')?'object-commands.json':'orbital-recipe.txt'));
     btn(bar,'Load script',()=>{

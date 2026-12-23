@@ -493,6 +493,8 @@ export function openReportDesigner(ctx,initial){
         openExport({title:(frozen.view.name??'Report')+' · rows '+(total?offset+1:0)+'–'+(offset+rows.length),
           rows:[columns.map(c=>c.name??c.id),...rows.map(row=>columns.map(c=>c.type==='time'&&row[c.id]!=null?new Date(row[c.id]).toISOString():row[c.id]))],
           units:columns.map(c=>c.type==='number'&&c.unit!=='1'?c.unit:undefined),
+          frames:columns.map(c=>c.frame),
+          qualityAt:quality?(i,c)=>Array.isArray(quality[i])?quality[i][c]:quality[i]?.[columns[c].id]:undefined,
           metadata:{revision:summary.revision,run:summary.table.run,offset,total,quality}});
       }).title='Change units, precision, column order and file format for this page';
     }

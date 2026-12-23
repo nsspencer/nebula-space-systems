@@ -105,7 +105,8 @@ if(typeof window!=='undefined')window.addEventListener('pagehide',event=>{
   if(!event.persisted)broker?.port.postMessage({disconnect:true});
 });
 
-export function reserveJob({label,interactive=false,desired=1,baseMiB=0,workerMiB=48,action='Stop',cancel},limits){
+export function reserveJob({label,interactive=false,desired=1,baseMiB=0,workerMiB=48,action='Stop',cancel,
+  releaseAfterTeardown=false},limits){
   connect();
   const id=++sequence,started=performance.now();
   const request={interactive,desired:Math.max(1,Math.floor(desired)||1),limits,
@@ -119,9 +120,14 @@ export function reserveJob({label,interactive=false,desired=1,baseMiB=0,workerMi
     change();
   }
   function grant(slots){job.slots=slots;resolve(slots);change();}
+  let stopping=false;
   function stop(){
-    if(!jobs.has(id))return;
-    try{cancel?.();}finally{release();}
+    if(!jobs.has(id)||stopping)return;
+    stopping=true;
+    try{cancel?.();}catch(error){release();throw error}
+    // An asynchronous teardown can keep its slot until its own finally
+    // releases it. Waiting jobs own no resources and always stop immediately.
+    if(!releaseAfterTeardown||!cancel||!job.slots)release();
   }
   const job={id,label,request,slots:0,started,grant,action,stop};
   jobs.set(id,job);

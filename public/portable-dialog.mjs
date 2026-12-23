@@ -1,18 +1,21 @@
-import {inspectProject} from './portable-project.mjs';
-import {budgetWorker} from './compute-settings.mjs';
+import {inspectProject,portableInput,portableWorkerMiB,portableBudget} from './portable-project.mjs';
+import {budgetWorker,getCompute} from './compute-settings.mjs';
+import {deviceBudget} from './compute-queue.mjs';
 
 const amount=n=>n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
-export async function portableDialog(ctx,{file,full=false}={}){
+export async function portableDialog(ctx,{file,full=false,resultsOnly=false}={}){
   const {el,btn}=ctx;
+  const limits=portableBudget(deviceBudget(getCompute()).memoryMiB);
   const box=el(document.body,'dialog');
   box.id='st-portable-dialog';
   box.setAttribute('aria-labelledby','ofp-heading');
-  el(box,'h2',file?'Open portable project':'Portable project').id='ofp-heading';
+  el(box,'h2',file?'Open portable project':resultsOnly?'Share selected results':'Portable project').id='ofp-heading';
   const summary=el(box,'section'),scope=el(box,'p'),detail=el(box,'p');
   const options=el(box,'label'),include=el(options,'input');
   include.type='checkbox';options.hidden=true;
   el(options,'span',file?' Restore the included study checkpoint':' Include the current study checkpoint');
   const warning=el(box,'p');
+  const picks=[],choices=resultsOnly?el(box,'fieldset'):null;
   const status=el(box,'p');status.setAttribute('role','status');
   const actions=el(box,'footer');
   const close=btn(actions,'Cancel',()=>box.close());
@@ -27,10 +30,34 @@ export async function portableDialog(ctx,{file,full=false}={}){
     el(summary,'strong',m.name);
     el(summary,'div',m.spacecraft+' spacecraft · '+m.locations+(m.locations===1?' location':' locations')+' · '+(m.checkpoint?'With checkpoint':'No checkpoint'));
     el(summary,'div',amount(size)+' file · '+amount(m.expandedBytes)+' expanded · '+m.chunks.length+' unique chunks');
-    scope.textContent=m.scope==='full'?'Full scenario · anyone with this file can read private locations, observations, study results and views.':
+    scope.textContent=m.scope==='full'?'Full scenario · anyone with this file can read private locations, observations, scripts, input snapshots, analysis history and views.':
+      m.scope==='results'?(file?'Index declares results only. Verify before opening.':'Selected outputs only. The recipient gets a blank scenario with named datasets.'):
       file?'Index declares orbit only · names, orbit inputs and force settings are visible. File contents still need verification.':
       'Orbit only · names, orbit inputs and force settings remain visible. Locations, sampled paths, analysis definitions and views are omitted.';
-    detail.textContent='The file carries embedded scenario data. Live feeds, map tiles, external reference sets, local drafts and browser caches stay separate.';
+    detail.textContent=m.scope==='results'?'No source, inputs or run history. Open Custom Analysis to inspect the datasets.':
+      'The file carries embedded scenario data. Live feeds, map tiles, external reference sets, local drafts and browser caches stay separate.'+
+      (m.scope==='full'?' Opening a copy does not execute scripts or grant access. Reruns require a compatible environment.':'');
+  }
+  function chooseResults(){
+    const {runs,files}=source.science;
+    el(choices,'legend','Choose saved outputs');
+    warning.textContent='Includes all valid values, field IDs, units, frames, timestamps and quality flags in each selected output. These can reveal private information. Excluded and missing values are blank. Scripts, inputs, run labels and the rest of the scenario stay private.';
+    const selected=()=>{
+      let count=0;
+      for(const p of picks)p.name.textContent=p.box.checked?'Result '+(++count)+' · ':'';
+      go.disabled=!count;
+      status.textContent=count?count+' selected · The numbered names shown here will appear in the copy.':'Choose at least one output.';
+    };
+    for(const run of runs.slice().reverse())for(const output of run.outputs){
+      const file=files[output.digest],row=el(choices,'label'),pick=el(row,'input');
+      pick.type='checkbox';pick.onchange=selected;
+      const label=el(row,'span'),name=el(label,'strong');
+      el(label,'strong',run.definition.name+' · '+output.id);
+      el(label,'small',new Date(run.created).toLocaleString()+' · '+run.id+' · '+file.total+' rows');
+      el(label,'small',file.table.columns.map(c=>c.id+(c.unit?' ('+c.unit+')':'')).join(' · '));
+      picks.push({box:pick,name,item:{run:run.id,output:output.id}});
+    }
+    go.textContent='Calculate size';selected();
   }
   function fail(err){
     worker?.terminate();worker=null;
@@ -64,8 +91,11 @@ export async function portableDialog(ctx,{file,full=false}={}){
     go.disabled=true;include.disabled=true;
     status.textContent=file?'Checking every chunk…':'Preparing a snapshot…';
     try{
+      if(choices)choices.disabled=true;
+      const results=choices?picks.filter(p=>p.box.checked).map(p=>p.item):undefined;
+      const input=file?undefined:portableInput(source,{includePrivate:full,results});
       worker=budgetWorker(new URL('./portable-project.mjs',import.meta.url),'Portable project',{
-        workerMiB:Math.max(96,Math.ceil((incoming?.expandedBytes??0)*3/1048576))});
+        workerMiB:portableWorkerMiB(input,incoming?.expandedBytes,limits)});
       worker.onerror=fail;
       worker.onmessage=async({data})=>{
         if(!box.open)return;
@@ -102,13 +132,13 @@ export async function portableDialog(ctx,{file,full=false}={}){
           }
         }catch(err){committing=false;fail(err);}
       };
-      worker.postMessage(file?{file,expectedBytes:incoming.expandedBytes,expectedIndexSha256:indexSha256}:{source,full,checkpoint:include.checked?job:undefined});
+      worker.postMessage(file?{file,limits,expectedBytes:incoming.expandedBytes,expectedIndexSha256:indexSha256}:{source:input,limits,full,results,checkpoint:include.checked?job:undefined});
     }catch(err){fail(err);}
   }
   try{
     if(file){
       status.textContent='Verifying index and locating chunks…';
-      ({manifest:incoming,indexSha256}=await inspectProject(file));
+      ({manifest:incoming,indexSha256}=await inspectProject(file,limits));
       if(!box.open)return;
       describe(incoming,file.size);
       options.hidden=!incoming.checkpoint;
@@ -116,6 +146,7 @@ export async function portableDialog(ctx,{file,full=false}={}){
       go.textContent='Verify & open copy';go.disabled=false;
     }else{
       source=ctx.snapshot();
+      if(resultsOnly)return chooseResults();
       if(full){
         try{job=await (await import('./studio-jobs.mjs')).checkpoint(source);}
         catch{warning.textContent='Local checkpoint storage unavailable. Only the scenario will be packaged.';}

@@ -11,6 +11,7 @@ import {createAutomationSession} from '../public/automation-session.mjs';
 import {automationTools,definition} from '../public/automation-tools.mjs';
 import {chunkFor} from '../public/automation-reports.mjs';
 import {createScenario} from '../public/scenarios.mjs';
+import {makeNode} from '../public/studio-script.mjs';
 import {computeOrbitAnalysis} from '../public/orbit-analysis.mjs';
 import {intervalRun} from '../public/analysis-panel.mjs';
 import {commandCatalog,scriptExamples,unitCatalog} from '../public/command-catalog.mjs';
@@ -103,7 +104,7 @@ test('each Studio menu entry has a reviewed MCP route or a documented UI boundar
     'of_results':'results','of_new':'new','of_export.kind.project':'file',
     'of_export.kind.table':'data','of_export.kind.properties':'propertyData',
     'of_history.direction.undo':'undo','of_history.direction.redo':'redo','of_satellites.mode.search':'catalog',
-    'of_commands':'console','of_design':'designer import','of_study.mode.start':'study',
+    'of_commands':'console','of_design':'designer import','of_study.mode.start':'study','of_custom':'science',
     'of_reports.action.saveStyle':'styles','of_reports.action.freeze':'freeze','of_reports.action.read':'snapshots',
     'of_library.action.bind':'library','of_run':'inspectValue plot','of_view.window.timeline':'timeline',
     'of_view.window.objects':'browser','of_view.window.properties':'inspector',
@@ -217,6 +218,61 @@ test('MCP session to Studio analysis worker',{skip:!modules.registerHooks&&'Node
   const result=async(name,args)=>invoke('of_results',{job:await finish(name,args)});
   const run=request=>result('of_run',{request});
   const transform=(job,spec={})=>result('of_transform',{mode:'run',sources:[{id:'main',job}],spec:{version:1,...spec}});
+  await t.test('all typed inputs require current dependencies or explicit same-project historical consent',async t=>{
+    const start=Date.UTC(2026,0,1),initial=createScenario({start,end:start+60000,workspace:{},
+      lab:{nodes:[makeNode('alt','constant',{params:{value:0,unit:'km'}})]}});
+    let edit;
+    const live={mode:'live',read:()=>({}),follow:()=>false,subscribe:fn=>{edit=fn}};
+    const isolated=createAutomationSession({worker,grants,initial,live});
+    t.after(()=>isolated.close());
+    const ok=(name,args)=>call(isolated,name,args);
+    const run=async(name,args)=>{
+      const {id:job}=await ok(name,args);
+      const status=await ok('of_wait',{job});
+      assert.equal(status.state,'complete',JSON.stringify(status.error??status));
+      return job;
+    };
+    const request={id:'alt',stepSeconds:1},spec={version:1};
+    const job=await run('of_run',{request});
+    const source={job,id:'base'},column='alt';
+    const plan={mode:'run',sources:[source],spec};
+    const derived=await run('of_transform',plan);
+    const renamed={...initial,name:'Same mission, unrelated edit'};
+    edit('rename',renamed);
+    assert.equal((await ok('of_job',{job:derived})).current,true);
+    const revised=structuredClone(renamed);
+    revised.lab.nodes[0].params.value=120;
+    edit('change',revised);
+    const revision=async()=>(await isolated.call('of_status')).revision;
+    const publication={mode:'preview',job,column,id:'frozen',revision:await revision()};
+    const probes=[
+      ['of_transform',plan],['of_transform',{...plan,mode:'preview'}],
+      ['of_design',{sources:[source],spec}],['of_query',{job,column}],
+      ['of_validate',{job,column,maximum:0}],['of_publish',publication]
+    ];
+    for(const [name,args] of probes){
+      const reply=await isolated.call(name,args);
+      assert.equal(reply.error?.code,'STALE',name+' '+JSON.stringify(reply.error));
+    }
+    const prior={...source,allowHistorical:true};
+    const compare={...plan,sources:[prior]};
+    const history=await run('of_transform',compare);
+    const frozen=await ok('of_results',{job:history});
+    assert.equal(frozen.job.current,false);
+    assert.equal(frozen.rows[0].alt,0);
+    assert.equal((await isolated.call('of_query',{job:history,column})).error?.code,'STALE');
+    await ok('of_publish',{...publication,allowHistorical:true});
+    edit('switch',createScenario({start,end:start+60000,workspace:{},lab:initial.lab}));
+    for(const [name,args] of probes){
+      const underOtherProject=args.sources?{...args,sources:[prior]}:
+        {...args,allowHistorical:true,...(name==='of_publish'&&{revision:await revision()})};
+      const reply=await isolated.call(name,underOtherProject);
+      assert.equal(reply.error?.code,'STALE',name+' '+JSON.stringify(reply.error));
+    }
+    assert.equal((await ok('of_results',{job})).job.current,false);
+    edit('restore',initial);
+    assert.equal((await ok('of_job',{job:derived})).current,true);
+  });
   await t.test('every Console example previews through of_commands without changing the mission',async()=>{
     const examples=scriptExamples();
     assert.equal(examples.length,registry.commands.length+registry.kinds.length);
@@ -329,7 +385,8 @@ test('MCP session to Studio analysis worker',{skip:!modules.registerHooks&&'Node
   });
   await t.test('flagged samples stay unavailable during query, validation and publication',async()=>{
     const epoch=registry.exampleScenario.epoch,signal=new AbortController().signal;
-    const columns=[{id:'t',type:'time',unit:'ms'},{id:'v',type:'number',unit:'km',qualityColumn:'q'},{id:'q',type:'text'},{id:'ref',type:'number',unit:'km'}];
+    const columns=[{id:'t',type:'time',unit:'ms'},{id:'v',type:'number',unit:'km',frame:'GCRF',qualityColumn:'q'},
+      {id:'q',type:'text'},{id:'ref',type:'number',unit:'km',frame:'GCRF'}];
     const source={table:{time:'t',epoch,revision:'frozen',columns},total:4,chunks:[
       chunkFor([[epoch,1,'valid',1],[epoch+1000,234,'excluded',2]],0),
       chunkFor([{t:epoch+2000,v:345,ref:3},{t:epoch+3000,v:4,ref:456}],2,[[null,'missing'],{ref:'excluded'}])]};
@@ -337,7 +394,15 @@ test('MCP session to Studio analysis worker',{skip:!modules.registerHooks&&'Node
     const data={type:'publishTable',project:session.snapshot(),origin:'origin',source,args};
     const published=await worker(data,signal);
     const csv=published.project.lab.nodes.find(n=>n.id===args.id).params.csv;
-    assert.deepEqual(csv.split('\n').map(line=>line.split(',')[1]),['1','NA','NA','4']);
+    assert.deepEqual(csv.split('\n').map(line=>line.split(',')[1]),['1','EXCLUDED','NA','4']);
+    for(const mode of ['at','explain']){
+      let chunk;
+      const result=await worker({type:'run',project:published.project,request:{id:args.id,mode,time:epoch+1000}},
+        signal,m=>{if(m.chunk)chunk=m.chunk});
+      const {quality}=JSON.parse(await chunk.blob.text());
+      assert.equal(quality[0][mode==='at'?'value':'valueText'],'excluded');
+      if(mode==='at')assert.equal(result.table.columns.find(c=>c.id==='value').frame,'GCRF');
+    }
     for(const row of [1,2])await assert.rejects(worker({...data,args:{...args,row}},signal),/no numeric value/);
     const check=await worker({type:'query',validate:true,compute:{scratchMiB:1},source,args:{column:'v',reference:'ref',tolerance:0}},signal);
     assert.equal(check.stats.excluded,1);

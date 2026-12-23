@@ -10,6 +10,7 @@ const instructions=[
   'Use native function calls. Never invent results. Report errors, assumptions, units, revision, job IDs and limitations. Obtain explicit user intent for edits, runs and exports. Never seek credentials.',
   'Start with of_status for current scenario, jobs and grants. Use of_live for selection. Verify IDs with of_catalog section objects. For command syntax search section commands and examples. Times use UTC milliseconds unless specified.',
   'For plots, look up of_catalog section charts by type, for example boxplot. Use of_design to supply arbitrary typed data. Use the nested chart field for the full job. Confirm axes, units, exclusions and aggregation.',
+  'For reusable analyses prefer native solvers, then transforms. Use nebula_tools to select of_custom and read of_catalog section science for typed inputs, validation and retention. Preview edits first. Python requires separate operator review and cannot be approved by an agent.',
   'For changes use of_commands preview before commit at the same revision. Stop for human review if stale or denied. For analysis use of_run, of_wait and small pages of of_results. Use of_view only on request. Use nebula_tools to find and enable specialized tools.'
 ].join('\n');
 const uuid=()=>crypto.randomUUID();

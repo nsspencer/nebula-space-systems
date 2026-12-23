@@ -22,6 +22,9 @@ export function artifactTools(){
       versionId:string('Immutable ID from versions. Required for reopen, removeVersion and exportVersion.'),
       scenarioName:{...string('Optional project name for copy. Default appends " copy".'),maxLength:120},
       private:{type:'boolean'},checkpoint:{type:'boolean'},restoreCheckpoint:{type:'boolean'},
+      results:{type:'array',minItems:1,description:'Pack only these Custom Analysis outputs as independent datasets in a blank project. Shares values, field IDs, units, frames and times. Omits scripts, inputs and run metadata. Incompatible with private and checkpoint.',
+        items:{type:'object',additionalProperties:false,required:['run','output'],
+          properties:{run:string('Saved analysis run ID.'),output:string('Output port ID from this run.')}}},
       indexSha256:string('Index digest from inspect. Required for open.'),
       expandedBytes:{type:'integer',minimum:0,description:'Optional expected expanded byte count from inspect.'},...pageFields
     },['action']),
@@ -63,10 +66,25 @@ function validName(s){
   return s.trim();
 }
 async function runWorker(data,signal,progress){
-  const {budgetWorker}=await import('./compute-settings.mjs');
+  const {budgetWorker,getCompute}=await import('./compute-settings.mjs');
+  let workerMiB;
+  if(data.type==='portable'){
+    const {portableInput,portableWorkerMiB,portableBudget}=await import('./portable-project.mjs');
+    const {deviceBudget}=await import('./compute-queue.mjs');
+    data={...data,limits:portableBudget(deviceBudget(getCompute()).memoryMiB)};
+    if(data.action==='pack'){
+      const {private:includePrivate,results}=data.options;
+      data={...data,source:portableInput(data.source,{includePrivate,results})};
+      workerMiB=portableWorkerMiB(data.source,0,data.limits);
+    }else if(data.action==='verify'||data.action==='open'){
+      const {inspectProject}=await import('./portable-index.mjs');
+      const {manifest}=await inspectProject(data.blob,data.limits);
+      workerMiB=portableWorkerMiB(null,manifest.expandedBytes);
+    }
+  }
   signal.throwIfAborted();
   return new Promise((resolve,reject)=>{
-    const worker=budgetWorker('/automation-artifact-worker.mjs','Automation · '+data.type);
+    const worker=budgetWorker('/automation-artifact-worker.mjs','Automation · '+data.type,{workerMiB});
     const finish=(fn,value)=>{signal.removeEventListener('abort',abort);worker.terminate();fn(value);};
     const abort=()=>finish(reject,signal.reason);
     signal.addEventListener('abort',abort,{once:true});
@@ -143,8 +161,10 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
       return page(history,a);
     }
     if(a.action==='pack'){
-      fields(a,['revision','private','checkpoint']);
+      fields(a,['revision','private','checkpoint','results']);
       check('run');check('export');
+      requireArgument(a.results===undefined||Array.isArray(a.results)&&a.results.length&&!a.private&&!a.checkpoint,
+        'results','Select outputs for results-only packing. Leave private and checkpoint off.');
       requireArgument(!a.checkpoint||a.private,'checkpoint','Use private:true to include a study checkpoint.');
       const saved=a.checkpoint?await checkpoint(source):undefined;
       if(a.checkpoint&&(!saved||saved.stale))throw failure('NO_CHECKPOINT','No matching study checkpoint.','checkpoint',

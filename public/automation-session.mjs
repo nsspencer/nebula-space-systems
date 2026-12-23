@@ -32,7 +32,10 @@ function work(data,signal,onUpdate){
     worker.onmessageerror=()=>finish(reject,Error('Worker response could not be read.'));
     worker.onmessage=({data})=>{
       if(data.failure)return finish(reject,Object.assign(Error(data.failure.message),data.failure));
-      if('progress' in data){onUpdate?.(data);return}
+      if('progress' in data){
+        try{onUpdate?.(data)}catch(error){finish(reject,error)}
+        return;
+      }
       finish(resolve,data.result);
     };
     try{worker.postMessage({compute:getCompute(),...data})}
@@ -97,6 +100,7 @@ async function catalog(project,args){
     case 'sources':rows=(await import('./specialist-dispatch.mjs')).specialistSources(project);break;
     case 'bindings':rows=(await import('./specialist-bindings.mjs')).specialistStatus(project);break;
     case 'extension':rows=[(await import('./extension-contract.mjs')).extensionContract()];break;
+    case 'science':rows=[(await import('./science-contract.mjs')).scienceGuide()];break;
     case 'transform':rows=[(await import('./report-transform-schema.mjs')).transformSchema()];break;
     case 'request':rows=[commandCatalog().requestSchema];break;
     default:rows=commandCatalog()[section];
@@ -132,7 +136,12 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
   const sessionStates=new Map();
   const saveSession=(p,saved)=>restoreCheckpoint(p,saved,sessionStates);
   const artifacts=createArtifacts({check,transfers,checkpoint:p=>checkpoint(p,sessionStates),restoreCheckpoint:saveSession});
-  function stamp(p){return revisionKey(restoredRevision??'',String(++generation),JSON.stringify(p))}
+  function stamp(p){
+    // File identities cover their pages. Avoid serializing every binary page
+    // again on camera, styling and property changes.
+    const state=p.science?{...p,science:{...p.science,files:Object.keys(p.science.files)}}:p;
+    return revisionKey(restoredRevision??'',String(++generation),JSON.stringify(state));
+  }
   function check(scope){
     if(closed)throw problem('REVOKED','This session has been closed.','','Ask the operator to pair a new session.');
     if(!scopes.has(scope))throw problem('DENIED','Session lacks the '+scope+' grant.','','The operator controls grants in Studio.');
@@ -209,13 +218,15 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
       j.input.request.source===request.source&&j.input.request.at===request.at&&current(j))?.solved;
   }
   function current(job){
-    if(job.sources&&!job.sources.every(current))return false;
-    if(job.sources&&job.type!=='design')return true;
-    if(job.project===project)return true;
+    // A source name, signature or valid parent cannot grant access to a
+    // different mission. A derived job can have its own parameters as well.
     if(job.project.id!==project.id)return false;
+    if(job.sources&&!job.sources.every(current))return false;
     if(job.matches){
-      try{return job.matches(project)}catch{return false}
+      try{return !!job.matches(project)}catch{return false}
     }
+    if(job.project===project)return true;
+    if(job.sources?.length&&job.type!=='design')return true;
     if(job.type==='analysis'&&job.solved){
       try{
         const entry=bindings(project);
@@ -309,6 +320,20 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     if(job.state!=='complete')throw problem('NOT_READY','Job is '+job.state+'.','job','Use of_job to inspect progress or the failure.');
     return job;
   }
+  // Frozen archives remain inspectable via of_results. Reusing a table for
+  // a new calculation requires a fresh source or a deliberate historical bind.
+  function typedSource(id,{allowHistorical=false,path='job'}={}){
+    check('run');
+    const job=completed(id);
+    if(job.project.id!==project.id)throw problem('STALE','This job belongs to another mission.',path,
+      'Choose a job from the current mission. Historical access is limited to the same project.');
+    const valid=current(job);
+    if(!valid&&allowHistorical!==true)throw problem('STALE','The source inputs changed.',path,
+      'Recompute or explicitly set allowHistorical on this source to retain its earlier values.');
+    if(!job.output?.table)throw problem('NO_TABLE','Choose a completed typed table.',path,
+      'Run a report, select a table or extract an analysis quantity first.');
+    return {job,current:valid};
+  }
   async function results(job,{offset=0,count=50}){
     if(job.type==='download')throw problem('NO_TABLE','This result is an exported file.','job','Use of_stream mode file to download it.');
     const header={job:describe(job),scenario:details(job.project),input:job.input,compute:job.compute};
@@ -352,6 +377,19 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
       workflows=undefined;
     }
     switch(name){
+      case 'of_custom':{
+        const {executeScience}=await import('./science-session.mjs');
+        const guard=()=>{
+          check('run');checkRevision(expected);signal.throwIfAborted();
+          if(paused)throw problem('PAUSED','Operator paused the session.');
+        };
+        guard();
+        const validateRequest=request=>checkArguments(definition('of_run'),{request});
+        const validateTransform=spec=>checkArguments(definition('of_transform'),{mode:'preview',sources:[{id:'input',job:'preview'}],spec});
+        const validateStyle=settings=>checkArguments(definition('of_view'),{...settings,window:'dashboard'});
+        return executeScience(a,{source,expected,signal,worker,runKey,validateRequest,validateTransform,validateStyle,computer:compute(),completed,typedSource,current,
+          begin,guard,check,checkRevision,publish,problem});
+      }
       case 'of_live':return {mode:live?.mode??'independent',follow:!!live?.follow(),...live?.read(),
         sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
       case 'of_windows':{
@@ -469,11 +507,9 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
       }
       case 'of_publish':{
         check('run');checkRevision(a.revision);
-        const owner=completed(a.job),table=owner.output.table;
-        if(!table)throw problem('NO_TABLE','This result has no typed table.','job');
-        if(owner.project.id!==source.id||!current(owner)&&!a.allowHistorical)
-          throw problem('STALE','Choose a current result from this mission.','job','Set allowHistorical only to preserve earlier evidence from the same project.');
-        const {project:next,...info}=await invoke('publishTable',{args:a,origin:owner.revision,source:{table,total:owner.total,
+        const {job:owner,current:valid}=typedSource(a.job,a);
+        const table=owner.output.table;
+        const {project:next,...info}=await invoke('publishTable',{args:a,origin:owner.revision,historical:!valid,source:{table,total:owner.total,
           ...(owner.type==='study'?{cases:owner.output.rows}:{chunks:owner.chunks})}});
         checkRevision(expected);
         if(a.mode==='commit')await publish(next,expected,signal);
@@ -728,6 +764,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
       }
       case 'of_design':{
         const {captureJob}=await import('./report-input.mjs');
+        signal.throwIfAborted();checkRevision(expected);
         const dependencies=[],keys=[],attachments=[];
         const sources=a.sources.map((s,i)=>{
           const path='sources['+i+']';
@@ -736,10 +773,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           keys.push(s.request?runKey(source,s.request):null);
           if(s.request)return s;
           if(s.job){
-            const prior=completed(s.job),valid=current(prior);
-            if(prior.project.id!==source.id||!valid&&!s.allowHistorical)
-              throw problem('STALE','The source job has changed or belongs to another project.',path+'.job','Use a current job. For a previous revision in this project set allowHistorical explicitly.');
-            if(!prior.output?.table)throw problem('NO_TABLE','The selected job has no typed table.',path+'.job','Select a results table or request a quantity first.');
+            const {job:prior,current:valid}=typedSource(s.job,{allowHistorical:s.allowHistorical,path:path+'.job'});
             dependencies.push(prior);
             attachments[i]=captureJob(prior,valid);
             return s;
@@ -769,29 +803,28 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           j.controller.signal,data=>receive(j,data)),estimate);
       }
       case 'of_query':case 'of_validate':{
-        const owner=completed(a.job);
-        if(!owner.output.table)throw problem('NO_TABLE','Choose a typed job.','job');
-        if(!current(owner)&&!a.allowHistorical)throw problem('STALE','Inputs have changed.','job','Recompute or explicitly choose allowHistorical.');
-        const input={total:owner.total,table:{...owner.output.table,run:{...owner.output.table.run,job:owner.id,scenarioRevision:owner.revision}},
+        const {job:owner,current:valid}=typedSource(a.job,a);
+        const input={total:owner.total,table:{...owner.output.table,run:{...owner.output.table.run,job:owner.id,scenarioRevision:owner.revision,...(!valid&&{historical:true})}},
           ...(owner.type==='study'?{cases:owner.output.rows}:{chunks:owner.chunks})};
         const {queryPlan}=await import('./automation-query.mjs');
+        signal.throwIfAborted();checkRevision(expected);
         const estimate=queryPlan(input,a);
         if(a.estimate)return estimate;
         return begin(name.slice(3),owner.project,a,job=>worker({type:'query',source:input,args:a,validate:name==='of_validate'},
           job.controller.signal,data=>receive(job,data)),estimate,{sources:[owner],revision:owner.revision});
       }
       case 'of_transform':{
-        const prior=a.sources.map(s=>completed(s.job));
-        const sources=prior.map((job,i)=>{
-          if(!job.output.table)throw problem('NO_TABLE','Choose a report, grid, study or transformed table.','sources['+i+'].job');
-          const table={...job.output.table,id:a.sources[i].id,run:{...job.output.table.run,scenarioRevision:job.revision,job:job.id}};
+        const prior=[];
+        const sources=a.sources.map((s,i)=>{
+          const {job,current:valid}=typedSource(s.job,{allowHistorical:s.allowHistorical,path:'sources['+i+'].job'});
+          prior.push(job);
+          const table={...job.output.table,id:s.id,run:{...job.output.table.run,scenarioRevision:job.revision,job:job.id,...(!valid&&{historical:true})}};
           return {table,total:job.total,...(job.type==='study'?{cases:job.output.rows}:{chunks:job.chunks})};
         });
         const {previewTables}=await import('./automation-reports.mjs');
+        signal.throwIfAborted();checkRevision(expected);
         const schema=previewTables(sources,a.spec);
         if(a.mode==='preview')return schema;
-        signal.throwIfAborted();
-        checkRevision(expected);
         return begin('transform',source,a,job=>worker({type:'transform',sources,spec:a.spec},
           job.controller.signal,data=>receive(job,data)),undefined,{sources:prior});
       }
@@ -1033,7 +1066,8 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         !(name==='of_workflow'&&['status','list','pause','checkpoint','cancel'].includes(args.mode)))
         throw problem('PAUSED','Operator paused the session.','','Wait for the operator to resume.');
       signal.throwIfAborted();
-      const edit=artifactEdit(name,args)||name==='of_engineering'&&args.mode==='promote'||name==='of_reports'&&!['list','read'].includes(args.action)||name==='of_satellites'&&args.mode==='commit'||name==='of_compute'&&['configure','reset'].includes(args.mode)||tool.scope==='write'||name==='of_schedule'&&!['estimate','run','list'].includes(args.mode)||name==='of_commands'&&args.mode!=='inspect'||name==='of_study'&&args.mode!=='estimate';
+      const scienceEdit=name==='of_custom'&&['define','retain','capture','style','remove'].includes(args.mode);
+      const edit=scienceEdit||artifactEdit(name,args)||name==='of_engineering'&&args.mode==='promote'||name==='of_reports'&&!['list','read'].includes(args.action)||name==='of_satellites'&&args.mode==='commit'||name==='of_compute'&&['configure','reset'].includes(args.mode)||tool.scope==='write'||name==='of_schedule'&&!['estimate','run','list'].includes(args.mode)||name==='of_commands'&&args.mode!=='inspect'||name==='of_study'&&args.mode!=='estimate';
       if(edit){
         if(busy)throw problem('BUSY','Another transaction is pending.','','Retry after it finishes and refresh of_status.');
         busy=locked=true;

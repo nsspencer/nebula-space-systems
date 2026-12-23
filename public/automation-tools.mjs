@@ -10,6 +10,7 @@ import {rfTool} from './automation-rf.mjs';
 import {campaignTool} from './automation-campaign.mjs';
 import {artifactTools} from './automation-artifacts.mjs';
 import {workflowInput} from './workflow-schema.mjs';
+import {scienceFields,description as scienceDescription} from './science-contract.mjs';
 import {transformSchema} from './report-transform-schema.mjs';
 import {contract} from './automation-contracts.mjs';
 import {renderFields,liveViewFields} from './agent-camera.mjs';
@@ -70,8 +71,9 @@ tool('of_workflow','read','Validate or run a data-only workflow. Define reusable
 tool('of_wait','run','Wait up to 15 seconds by default, with progress. Set previewRows to read the first results in this call. Cancelling the wait leaves the job running.',{
   job,timeoutMs,previewRows
 },['job']);
+tool('of_custom','run',scienceDescription,scienceFields,['mode']);
 tool('of_catalog','read','Search schemas, executable examples, Workbench operations, live objects and study axes. Query text matches identifiers and labels.',{
-  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure','charts','layers','guides'),
+  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','science','specialists','sources','bindings','studyConfig','map','figure','charts','layers','guides'),
   query:{type:'string'},id:string('Exact action, kind, operation, unit, tool name or object ID.'),
   detail:enumeration('summary','full'),...pagination},['section']);
 tool('of_new','write','Start an empty mission in the approved workspace. Replacing an existing live mission needs operator confirmation. Use a duration of at least 60000 ms.',{
@@ -205,7 +207,9 @@ tool('of_design','run','Run a Report Designer command. Each source has one live 
 },['sources','spec']);
 tool('of_transform','run','Preview or start a table from reports, grids, studies and other tables. Use of_catalog section transform for a schema and examples. Get column IDs from of_results summary.table.columns. Refer to secondary columns by alias.field. A job is frozen at its original revision.',{
   mode:enumeration('preview','run'),
-  sources:{type:'array',minItems:1,items:{type:'object',properties:{id:string('Unique source alias'),job},required:['id','job'],additionalProperties:false}},
+  sources:{type:'array',minItems:1,items:{type:'object',properties:{id:string('Unique source alias'),job,
+    allowHistorical:{type:'boolean',description:'Use the frozen table from an earlier revision of this project. Required for superseded inputs.'}
+  },required:['id','job'],additionalProperties:false}},
   spec:transformSchema()
 },['mode','sources','spec']);
 tool('of_study','run','Estimate, start or resume a deterministic parameter study using the same planner and resume data as Studio. Discover valid dimensions in inputs and metrics in outputs. A resumable run retains one checkpoint per workspace scenario.',{

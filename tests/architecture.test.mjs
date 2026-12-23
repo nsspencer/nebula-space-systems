@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {inventory} from '../validation/import-audit.mjs';
 import {replayContracts} from '../validation/contract-replay.mjs';
 import {inspectScenario,inspectFile} from '../public/scenario-inspect.mjs';
@@ -8,7 +9,7 @@ import {packProject} from '../public/portable-project.mjs';
 import {importScenario} from '../public/scenarios.mjs';
 import {workerDispatcher,protocol,runTask} from '../public/worker-protocol.mjs';
 
-const project=readFileSync(new URL('../output/Aurora-scenario.json',import.meta.url),'utf8');
+const project=readFileSync(new URL('../examples/bundled/Aurora-scenario.json',import.meta.url),'utf8');
 test('schema, inspector and provider imports stay isolated from solvers and UI',()=>{
   const data=inventory();
   assert.deepEqual(data.missing,[]);
@@ -31,9 +32,22 @@ test('schema, inspector and provider imports stay isolated from solvers and UI',
     assert.ok(eager.bytes+lazy.bytes<65000,root+' needs review of startup imports.');
   }
 });
-test('full and restricted scenario serialization match hashes captured before splitting contracts',()=>{
-  const prior=JSON.parse(readFileSync(new URL('../output/Import-audit/replay-2026-12-17T05-31-26.435Z.json',import.meta.url)));
-  assert.deepEqual(replayContracts(),prior);
+test('full and restricted scenario exports match the Nebula v2 serialization byte for byte',()=>{
+  // Digest of the ten input, restricted and full hash records at 8768555.
+  const replay=JSON.stringify(replayContracts());
+  assert.equal(createHash('sha256').update(replay).digest('hex'),
+    '003d2ddd2bca6ae164308bf5774ea7c14a3cfc283aa7e9aceb6d6834a735f2d4');
+});
+test('only the active v2 analysis label changed from the original scenario contracts',()=>{
+  const prior=JSON.parse(readFileSync(new URL('../examples/bundled/Import-audit/replay-2026-12-17T05-31-26.435Z.json',import.meta.url)));
+  const legacy=replayContracts(bytes=>{
+    const data=JSON.parse(bytes);
+    assert.equal(data.project.provenance.analysis,'Nebula Space Systems · geometric access and solar disc overlap v2');
+    // Preserve embedded results, user strings, source identities and solver versions.
+    data.project.provenance.analysis='Orbital Field · geometric access and solar disc overlap v2';
+    return JSON.stringify(data);
+  });
+  assert.deepEqual(legacy,prior);
 });
 test('inspection preserves stored identities and handles unknown providers without evaluation',async()=>{
   const obj=JSON.parse(project),p=obj.project;

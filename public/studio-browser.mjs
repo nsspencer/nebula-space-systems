@@ -475,6 +475,13 @@ export function objectBrowser(ctx){
     function row(parent,entry,windowed=false){
       const n=entry.node;
       const html=el(parent,'div','','sd-object');
+      if(entry.science){
+        const button=btn(html,n.name,async()=> (await import('./science-editor.mjs')).openScience(ctx,entry.science));
+        button.dataset.science=entry.science;
+        button.title='Custom Analysis · '+entry.science;
+        rows.set(n.id,button);
+        return;
+      }
       const color=n.record||n.point?markerSettings(p,n.id,view,'window',n.record??null):null;
       const b=btn(html,n.name,e=>{if(e.detail<=1)chooseRow(e,b);});
       if(windowed&&n.name.includes(' · ')){
@@ -565,6 +572,14 @@ export function objectBrowser(ctx){
         for(const entry of parts)branch(providers,entry);
       }
     }
+    const science=['All','Outputs'].includes(tab)?(p.science?.definitions??[]).filter(d=>matches({query:('custom analysis '+d.engine+' '+d.id+' '+d.name).toLowerCase()})):[];
+    if(science.length){
+      const section=folder(tree,'Custom Analysis','custom-analyses',science.length);
+      for(const d of science){
+        section.push({entry:{science:d.id,node:{id:'@science/'+d.id,name:d.name}}});
+        total++;
+      }
+    }
     const offset=changed||filter!==priorFilter?0:scroll;
     priorFilter=filter;
     // Native details work well for small scenarios and specific matches.
@@ -596,7 +611,7 @@ export function objectBrowser(ctx){
     }
     const fragment=document.createDocumentFragment();
     materialize(fragment,tree);
-    if(!folders.size){
+    if(!folders.size&&!science.length){
       el(fragment,'p',filter?'No matches in '+tab+'.':'No '+tab.toLowerCase()+' yet.','ob-empty');
       if(filter&&tab!=='All'&&index.some(matches))
         btn(fragment,'Search all categories',()=>{tab='All';render();});

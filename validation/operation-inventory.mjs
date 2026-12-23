@@ -11,6 +11,7 @@ import {commandCatalog,operationCatalog} from '../public/command-catalog.mjs';
 import {operations} from '../public/component-catalog.mjs';
 
 const output=new URL('../output/Automation/inventory/',import.meta.url);
+const bundled=new URL('../examples/bundled/Automation/inventory/',import.meta.url);
 const root=new URL('../',import.meta.url);
 const source=module=>readFileSync(new URL('public/'+module+'.mjs',root),'utf8');
 const requireCheck=(condition,message)=>{if(!condition)throw Error(message)};
@@ -82,6 +83,9 @@ route('recovery','direct','of_draft of_import','','Export one private working co
 route('live','ui','','liveContext','Switching from an isolated session to Live remains local to the operator.','Return to Live and reopen the project. Verify the simulation clock and saved workspace.');
 route('catalog','direct','of_satellites of_history','catalogProposal pinProposal','Search an isolated feed snapshot. Review epoch and state deltas before pinning or replacing a record.','Pin a record, change the live snapshot, and confirm the project retains its original element epoch.');
 route('undo redo','direct','of_history of_status','','History covers committed automation batches in the paired workspace.','Apply two edits. Compare the project after undo and redo, then reject a stale revision.');
+route('panelLayout','direct','of_live of_windows','','Inspect and arrange live panels and tabs using advertised actions with Follow enabled. Panel reset preserves mission data.','Hide and restore panels, move a window and check its position after a resize. Reject edits after Follow is disabled.');
+route('connectAI','ui','of_status of_live','','The operator chooses the provider, connection and grants. The paired agent can inspect capabilities and live state.','Deny access before pairing and after disconnect. Confirm an observer cannot apply edits or inspect an unrelated session.');
+route('science','direct','of_custom of_catalog of_workflow of_wait of_results of_publish','','Create, review and retain typed scientific analyses. Python execution requires independent operator consent. External Python runs only through the local SDK.','Run the transform workflow, retain its typed output and reopen it without recalculation. Reject changed inputs and review each proposed scientific edit.');
 route('propertyData','direct','of_export of_transfer describe inspect','','Export applied property rows or side-by-side values, with units, linked IDs, private selection, paging and Studio file presets.','Compare filtered Studio JSON with the client. Reject stale pages, unknown IDs and missing private-data consent.');
 route('data','direct','of_export of_results of_transform of_rf describe inspect','reportCSV csvTable','Choose row bounds, order, display settings, rounding, timestamps, labels, unit conversion and file format for job tables, properties, effective profiles, directories and dependencies. Visible screen capture stays local.','Compare UTC, native and display units, missing rows, precision and headers across two pages.');
 route('objectTemplates','direct','templates template impact','','Shared numeric defaults with explicit membership, override, reset and detach.','Apply a height template to two points. Override one, edit the default, reset it, then compare both heights.');
@@ -139,7 +143,8 @@ route('graphics','direct','workspace configureWorkspace','','Set linked marker p
 route('settings camera compare globe map','direct','workspace configureWorkspace','cameraAt captureWorkspace restoreWorkspace','Configure saved viewers, tracked objects, keyframes, map and globe layers and comparison cameras. Open a copy to display.','Set two views to the same time with different cameras. Restore them and compare target and transform.');
 route('focus show hide pin timeline','direct','workspace configureWorkspace','','Set visibility, focus, timeline lanes, clock, signed playback and camera state. Open the saved copy to use the restored view.','Hide a point in one view only. Pin access and seek its first known entry.');
 route('workspaces','direct','workspace configureWorkspace','captureWorkspace restoreWorkspace','Capture a named task with timeline, windows and active view. Restore it against the current mission.','Round-trip a layout with two documents and a collapsed panel.');
-route('customize messages monitors tileTools tile float next reset','ui','','','Local panel placement, toolbar, window navigation or notifications.','Verify keyboard access, focus retention and undisturbed project contents.');
+route('float next','direct','of_live of_windows','','Activate, float or dock an eligible result tab in a live session with Follow enabled. Other sessions retain their own tabs.','Open two results, float and restore one tab and switch focus. Verify attempts to modify another session’s tab fail.');
+route('customize messages monitors tileTools tile reset','ui','','','Local panel placement, toolbar, automatic tiling, global layout reset or notifications.','Verify keyboard access, focus retention and undisturbed project contents.');
 route('palette guide shortcuts','ui','of_catalog','','Local help, keyboard shortcuts and search UI. Catalog search provides programmatic discovery.','Find a known command, verify disabled-state guidance and return focus to its origin.');
 
 const categoryFor={
@@ -150,6 +155,15 @@ const categoryFor={
 // These are workflows behind the menus. Each needs a stable source marker
 // and a runnable GUI fixture to extend. Fixture presence is not test evidence.
 const specialists=[];
+flow('customAnalysis','science','science-editor','Fit example','science-studio','direct',
+  'of_custom of_workflow of_results of_validate','','Bind selected quantities or datasets to a versioned calculation and inspect numerical checks.',
+  'Fit the five-point example. Compare the intercept, slope and RMS against 10, 2 and sqrt(0.8), with absolute tolerance 1e-10.');
+flow('retainedAnalysis','science','science-results','Inspect source','science-studio','direct',
+  'of_custom of_results of_design of_publish of_portable','','Review saved source and evidence, graph typed results and capture an output as a Workbench quantity.',
+  'Open the retained percentile vector after disconnect. Compare with the independent notebook result and verify exact masks, frames and valid zero after publication.');
+flow('scienceConsent','science','science-consent','Allow this run','science-studio','ui',
+  'of_custom','','The operator reviews the exact Python execution. A tool can request a run and cannot grant approval.',
+  'Decline the first request and verify no runtime download. Review a new request, then verify replay and recovery never restore permission.');
 function flow(key,parent,module,marker,fixture,status,browser,headless,scope,check){
   specialists.push({key,label:marker,parent,module,fixture,status,browser:words(browser),scripts:words(headless),scope,check});
 }
@@ -209,7 +223,8 @@ flow('camera','camera','studio-camera','Capture at clock','studio-scenes','direc
 const layoutSources=['studio-actions','studio','studio-properties','studio-browser','studio-explore','studio-export',
   'studio-manager','studio-documents','studio-inspect','studio-timeline','studio-workspace','studio-registry','studio-guide','script-editor',
   'studio-study','studio-spatial','calculation-library','studio-data-tools','studio-catalog','rf-equipment-editor',
-  'studio-library','portable-dialog','studio-devices','studio-chains','mission','coverage-editor','lab-trade-panel'];
+  'studio-library','portable-dialog','studio-devices','studio-chains','mission','coverage-editor','lab-trade-panel',
+  'panel-layout','automation-panel','science-editor','science-results','science-consent'];
 const sorted=items=>[...items].sort();
 function buttons(module){
   // Dynamic labels are deliberately outside the count.
@@ -272,7 +287,7 @@ export function operationInventory(){
   };
   return {
     version:1,
-    basis:'Source-derived coverage assessment of the isolated browser session. Planned comparisons need paired execution.',
+    basis:'Source-derived assessment of Studio and the browser session. Live layout controls require Follow. Planned GUI comparisons need paired execution.',
     legend:{
       direct:'A dedicated public route exists for the stated operation. Functional equivalence still requires the specified comparison.',
       partial:'Some inputs, results or substeps are accessible. A full workflow cannot be issued through the stated route.',
@@ -302,7 +317,9 @@ function summary(inventory){
     '## Gaps to investigate first','',
     ...(rows.some(r=>r.status==='gap'||r.status==='partial')?
       rows.filter(r=>r.status==='gap'||r.status==='partial').map(r=>'- **'+r.label+'** '+r.scope+' '+r.check):
-      ['All listed mission operations have a public route. Check new dynamic controls and alternate paths first. The twelve local menu entries and pairing stay with the operator.']),'',
+      ['All listed mission operations have a public route within the scope shown. Check new dynamic controls and alternate paths first. The '+totals.menu.ui+' local menu entries, pairing and Python approval stay with the operator.']),'',
+    '## Scientific analysis and live controls','',
+    'The tests in tests/science-workflow.test.mjs exercise the shared workflow through the browser command handler, including review, recovery and undo. tests/result-channel.test.mjs checks typed publication. sdk/test_science.py compares sample statistics with local NumPy. tests/agent-live.test.mjs and tests/panel-layout.test.mjs exercise panel authorization and placement. Inspect tests/science-studio.browser.mjs and tests/panel-layout.browser.mjs for the separate GUI comparisons.','',
     '## Drift and verification','',
     'The scan identified '+surface.tools.length+' session tools, '+surface.actions.length+' v1 actions, '+surface.insertions.length+' insert kinds, '+surface.publicComponents.length+' public Workbench operations and '+surface.workers.length+' worker modules. Literal button labels from '+Object.keys(surface.literalButtonLabels).length+' selected modules provide an additional change signal. Dynamic forms, conditional controls and workflows absent from these modules need manual review.','',
     'Run ~node --test tests/operation-inventory.test.mjs~ before refreshing. Compare changed interfaces with the affected rows. Update the assessment and tests in ~validation/operation-inventory.mjs~, then run ~node validation/operation-inventory.mjs --write~ and rerun the tests. The command without --write prints the current counts and leaves files unchanged.'.replaceAll('~',String.fromCharCode(96)),'',
@@ -315,8 +332,11 @@ export function inventoryArtifacts(result=operationInventory()){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const inventory=operationInventory();
   if(process.argv.includes('--write')){
-    mkdirSync(output,{recursive:true});
-    for(const [file,data] of Object.entries(inventoryArtifacts(inventory)))writeFileSync(new URL(file,output),data);
+    const artifacts=inventoryArtifacts(inventory);
+    for(const directory of [bundled,output]){
+      mkdirSync(directory,{recursive:true});
+      for(const [file,data] of Object.entries(artifacts))writeFileSync(new URL(file,directory),data);
+    }
   }
   console.log(JSON.stringify(inventory.totals));
 }

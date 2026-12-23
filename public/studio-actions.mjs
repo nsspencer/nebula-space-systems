@@ -328,6 +328,7 @@ export function commands(ctx){
     access:['Access…',()=>manager('access')],fields:['Browse data…',()=>manager('reports',{owner:ctx.selected})],
     workbench:['Analysis Workbench…',()=>manager('workbench')],report:['Reports & Graphs…',()=>manager('reports',{reportId:ctx.selected}),'Ctrl+G'],
     designer:['Report Designer…',async()=> (await import('./report-designer.mjs')).openReportDesigner(ctx)],
+    science:['Custom Analysis…',async()=> (await import('./science-editor.mjs')).openScience(ctx)],
     specialist:['Study outputs…',async()=> (await import('./specialist-panel.mjs')).openSpecialists(ctx)],
     styles:['Report styles…',()=>manager('styles',{reportId:ctx.selected})],coverage:['Coverage',ui.coverageList],
     plot:['Run & plot',()=>run({id:ctx.selected})],pin:['Pin on timeline',()=>ctx.pin(ctx.selected)],
@@ -423,7 +424,7 @@ export function commands(ctx){
     }
     dismiss();
     // Re-enter an open tool without replacing its draft or losing edits.
-    const pane={graphics:'graphics',workbench:'workbench',designer:'designer',specialist:'specialist',report:'reports',access:'access',styles:'styles',
+    const pane={graphics:'graphics',workbench:'workbench',science:'science',designer:'designer',specialist:'specialist',report:'reports',access:'access',styles:'styles',
       customize:'customize',palette:'palette',compute:'compute',guide:'guide'}[key];
     const prior=pane&&ctx.openTools().find(t=>t.id===pane);
     if(prior&&(!['access','report','workbench','styles'].includes(key)||prior.minimized||prior.sameContext)){
@@ -442,7 +443,7 @@ export function commands(ctx){
     Edit:[['History','undo','redo'],['Selection','rename','duplicate','objectTemplates','remove'],['Find','find','palette']],
     View:[['Graphics','graphics','settings'],['Workspace','browser','inspector','timeline','messages','customize']],
     Insert:[['Objects','object','child','satellite','constellation','catalog','point','group'],['Relationships & equipment','chain','rfAntenna','rfEquipment','rfLink'],['Analysis','definition','create','formula']],
-    Analysis:[['Create & inspect','workbench','analysisMenu','formula','explore','inspectValue','dependencies'],
+    Analysis:[['Create & inspect','workbench','science','analysisMenu','formula','explore','inspectValue','dependencies'],
       ['Access & coverage','access','coverage','study'],['Reports & graphs','report','designer','styles','overlay','specialist'],
       ['Mission analysis','engineering','pnt','vehicleSystems','radiation','estimation','lunar','schedule'],['Radio frequency','rfSpectrum','rfStudy','rfOperations'],
       ['Verification','precision','validation']],

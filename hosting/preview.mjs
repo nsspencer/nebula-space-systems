@@ -16,11 +16,12 @@ export async function preview(port=0,root='.orbital-static',offline=null) {
       res.writeHead(400);res.end();return;
     }
     let file=join(root,path==='/'?'index.html':path);
-    if(path==='/inspect' && await stat(file+'.html').catch(()=>null))file+='.html';
+    const documentPath=path==='/inspect'||path==='/science-python-frame';
+    if(documentPath && await stat(file+'.html').catch(()=>null))file+='.html';
     try{
       const info=await stat(file);
       if(!info.isFile())throw Error();
-      res.writeHead(200,{'Content-Length':info.size,'Content-Type':path==='/inspect'?'text/html':types[extname(file)]||'application/octet-stream',
+      res.writeHead(200,{'Content-Length':info.size,'Content-Type':documentPath?'text/html':types[extname(file)]||'application/octet-stream',
         'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
         ...(offline&&{'Content-Security-Policy':/\.m?js$/.test(file)?offline.worker:offline.document,
           'X-DNS-Prefetch-Control':'off','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(), camera=(), microphone=()'}),

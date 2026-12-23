@@ -54,6 +54,8 @@ const changes={changes:list(object({...ids,kind:text})),affected:names,preserved
 const bindings=object({...shared,selected:text,updated:names,bindings:rows,affected:names},['committed','bindings','affected']);
 const jobWithPreview=object({...job.properties,preview:object({...page,summary,quality:rows},['offset','next','total','rows'])},job.required);
 const responses={
+  of_custom:anyOf(job,object({mode:text,definitions:rows,datasets:rows,runs:rows,definition:record,environment:record,
+    run:record,outputs:rows,dataset:record,views:rows,study:record,limits:record,dependencies:names,committed:boolean,preview:record},['mode'])),
   of_live:object({mode:text,follow:boolean,selected:optionalText,time:utc,camera:{type:'object'},layers:{type:'object'},windows,windowId:text,sequence:integer,events:list(object({sequence:integer,name:text,ok:boolean,revision:text,utc:text}))},['mode','follow','sequence','events']),
   of_view:object({window:text,selected:optionalText,time:utc,jobId:text,chart:record,tabId:text},['window']),
   of_windows:object({windows},['windows']),

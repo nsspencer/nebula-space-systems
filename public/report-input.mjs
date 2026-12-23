@@ -1,7 +1,7 @@
 // A table handoff preserves the original typed values, frame metadata and
 // quality flags. Blobs are immutable and can be passed between browser workers.
 import {incrementalSha256} from './local-sha256.mjs';
-import {chunkFor,readChunks} from './automation-reports.mjs';
+import {chunkFor,readChunks,decode} from './report-chunks.mjs';
 import {describeTransform} from './report-transform.mjs';
 
 const encoder=new TextEncoder();
@@ -47,11 +47,11 @@ export function inputTable({name,columns,time,epoch,metadata,rows,quality},id='i
 
 // Called only after a user selects the raw data in an export dialog. Inspect
 // all cells. Mixed property columns retain text, even for numeric-looking IDs.
-export async function captureStudio({data,title,units=[],metadata},{signal,progress}={}){
+export async function captureStudio({data,title,units=[],frames=[],metadata},{signal,progress}={}){
   const used=new Set(),seen=data.header.map(()=>new Set());
   const columns=data.header.map((h,i)=>{
     const name=String(h??'').trim()||'Column '+(i+1);
-    return {id:keyFor(name,i,used),name};
+    return {id:keyFor(name,i,used),name,...(frames[i]?{frame:frames[i]}:{})};
   });
   const n=data.count,blocks=[],rowType=v=>{
     if(v instanceof Date)return 'time';
@@ -66,22 +66,31 @@ export async function captureStudio({data,title,units=[],metadata},{signal,progr
     signal?.throwIfAborted();
   };
   for(let first=0;first<n;first+=512){
-    const rows=[];
+    const rows=[],quality=[];
     for(let r=first;r<Math.min(n,first+512);r++){
       const input=data.rowAt(r);
-      rows.push(columns.map((_,i)=>{
+      rows.push(columns.map((column,i)=>{
         const val=input[i];
-        if(val==null||val===''||typeof val==='number'&&!Number.isFinite(val)||val instanceof Date&&!Number.isFinite(+val))return null;
+        const flag=data.qualityAt?.(r,i);
+        if(flag!=null){
+          if(!['valid','excluded','missing'].includes(flag))fail('Unknown quality at row '+(r+1)+'.');
+          (quality[r-first]??={})[column.id]=flag;
+          if(flag!=='valid')return null;
+        }
+        if(val==null||val===''||typeof val==='number'&&!Number.isFinite(val)||val instanceof Date&&!Number.isFinite(+val)){
+          if(flag==='valid')fail('Missing cell marked valid at row '+(r+1)+'.');
+          return null;
+        }
         seen[i].add(rowType(val));
         return val instanceof Date?val.toISOString():typeof val==='object'?JSON.stringify(val):val;
       }));
     }
-    blocks.push(chunkFor(rows,first));
+    blocks.push(chunkFor(rows,first,quality));
     await tick(.4*(first+rows.length)/n);
   }
   const clocks=[];
   for(const [i,c] of columns.entries()){
-    c.type=seen[i].size===1?[...seen[i]][0]:'text';
+    c.type=seen[i].size===1?[...seen[i]][0]:!seen[i].size&&units[i]?'number':'text';
     if(c.type==='number')c.unit=units[i]||'1';
     if(c.type==='time'){c.unit='ms';clocks.push({i,key:c.id,last:-Infinity,ok:true})}
   }
@@ -91,8 +100,8 @@ export async function captureStudio({data,title,units=[],metadata},{signal,progr
   update(digest,info);
   let offset=0;
   for(const block of blocks){
-    const rows=JSON.parse(await block.blob.text());
-    for(const row of rows){
+    const {rows,quality}=await decode(block);
+    for(const [j,row] of rows.entries()){
       for(const {i} of clocks)if(row[i]!=null)row[i]=Date.parse(row[i]);
       for(const clock of clocks){
         const value=row[clock.i];
@@ -100,9 +109,9 @@ export async function captureStudio({data,title,units=[],metadata},{signal,progr
         clock.last=value;
       }
       row.forEach((v,i)=>{if(v!=null&&columns[i].type==='text')row[i]=String(v)});
-      update(digest,[row,{}]);
+      update(digest,[row,quality?.[j]??{}]);
     }
-    chunks.push(chunkFor(rows,offset));offset+=rows.length;
+    chunks.push(chunkFor(rows,offset,quality));offset+=rows.length;
     await tick(.4+.6*offset/n);
   }
   const time=clocks.find(t=>t.ok)?.key;

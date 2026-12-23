@@ -214,6 +214,12 @@ test('public resource discovery, scoped metadata and monotone progress',async t=
   const rows=(await c.rpc('resources/list',21,{})).result.resources;
   assert.ok(rows.some(r=>r.name==='commands/insert'));
   assert.ok(rows.some(r=>r.name==='kinds/vehicle'));
+  const science=rows.find(r=>r.name==='science');
+  assert.equal(science.uri,'nebula://reference/science');
+  const guide=JSON.parse((await c.rpc('resources/read',20,{uri:science.uri})).result.contents[0].text);
+  assert.equal(guide.workflow.version,2);
+  assert.equal(guide.example.engine,'python');
+  assert.equal(guide.dataset.rows.length,5);
   const {uri}=rows.find(r=>r.name==='tools/of_status');
   const result=(await c.rpc('resources/read',22,{uri})).result;
   assert.ok(JSON.parse(result.contents[0].text).outputSchema);

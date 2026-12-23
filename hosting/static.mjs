@@ -38,8 +38,10 @@ for(const [url,[src]] of assets)files.set(url==='/'?'index.html':url.slice(1),sr
 if(publicSite||staging){
   files.set('inspect.html',files.get('inspect'));
   files.delete('inspect');
+  files.set('science-python-frame.html',files.get('science-python-frame'));
+  files.delete('science-python-frame');
 }
-for(const name of ['static-catalog','static-weather','cloud-sources','cloud-times','published-feeds'])files.set(name+'.mjs','public/'+name+'.mjs');
+for(const name of ['static-catalog','static-weather','cloud-sources','cloud-times','published-feeds','feed-reader'])files.set(name+'.mjs','public/'+name+'.mjs');
 for(const file of ['catalog-records.mjs','elements.mjs','lightning.mjs'])files.set(file,file);
 for(const file of await readdir('public/orbit-assets/relief')){
   if(/^(overview|\d+-\d+)\.bin\.gz$/.test(file))files.set('orbit-relief/'+file,'public/orbit-assets/relief/'+file);

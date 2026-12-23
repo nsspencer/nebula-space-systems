@@ -15,6 +15,18 @@ export function equal(a,b){
 }
 function comparable(project){
   const {id,updatedAt,provenance,targetIndex,...fields}=project;
+  // Never stringify a complete page archive into the live consent dialog.
+  // The validated digest binds the schema, provenance and every binary page.
+  // Keep definitions and run evidence separately inspectable and selectable.
+  const {definitions=[],datasets=[],runs=[],files={},views=[]}=project.science??{};
+  fields.science={definitions,runs,views,datasets:datasets.map(entry=>{
+    const file=files[entry.digest];
+    if(!file)return entry;
+    const {columns,time,epoch,run}=file.table;
+    return {...entry,preview:{rows:file.total,bytes:file.bytes,kind:file.kind,shape:file.shape,time,epoch,
+      origin:run?.metadata?.sourceType??run?.sourceType??run?.source,
+      fields:columns.map(({id,type,unit,frame})=>({id,type,unit,frame}))}};
+  })};
   // A positional selection must not silently move to another target if
   // a different reviewer accepts only some of the target insertions.
   fields.currentTarget=project.targets[targetIndex]?.id??null;
@@ -22,10 +34,12 @@ function comparable(project){
 }
 export const sameMission=(a,b)=>equal(comparable(a),comparable(b));
 
-const keyed=new Set(['targets','records','coverageDefinitions','lab.nodes','workspace.views','workspace.outputs']);
-const sections=new Set(['lab','workspace','catalogPins']);
+const keyed=new Set(['targets','records','coverageDefinitions','lab.nodes','workspace.views','workspace.outputs',
+  'science.definitions','science.runs','science.datasets','science.views']);
+const sections=new Set(['lab','workspace','catalogPins','science']);
 const label={records:'Satellite',targets:'Target',coverageDefinitions:'Coverage','lab.nodes':'Calculation',
-  'workspace.views':'View','workspace.outputs':'Output'};
+  'workspace.views':'View','workspace.outputs':'Output','science.definitions':'Custom analysis',
+  'science.datasets':'Dataset','science.runs':'Retained run','science.views':'Presentation'};
 const byId=obj=>Array.isArray(obj)?obj[0]:obj.id;
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const read=(x,k)=>Object.hasOwn(x,k)?x[k]:undefined;
@@ -89,6 +103,20 @@ export function compareMissions(base,local,incoming){
     if(!choice.size)throw Error('Select at least one change.');
     if([...choice].some(i=>!Number.isInteger(i)||!changes[i]))throw Error('Unknown change. Review the latest comparison.');
     const candidate=build(choice);
+    const {definitions,datasets,runs,views}=candidate.science;
+    if(local.science||definitions.length||datasets.length||runs.length||views.length){
+      // Only bring in new files reachable from approved rows. An unchecked
+      // dataset or a discarded run must never arrive with a selected script.
+      const files={...local.science?.files};
+      const include=({digest})=>{
+        if(Object.hasOwn(files,digest))return;
+        if(!Object.hasOwn(incoming.science?.files??{},digest))throw Error('Missing scientific input or output.');
+        files[digest]=incoming.science.files[digest];
+      };
+      for(const row of datasets)include(row);
+      for(const run of runs){run.inputs.forEach(include);run.outputs.forEach(include)}
+      candidate.science={version:1,definitions,datasets:datasets.map(({id,name,digest})=>({id,name,digest})),runs,views,files};
+    }else delete candidate.science;
     const {currentTarget,targets}=candidate;
     delete candidate.currentTarget;
     candidate.id=local.id;

@@ -107,6 +107,10 @@ try{
   const comparison={sources:[{job:changedReport.id,id:'revised'},{job:report.id,id:'base'}],
     spec:{version:1,align:{mode:'exact',join:'inner'},derive:[{id:'delta',formula:'a-b',refs:{a:'el',b:'base.el'},unit:'deg'}],
       select:[{column:'time'},{column:'delta'}]}};
+  const stale=await client.call('of_transform',{...comparison,mode:'preview'});
+  assert.equal(stale.error.code,'STALE');
+  assert.equal(stale.error.path,'sources[1].job');
+  comparison.sources[1].allowHistorical=true;
   const info=await call('of_transform',{...comparison,mode:'preview'});
   const compared=await call('of_transform',{...comparison,mode:'run'});
   assert.equal((await until(compared.id)).current,false);

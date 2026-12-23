@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {dirname,resolve,join} from 'node:path';
 import {lstat,mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {agentSettings} from '../public/agent-settings.mjs';
+import {scienceFrameHash} from '../public/science-python-lock.mjs';
 import {archivedTables,copyData,files,index,inspectData,readSmall,shaFile,writeJSON} from './disconnected-pack.mjs';
 import {preview} from './preview.mjs';
 
@@ -61,7 +62,7 @@ export function policies(html,policy){
   const ai=network?policy.allowedOrigins.flatMap(o=>policy.providers.includes('relay')?[o,o.replace(/^http/,'ws')]:[o]):[];
   const base="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'";
   return {
-    document:base+" 'sha256-"+hash+"'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data:"+ai.map(o=>' '+o).join(''),
+    document:base+" 'sha256-"+hash+"' '"+scienceFrameHash+"'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data:"+ai.map(o=>' '+o).join(''),
     worker:base+"; connect-src 'self' blob: data:",
     sandbox:"default-src 'none'; script-src 'self'; worker-src 'none'; connect-src 'none'",
   };
@@ -72,6 +73,7 @@ export function caddy(policy){
     '{','  admin off','  skip_install_trust','  auto_https disable_redirects','}',
     'https://{$NSS_HOST:nebula.internal} {','  tls internal','  root * ./www',
     '  rewrite /inspect /inspect.html',
+    '  rewrite /science-python-frame /science-python-frame.html',
     '  @sandbox path /extension-worker.mjs /inspection-worker.mjs',
     '  @modules {','    path *.js *.mjs','    not path /extension-worker.mjs /inspection-worker.mjs','  }',
     '  @documents not path *.js *.mjs',
@@ -141,7 +143,7 @@ export async function assemble({out,policy,personal,pack,digest}){
   await copyFile('hosting/offline-start.mjs',join(root,'offline-start.mjs'));
   await writeFile(join(root,'offline-policy.mjs'),'export const expected='+JSON.stringify(headers)+';\n');
   for await(const key of files(root)){
-    if(!key.endsWith('.html'))continue;
+    if(!key.endsWith('.html')||key==='science-python-frame.html')continue;
     let html=offlineHTML(await readSmall(root,key));
     // The self-contained example reports ship with inline plotting code.
     // Move those scripts to same-origin files instead of allowing inline JS.

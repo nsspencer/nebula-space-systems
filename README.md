@@ -257,6 +257,14 @@ Compare six ground contact windows with solar array output and battery charge on
 
 [Open the builder with Aurora](https://www.nebulaspacesystems.com/?studio=aurora&builder=1) to try the tools with synthetic objects. Open the [optional Aurora demo](https://www.nebulaspacesystems.com/?studio=aurora) to explore an existing analysis. Click an event to move the scene to that time. Select **Dependencies** to see where the displayed results come from. Open **Parameter study → Battery sizing → Run study** to compare twelve simulated designs. The [Studio guide](STUDIO.md) covers object editing, charts, spatial analysis, automation, and the model limits.
 
+### Custom analysis
+
+Open **Analysis → Custom Analysis** in Studio. Choose **Fit example** to inspect a five-sample NumPy fit, review the Python and select **Save & run**. Change the polynomial order and compare the retained runs. **Results** can send any typed output to Report Designer or publish a numeric column to Analysis Workbench. The original data stays available when you disconnect an agent.
+
+Agents can use `of_custom` through MCP, WebMCP or the SDKs. A native transform runs without Python. Custom Python requires a separate operator decision and uses the verified browser package set, including in a disconnected installation. Save the project before closing Studio.
+
+[Analyst guide](docs/SCIENCE.md) · [Runtime and safeguards](SCIENCE-PYTHON.md) · [Study design](docs/SCIENCE-STUDIES.md) · [Sharing projects](PORTABLE-PROJECTS.md) · [Verification](SCIENCE-ROADMAP.md)
+
 ### Scripts and trade studies
 
 <table>

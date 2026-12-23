@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {parse} from 'csv-parse/sync';
 import {operationInventory,inventoryArtifacts,discoverStudio} from '../validation/operation-inventory.mjs';
 
-const output=new URL('../output/Automation/inventory/',import.meta.url);
+// The bundled copy ships with a fresh checkout. output/ is a local mirror.
+const output=new URL('../examples/bundled/Automation/inventory/',import.meta.url);
 const read=file=>readFileSync(new URL(file,output),'utf8');
 const live=operationInventory(),current=inventoryArtifacts(live);
 const entry=(group,key)=>live.rows.find(r=>r.key===key&&r.group===group);
@@ -30,6 +31,11 @@ test('every Studio action and object class is classified once, with contextual a
   assert.ok(entry('menu','report').paths.includes('Analysis / Reports & graphs'));
   assert.ok(entry('object','route').browser.includes('kind:point'));
   assert.ok(entry('object','receiver').browser.includes('kind:device'));
+  assert.ok(entry('menu','science').browser.includes('of_custom'));
+  assert.ok(entry('menu','panelLayout').browser.includes('of_windows'));
+  assert.equal(entry('menu','connectAI').status,'ui');
+  assert.equal(entry('workflow','scienceConsent').status,'ui');
+  assert.equal(entry('workflow','customAnalysis').fixture,'tests/science-studio.browser.mjs');
   for(const row of live.rows){
     assert.ok(row.scope&&row.check&&row.paths.length);
     assert.ok(Object.hasOwn(live.legend,row.status));

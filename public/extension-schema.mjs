@@ -35,7 +35,8 @@ export const compositionSchema={
     inputs:dict(record({type:{const:'scalar'},unit:str,frame:str},['type','unit'])),
     parameters:array(record({id,name:str,value:number,unit:str},['id','value','unit'])),
     providers:array({oneOf:[
-      provider('series',{samples:array(pair(utc,{type:['number','null']}),1),interpolation:one('linear','hold','nearest','exact'),
+      provider('series',{samples:array({anyOf:[pair(utc,{type:['number','null']}),
+        {type:'array',prefixItems:[utc,{type:'null'},one('excluded')],minItems:3,maxItems:3}]},1),interpolation:one('linear','hold','nearest','exact'),
         gapSeconds:{type:'number',minimum:0}},['samples']),
       provider('formula',{formula:str,refs:ids},['formula','refs']),
       provider('event',{value:id,relation,threshold:number},['value','relation','threshold'])]}),
@@ -55,6 +56,12 @@ function shape(v,s,path){
   if(s.oneOf){
     const branch=s.oneOf.find(k=>k.properties.kind.const===v?.kind);
     if(!branch)fail('Unknown provider kind.');
+    return shape(v,branch,path);
+  }
+  if(s.anyOf){
+    // Series samples are disjoint tuple variants, selected by arity.
+    const branch=s.anyOf.find(k=>Array.isArray(v)&&k.prefixItems?.length===v.length);
+    if(!branch)fail('Invalid sample. Use [UTC ms, value] or [UTC ms, null, "excluded"].');
     return shape(v,branch,path);
   }
   const type=v===null?'null':Array.isArray(v)?'array':typeof v;

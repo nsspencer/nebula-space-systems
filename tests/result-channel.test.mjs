@@ -6,7 +6,10 @@ import {applyActions} from '../public/analysis-api.mjs';
 import {registry} from '../public/studio-registry.mjs';
 import {newEngine} from '../public/lab-engine.mjs';
 import {captureRun} from '../public/run-manifest.mjs';
-import {publishResultColumn} from '../public/result-channel.mjs';
+import {publishResultColumn,publishTypedColumn} from '../public/result-channel.mjs';
+import {makeNode} from '../public/studio-script.mjs';
+import {providerChannel,describeProvider} from '../public/analysis-providers.mjs';
+import {chunkFor,sampleBlock,tableLayout} from '../public/automation-reports.mjs';
 import {packProject,unpackProject} from '../public/portable-project.mjs';
 
 const {p,delay,sigma}=transferFixture(),r=registry(p);
@@ -46,4 +49,74 @@ test('no silent coercion, unit substitution, duplicate-time averaging or zero fi
   const {project}=publish({scale:'constant',row:1});
   assert.equal(registry(project).provider('sampled').behavior,'frozen value');
   assert.equal(newEngine(library).run(project,{id:'sampled',mode:'at',time:p.end}).value,0);
+});
+
+const typed={
+  table:{time:'utc',revision:'observations-1',columns:[
+    {id:'utc',type:'time',unit:'ms',qualityColumn:'clockFlag'},
+    {id:'signal',name:'Component',unit:'km',type:'number',frame:'GCRF',qualityColumn:'state'},
+    {id:'state',type:'text'},{id:'clockFlag',type:'text'}]},
+  chunks:[
+    chunkFor([[p.start,0,'valid'],[p.start+1000,90,'excluded']],0),
+    chunkFor([{utc:p.start+2000,signal:8},{utc:p.start+3000,signal:9},{utc:p.start+4000,signal:12}],2,
+      [{signal:'excluded'},[null,'missing']])
+  ]
+};
+const publish=(args={},source=typed)=>publishTypedColumn(p,{args:{column:'signal',id:'observed',...args},source,
+  origin:'mission-1',historical:true});
+
+test('paged publication preserves masked finite cells, true zero, provenance and frames in derived reports and portable projects',async()=>{
+  const result=await publish({interpolation:'linear'});
+  assert.equal(result.rows,5);
+  result.project.lab.nodes.push(makeNode('doubled','formula',{refs:{a:'observed'},params:{formula:'a * 2',unit:'km'}}));
+  const {project}=await unpackProject((await packProject(result.project,{includePrivate:true})).blob);
+  const source=JSON.parse(project.lab.publications[result.revision].inputs).run;
+  assert.equal(source.revision,typed.table.revision);
+  assert.equal(source.scenarioRevision,'mission-1');
+  assert.equal(source.historical,true);
+  const engine=newEngine(library);
+  for(const id of ['observed','doubled']){
+    const read=s=>engine.run(project,{id,mode:'at',time:p.start+s*1000});
+    assert.equal(read(0).value,0);
+    assert.equal(read(1.5).quality,'excluded');
+    assert.equal(read(2.5).value,null);
+    assert.equal(read(2.5).quality,undefined);
+    const report=engine.run(project,{id,stepSeconds:1,block:{count:5,offset:0}});
+    const [series]=report.series;
+    assert.deepEqual(series.values,[0,null,null,null,id==='observed'?12:24]);
+    assert.deepEqual(series.excluded,[[1,3]]);
+    assert.equal(series.provenance.valid,2);
+    assert.equal(series.provenance.missing,1);
+    assert.equal(series.provenance.excluded,2);
+    const table=tableLayout(report,{revision:'report-1'});
+    assert.equal(table.columns[1].unit,'km');
+    assert.equal(table.columns[1].frame,'GCRF');
+    const {rows,quality}=sampleBlock(report,table);
+    assert.equal(rows[0][1],0);
+    assert.equal(quality[1][id],'excluded');
+    assert.equal(quality[2][id],'excluded');
+    assert.equal(quality[3],undefined);
+  }
+});
+test('masked constants, conflicting masks and unavailable clocks cannot silently become valid measurements',async()=>{
+  await assert.rejects(publish({row:1}),/no numeric value/);
+  await assert.rejects(publish({row:3}),/no numeric value/);
+  const {project}=await publish({row:0});
+  assert.equal(newEngine(library).run(project,{id:'observed',mode:'at',time:p.start}).value,0);
+  assert.equal(registry(project).provider('observed').frame,'GCRF');
+  const other=publishResultColumn(project,{...source,units:['s','km'],frames:['','ITRF']},{...options,id:'other'});
+  other.project.lab.nodes.push(makeNode('mismatch','expression',{refs:{a:'observed',b:'other'},
+    params:{formula:'a + b',unitPolicy:'checked',unit:'km'}}));
+  assert.throws(()=>registry(other.project),/Coordinate frames differ/);
+  const page=(row,flag)=>publish({},{...typed,chunks:[chunkFor([row],0,[flag])]});
+  await assert.rejects(page([p.start,0,'valid'],{signal:'excluded'}),/conflicting quality/);
+  await assert.rejects(page([p.start,0,null,'missing']),/Unavailable clock/);
+  await assert.rejects(page([p.start,null,'valid']),/Non-numeric/);
+  await assert.rejects(publish({},{...typed,chunks:[chunkFor([[p.start,0,'excluded'],[p.start,0,'missing']],0)]}),/Conflicting/);
+});
+test('external provider editing preserves masked samples without permitting a numeric excluded value',()=>{
+  const spec={id:'external',kind:'series',source:'Fixture',revision:'one',unit:'km',from:p.start,until:p.end,
+    samples:[[p.start,0],[p.start+1000,null],[p.start+2000,null,'excluded']]};
+  assert.deepEqual(describeProvider(providerChannel(spec)).samples,spec.samples);
+  assert.throws(()=>providerChannel({...spec,samples:[[p.start,20,'excluded']]}),/UTC ms/);
 });

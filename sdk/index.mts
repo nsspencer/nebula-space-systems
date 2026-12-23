@@ -16,6 +16,9 @@ export type Status={grants:Grant[]; scenario:Fields; jobs:Job[]; version:number}
 export type Download={transfer:string; direction:'download'; bytes:number; sha256:string};
 export type Pairing={origin:string; port:number; paired:boolean; code?:string};
 export type Reply<T=unknown>={revision:string; data:T; ok:true; version:number};
+type CustomInput=Inputs['of_custom'];
+export type CustomEdit=Omit<CustomInput,'commit'|'mode'>&{mode:'capture'|'define'|'retain'|'style'|'remove'};
+export type CustomJob=Omit<CustomInput,'commit'|'mode'>&{mode:'run'|'open'};
 type Task={resolve:(value:any)=>void;reject:(e:unknown)=>void;progress?:RequestOptions['onProgress']};
 
 export class NebulaError extends Error {
@@ -126,6 +129,21 @@ export class Session {
   async run(request:Inputs['of_run']['request'],options:Omit<Inputs['of_run'],'request'>={}):Promise<Job>{
     return (await this.tool('of_run',{...options,request})).data;
   }
+  async custom(args:CustomInput,options?:RequestOptions){
+    return this.call('of_custom',args,options);
+  }
+  async previewCustom(args:CustomEdit,options?:RequestOptions){
+    if('commit' in args||!['capture','define','retain','style','remove'].includes(args.mode))
+      throw Error('Choose a custom edit without a commit flag.');
+    const frozen=structuredClone(args);
+    frozen.revision??=(await this.status()).revision;
+    const review=await this.custom(frozen,options);
+    return {review,commit:(commitOptions?:RequestOptions)=>this.custom({...frozen,commit:true},commitOptions)};
+  }
+  async customJob(args:CustomJob,options?:RequestOptions):Promise<Job>{
+    if(!['run','open'].includes(args.mode))throw Error('A custom job must use run or open.');
+    return (await this.tool('of_custom',args,options)).data;
+  }
   async wait(job:string|Job,{signal,onProgress}:{signal?:AbortSignal;onProgress?:(j:Fields)=>void}={}):Promise<Job>{
     const id=typeof job==='string'?job:job.id;
     const events=(await this.tools()).some(t=>t.name==='of_wait');
@@ -160,8 +178,11 @@ export class Session {
   async download(file:Download,sink:(chunk:Uint8Array,offset:number)=>unknown,signal?:AbortSignal){
     return downloadArtifact(this,file,sink,{signal});
   }
-  async pack(sink:(chunk:Uint8Array,offset:number)=>unknown,{includePrivate=false,checkpoint=false}={}){
-    const descriptor:Download=(await this.tool('of_portable',{action:'pack',private:includePrivate,checkpoint})).data;
+  async pack(sink:(chunk:Uint8Array,offset:number)=>unknown,{includePrivate=false,checkpoint=false,results}:{
+    includePrivate?:boolean,checkpoint?:boolean,results?:{run:string,output:string}[]
+  }={}){
+    const descriptor:Download=(await this.tool('of_portable',{action:'pack',private:includePrivate,checkpoint,
+      ...(results!==undefined&&{results})})).data;
     try{return await this.download(descriptor,sink);}
     finally{await this.call('of_transfer',{action:'drop',transfer:descriptor.transfer});}
   }

@@ -345,6 +345,7 @@ export function createDesk(api){
     else for(const id of multiple)if(!api.graph.items.has(id))multiple.delete(id);
     if(api.selected)multiple.add(api.selected);
     pinDevices(p);instrument(api.selected,true);
+    windows.get('science')?.projectChanged?.();
   }
   const {inspectorNavigation,actions}=selectionInspector(ctx,time);
   function esc(){

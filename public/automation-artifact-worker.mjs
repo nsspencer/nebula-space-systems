@@ -9,9 +9,9 @@ function details(manifest,indexSha256,bytes){
     checkpoint:m.checkpoint,createdUTC:m.createdUTC,indexSha256,bytes,expandedBytes:m.expandedBytes,
     parts:m.parts.length,chunks:m.chunks.length};
 }
-async function packageInfo(blob){
+async function packageInfo(blob,limits){
   const {inspectProject}=await import('./portable-index.mjs');
-  const {manifest,indexSha256,ranges}=await inspectProject(blob);
+  const {manifest,indexSha256,ranges}=await inspectProject(blob,limits);
   return {manifest,indexSha256,ranges,info:details(manifest,indexSha256,blob.size)};
 }
 async function checksum(blob){
@@ -19,14 +19,14 @@ async function checksum(blob){
   for(let i=0;i<blob.size;i+=chunkBytes)hash.update(new Uint8Array(await blob.slice(i,i+chunkBytes).arrayBuffer()));
   return hash.digest();
 }
-async function portable({action,source,blob,checkpoint,options},progress){
+async function portable({action,source,blob,checkpoint,options,limits},progress){
   if(action==='pack'){
     const {packProject}=await import('./portable-project.mjs');
-    const packed=await packProject(source,{includePrivate:options.private===true,checkpoint,progress});
-    const {info}=await packageInfo(packed.blob);
+    const packed=await packProject(source,{...limits,includePrivate:options.private===true,results:options.results,checkpoint,progress});
+    const {info}=await packageInfo(packed.blob,limits);
     return {info,file:{blob:packed.blob,sha256:await checksum(packed.blob)}};
   }
-  const {info,manifest,ranges}=await packageInfo(blob);
+  const {info,manifest,ranges}=await packageInfo(blob,limits);
   if(action==='inspect')return info;
   if(action==='parts'){
     const {offset=0,count=50}=options,parts=manifest.parts;
@@ -39,7 +39,7 @@ async function portable({action,source,blob,checkpoint,options},progress){
     return {...info,offset,total:parts.length,rows,next:offset+rows.length<parts.length?offset+rows.length:null};
   }
   const {unpackProject}=await import('./portable-project.mjs');
-  const restored=await unpackProject(blob,{expectedIndexSha256:options.indexSha256,expectedBytes:options.expandedBytes,progress});
+  const restored=await unpackProject(blob,{...limits,expectedIndexSha256:options.indexSha256,expectedBytes:options.expandedBytes,progress});
   if(action==='verify')return {...info,verified:true};
   return {info,project:restored.project,checkpoint:options.restoreCheckpoint?restored.checkpoint:undefined};
 }

@@ -21,7 +21,11 @@ export function checkCoordinateInputs(node,objects){
       const frame=coordinateContext(n.external.frame);
       if(frame)frames.add(frame);
     }
-    if(n.op==='convertUnit'||n.op==='derivative')return visit(n.refs.value);
+    if(n.op==='constant'&&n.origin?.domain==='table'){
+      const frame=coordinateContext(n.frame);
+      if(frame)frames.add(frame);
+    }
+    if(n.op==='convertUnit'||n.op==='derivative'||n.op==='restrict'||n.op==='gate')return visit(n.refs.value);
     if(n.live?.column&&n.live.stat!=='count')return visit(n.live.column);
     if(n.params?.unitPolicy==='checked')return Object.values(n.refs??{}).forEach(visit);
     if(n.op==='eopPosition'||n.op==='eopVelocity')frames.add('ITRF');

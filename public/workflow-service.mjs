@@ -1,5 +1,5 @@
 import {problem} from './automation-tools.mjs';
-import {validateWorkflow,workflowRunner} from './automation-workflow.mjs';
+import {validateWorkflow,workflowRunner} from './workflow-runner.mjs';
 
 // A run is private to one authorized workspace. Checkpoints can only be
 // attached at workspace creation, never supplied as an agent tool argument.

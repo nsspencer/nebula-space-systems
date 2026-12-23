@@ -3,7 +3,7 @@
 import * as lib from '/assets/satellite.mjs';
 import * as astronomy from '/assets/astronomy.mjs';
 import {applyActions} from './analysis-api.mjs';
-import {chunkFor,analyzeTables,sampleBlock,tableLayout,readChunks,cellQuality,visualValue} from './automation-reports.mjs';
+import {chunkFor,analyzeTables,sampleBlock,tableLayout} from './automation-reports.mjs';
 import {buildGraph,newEngine} from './lab-engine.mjs';
 import {workerRuntime,withCoverageRuntime} from './coverage.mjs';
 import {labTradeRows,labTradePlan,labTradeProject} from './lab-trade.mjs';
@@ -73,12 +73,15 @@ function resultTable(result,target,run){
     // aggregate their values as one quantity with an invented common unit.
     columns.push(text('id'),number('depth','1'),...['name','type','operation','valueText','unit','formula','source','frame'].map(text),time('epoch'));
     const rows=result.rows.map(r=>({...r,valueText:r.value==null?null:JSON.stringify(r.value)}));
-    return {rows,table};
+    const quality=[];
+    rows.forEach((r,i)=>{if(r.quality==='excluded')quality[i]={valueText:'excluded'}});
+    return {rows,table,quality};
   }
   const row={...result};
   table.time='time';
   columns.push(text('kind'),time('time'),text('id'));
-  const field=id=>({...number(id,result.unit),...(target.external?.frame&&{frame:target.external.frame})});
+  const frame=result.frame??target.external?.frame;
+  const field=id=>({...number(id,result.unit),...(frame&&{frame})});
   if(target.type==='vector'||!target.op){
     for(const [i,key] of ['x','y','z'].entries()){
       columns.push(field(key));
@@ -87,7 +90,9 @@ function resultTable(result,target,run){
   }else if(['interval','condition'].includes(target.type))columns.push({id:'value',type:'boolean'});
   else columns.push(field('value'));
   columns.push(text('unit'));
-  return {rows:[row],table};
+  const quality=result.quality==='excluded'?[target.type==='vector'||!target.op?
+    {x:'excluded',y:'excluded',z:'excluded'}:{value:'excluded'}]:undefined;
+  return {rows:[row],table,quality};
 }
 
 function run(project,request,blockSize,runtime,emit=emitRows){
@@ -116,10 +121,10 @@ function run(project,request,blockSize,runtime,emit=emitRows){
     }
     return {...common,table,columns,total:offset,stepSeconds:first.stepSeconds};
   }
-  const {rows,table,...metadata}=resultTable(first,target,run);
+  const {rows,table,quality,...metadata}=resultTable(first,target,run);
   const keys=new Set(table.columns.map(c=>c.id));
   for(const row of rows)for(const key of Object.keys(row))keys.add(key);
-  emit(rows,0,rows.length);
+  emit(rows,0,rows.length,quality);
   return {...common,...metadata,table,keys:[...keys],total:rows.length};
 }
 
@@ -183,43 +188,9 @@ self.onmessage=async({data})=>{
       const {renderFigure}=await import('./report-figure.mjs');
       result=await renderFigure(data.source,data.view,progress,compute.scratchMiB*1048576);
     }else if(type==='publishTable'){
-      const {publishResultColumn}=await import('./result-channel.mjs');
-      const {args:a,source,origin}=data,{table}=source;
-      if(buildGraph(project).items.has(a.id))throw Error('Choose a new, unused calculation ID.');
-      const fields=table.columns,scalar=a.row!=null;
-      const col=fields.findIndex(f=>f.id===a.column),time=fields.findIndex(f=>f.id===(a.time??table.time));
-      if(!['number','scalar'].includes(fields[col]?.type)||!fields[col].unit)throw Error('Select a numeric column with known units.');
-      if(!scalar&&fields[time]?.type!=='time')throw Error('Choose a typed time column, or supply a row to publish a constant.');
-      if(scalar&&(a.interpolation||a.gapSeconds!=null||a.time))throw Error('Remove time and interpolation options when selecting a constant.');
-      const quantity={...fields[col],index:col,qualityIndex:fields.findIndex(c=>c.id===fields[col].qualityColumn)};
-      const clock=scalar?null:{...fields[time],index:time};
-      const rowAt=[],header=[fields[time]?.id??'Clock',fields[col].id];
-      let index=0,scale=scalar?'constant':null;
-      for await(const page of readChunks(source)){
-        for(const [i,row] of page.rows.entries()){
-          const quality=page.quality?.[i];
-          if(scalar&&index+i!==a.row)continue;
-          const stamp=scalar?null:Array.isArray(row)?row[time]:row[clock.id];
-          if(!scalar){
-            if(['missing','excluded'].includes(cellQuality(row,quality,clock)))throw Error('Unavailable clock at row '+(index+i+1)+'. Filter invalid timestamps first.');
-            const next=typeof stamp==='number'?'ms':'utc';
-            if(scale&&scale!==next)throw Error('Clock format changed within the source column.');
-            scale=next;
-          }
-          // Retain an explicit gap. Dropping a flagged row could interpolate
-          // an apparently valid value straight through the exclusion.
-          rowAt.push([stamp,visualValue(row,quality,quantity)]);
-        }
-        index+=page.rows.length;
-        if(scalar&&rowAt.length)break;
-      }
-      if(!rowAt.length)throw Error('No data at the selected rows.');
-      const run={...table.run,scenarioRevision:origin,revision:table.revision,tableColumn:a.column,sourceRow:a.row,
-        source:table.run?.source??'@table'};
-      const output=publishResultColumn(project,{title:fields[col].name??a.column,metadata:{run},
-        data:{header,count:rowAt.length,rowAt:i=>rowAt[i]},units:['',fields[col].unit]},
-        {name:a.name,id:a.id,column:1,scale,interpolation:a.interpolation??'exact',gapSeconds:a.gapSeconds??0});
-      result={id:a.id,project:output.project,rows:rowAt.length,unit:fields[col].unit,revision:output.manifest.revision,sourceRevision:origin};
+      const {publishTypedColumn}=await import('./result-channel.mjs');
+      if(buildGraph(project).items.has(data.args.id))throw Error('Choose a new, unused calculation ID.');
+      result=await publishTypedColumn(project,data);
     }else if(type==='library'){
       const {extractTool,instantiateTool,validateTool}=await import('./calculation-library.mjs');
       const graph=buildGraph(project),a=data.args;
