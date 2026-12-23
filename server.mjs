@@ -15,6 +15,7 @@ import { createWeather, liveCloudTime } from './weather.mjs';
 import { createLightning } from './lightning.mjs';
 import { modelFiles } from './public/spacecraft.mjs';
 import { catalogPublisher } from './hosting/catalog.mjs';
+import {refreshBroad,supplementalLabel} from './hosting/broad-catalog.mjs';
 import { refreshActive, publicActive } from './hosting/active.mjs';
 import { boundedWriter, MiB } from './hosting/cache.mjs';
 import { accepts, productionAssets, sendFile, trafficGuard } from './hosting/http.mjs';
@@ -228,12 +229,15 @@ async function request(url, headers = {}) {
   return fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'OrbitalField/1.0', ...headers }, signal: AbortSignal.timeout(120000) });
 }
 
-export async function fetchFull(previous, load=request) {
+export function fetchFull(previous,load=request,now=Date.now()){
+  return refreshBroad(previous,fetchAbove,load,now);
+}
+export async function fetchAbove(previous, load) {
   const response = await load(`${aboveUs}/api/v1/catalog/manifest.json`, previous.etag ? { 'If-None-Match': previous.etag } : {});
   if (response.status === 304) return null;
   if (response.status !== 200) throw responseError(response, 'Above Us manifest');
   const manifest = await response.json();
-  if (manifest.version === previous.version) return null;
+  if (manifest.version === (previous.manifest?.primary?.version??previous.version)) return null;
   const archive = manifest.files?.find(file => file.name === 'spacetrack.csv.gz');
   if (!/^\/api\/v1\/catalog\/snapshots\/[0-9a-f-]{36}\/spacetrack\.csv\.gz$/.test(archive?.url ?? '') || !/^[a-f0-9]{64}$/.test(archive?.sha256 ?? '')) {
     throw new Error('The Above Us manifest did not contain a valid Space-Track download');
@@ -242,7 +246,7 @@ export async function fetchFull(previous, load=request) {
   if (download.status !== 200) throw responseError(download, 'Above Us catalog');
   const gzip = Buffer.from(await download.arrayBuffer());
   if (digest(gzip) !== archive.sha256) throw new Error('Space-Track archive checksum mismatch');
-  return { elements: parseElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version, manifest,
+  return { provider:'above', elements: parseElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version, manifest,
     publishedAt: manifest.sources?.spaceTrack?.fetchedAt ?? manifest.generatedAt, fetchedAt: new Date().toISOString() };
 }
 
@@ -439,7 +443,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
     const disk = !preloadCatalog || (production && key==='push') ? null : await readJson(join(cache, `${key}.json`)).catch(error => { console.error(error.message); return null; });
     const poll = await readJson(join(cache, `${key}-poll.json`)).catch(() => null);
     const seedNext = seed[key] ? Date.parse(seed[key].fetchedAt) + hour : 0;
-    sources[key] = { elements: [], ...seed[key], ...disk, label, error: poll?.paused ?? null,
+    sources[key] = { elements: [], ...seed[key], ...disk, label:disk?.provider==='supplemented'?supplementalLabel:label, error: poll?.paused ?? null,
       next: poll?.paused ? Infinity : Math.max(disk?.next ?? 0, poll?.next ?? 0, seedNext) };
   }
 
@@ -483,6 +487,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
         if (next) {
           await store(key, { ...next, next: source.next });
           Object.assign(source, next);
+          source.label=next.provider==='supplemented'?supplementalLabel:'Space-Track via Above Us';
           console.log(`${source.label}: ${next.elements.length.toLocaleString()} elements`);
         }
         source.error = null;

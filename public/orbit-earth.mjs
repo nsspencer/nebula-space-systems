@@ -1472,7 +1472,9 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   // are ready, so cloud tops and their shadows change detail together.
   let readyStages;
   async function prepare(camera) {
-    if (!renderer.extensions.has('KHR_parallel_shader_compile')) {
+    // Compact sessions cannot afford two complete sets of GPU programs
+    // while the spacecraft is loading. Compile the final shaders once.
+    if (reduced || !renderer.extensions.has('KHR_parallel_shader_compile')) {
       await renderer.compileAsync(scene, camera);
       return;
     }

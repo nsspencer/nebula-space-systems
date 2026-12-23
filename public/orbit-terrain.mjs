@@ -322,7 +322,11 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   const capacity = Math.floor(renderer.capabilities.maxTextureSize / TILE_PIXELS);
   const memory = globalThis.navigator?.deviceMemory ?? 8;
   const large = !smallScreen && capacity >= 16 && memory >= 8;
-  const side = reduced ? 6 : smallScreen ? (memory < 4 ? 6 : 8) : large ? 16 : memory < 4 ? 8 : 12;
+  // Each atlas slot costs ~1.33 MiB with mipmaps. Reserve the full atlas
+  // for high pixel counts, without changing source tile resolution.
+  const pixels = globalThis.innerWidth * globalThis.innerHeight * Math.min(2,globalThis.devicePixelRatio || 1)**2;
+  const desktop = pixels < 1e6 ? 9 : pixels < 2.5e6 ? 12 : large ? 16 : 12;
+  const side = reduced ? 6 : smallScreen ? (memory < 4 ? 6 : 8) : memory < 4 ? 8 : desktop;
   const columns = Math.min(capacity, side);
   const rows = Math.min(capacity, side, 15);
   const expanded = columns * rows > 100;

@@ -61,6 +61,28 @@ try {
     await page.route('**/app.mjs',r=>r.fulfill({contentType:'text/javascript',body:''}),{times:1});
     await page.goto(app.url+'/');
     assert.equal(await page.title(),'Nebula Space Systems');
+    await page.evaluate(async()=>{
+      const {decodePNG,packMeteosat}=await import('/static-weather.mjs');
+      const {packChannels}=await import('/cloud-sources.mjs');
+      const width=160,height=304;
+      for(const scale of [1,4]){
+        const w=width/scale,h=height/scale;
+        const canvas=new OffscreenCanvas(w,h),ctx=canvas.getContext('2d');
+        const blank=await canvas.convertToBlob(),blobs=[];
+        for(let k=0;k<2;k++){
+          const data=ctx.createImageData(w,h);
+          for(let i=0;i<w*h;i++)data.data.set([(i*3+k*65)%256,i%178,0,i<(k+1)*w*3?0:255],4*i);
+          ctx.putImageData(data,0,0);
+          blobs.push(await canvas.convertToBlob());
+        }
+        const reference=packChannels(...await Promise.all(blobs.map(blob=>decodePNG(new Response(blob),w,h,width,height))));
+        const packed=await packMeteosat(blobs,width,height);
+        if(reference.length!==packed.length||reference.some((v,i)=>v!==packed[i]))throw Error('Cloud strips differ at scale '+scale);
+        await packMeteosat([blobs[0],blank],width,height).then(()=>{throw Error('Accepted empty mask');},e=>{
+          if(e.message!=='Incomplete scan')throw e;
+        });
+      }
+    });
     await page.evaluate(()=>{
       document.body.classList.remove('starting');
       const globe=document.querySelector('#orbit-view');

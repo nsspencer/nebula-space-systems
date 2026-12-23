@@ -1,5 +1,5 @@
 // Worker-only transport. Keep at most two classified fields per region.
-import {EUMET,get,sectors,candidates,readGibs,readMeteosat,packChannels} from './cloud-sources.mjs';
+import {EUMET,get,sectors,candidates,readGibs,requestMeteosat,HEIGHT} from './cloud-sources.mjs';
 import {latestRegionalTime,cloudStatus} from './cloud-times.mjs';
 import {CLOUD_REGIONS} from './orbit-imagery.mjs';
 import {coverage} from './cloud-coverage.mjs';
@@ -10,12 +10,16 @@ const history=new Map();
 let next=0, regions={}, backfill=false, pending;
 const published=new Map();
 
-export async function decodePNG(response,width,height,outWidth=width,outHeight=height) {
+async function checkedPNG(response,width,height) {
   const blob=await response.blob();
   if(blob.size<24||blob.size>24000000)throw Error('Invalid cloud image size');
   const header=new DataView(await blob.slice(0,24).arrayBuffer());
   if(header.getUint32(0)!==0x89504e47 || header.getUint32(16)!==width || header.getUint32(20)!==height)
     throw Error('Invalid cloud dimensions');
+  return blob;
+}
+export async function decodePNG(response,width,height,outWidth=width,outHeight=height) {
+  const blob=await checkedPNG(response,width,height);
   const image=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
   const canvas=new OffscreenCanvas(outWidth,outHeight);
   try {
@@ -30,21 +34,66 @@ function cubic(a,b,c,d,t) {
   return b+0.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
 }
 export function resize(data,width,height,left,top,w,h,outWidth,outHeight) {
-  const temp=new Float32Array(h*outWidth), out=new Uint8ClampedArray(outWidth*outHeight);
-  for(let x=0;x<outWidth;x++){
-    const u=x*w/outWidth-.5, i=Math.floor(u);
-    const a=left+Math.max(0,i-1),b=left+Math.max(0,i),c=left+Math.min(w-1,i+1),d=left+Math.min(w-1,i+2);
-    for(let y=0;y<h;y++){
-      const p=(y+top)*width;
-      temp[y*outWidth+x]=cubic(data[p+a],data[p+b],data[p+c],data[p+d],u-i);
+  // Four horizontally filtered rows suffice for bicubic interpolation.
+  const temp=new Float32Array(4*outWidth), out=new Uint8ClampedArray(outWidth*outHeight);
+  let next=0;
+  function row(y){
+    const r=Math.min(h-1,Math.max(0,y));
+    while(next<=r){
+      const p=(next+top)*width,offset=(next%4)*outWidth;
+      for(let x=0;x<outWidth;x++){
+        const u=x*w/outWidth-.5, i=Math.floor(u);
+        const a=left+Math.max(0,i-1),b=left+Math.max(0,i),c=left+Math.min(w-1,i+1),d=left+Math.min(w-1,i+2);
+        temp[offset+x]=cubic(data[p+a],data[p+b],data[p+c],data[p+d],u-i);
+      }
+      next++;
     }
+    return (r%4)*outWidth;
   }
   for(let y=0;y<outHeight;y++){
     const v=y*h/outHeight-.5, j=Math.floor(v);
-    const a=Math.max(0,j-1)*outWidth,b=Math.max(0,j)*outWidth,c=Math.min(h-1,j+1)*outWidth,d=Math.min(h-1,j+2)*outWidth;
+    const a=row(j-1),b=row(j),c=row(j+1),d=row(j+2);
     for(let x=0;x<outWidth;x++)out[y*outWidth+x]=cubic(temp[a+x],temp[b+x],temp[c+x],temp[d+x],v-j);
   }
   return new Uint8Array(out.buffer);
+}
+
+// Keep the two downloads concurrent. Decode one at a time and read back
+// strips directly into the three sensor planes, with the same center
+// coverage checks as validCoverage. Never retain two full RGBA scans.
+export async function packMeteosat(blobs,width,height){
+  const n=width*height, data=new Uint8Array(n*3), strip=128;
+  const canvas=new OffscreenCanvas(width,strip);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  try{
+    for(let channel=0;channel<2;channel++){
+      const image=await createImageBitmap(blobs[channel],{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+      let count=0,valid=0,min=255,max=0;
+      try{
+        for(let top=0;top<height;top+=strip){
+          const rows=Math.min(strip,height-top);
+          ctx.clearRect(0,0,width,strip);
+          ctx.drawImage(image,0,-top,width,height);
+          const rgba=ctx.getImageData(0,0,width,rows).data;
+          for(let i=top*width,p=0;p<rgba.length;i++,p+=4){
+            data[channel*n+i]=channel?Math.min(rgba[p],rgba[p+1]):rgba[p];
+            if(rgba[p+3])data[2*n+i]|=1<<channel;
+          }
+          for(let y=height>>2;y<height*.75;y+=13){
+            if(y<top||y>=top+rows)continue;
+            for(let x=0;x<width;x+=13){
+              const p=4*((y-top)*width+x);
+              count++;
+              if(rgba[p+3]<128)continue;
+              valid++;min=Math.min(min,rgba[p]);max=Math.max(max,rgba[p]);
+            }
+          }
+        }
+      }finally{image.close();}
+      if(valid<=count*.9||max-min<=14)throw Error('Incomplete scan');
+    }
+    return data;
+  }finally{canvas.width=canvas.height=1;}
 }
 
 async function observe(s,time,scale=1) {
@@ -52,9 +101,10 @@ async function observe(s,time,scale=1) {
   if(s.msg){
     // Wait for both requests to settle before starting another pair. A late
     // or interrupted mask must never get paired with a different IR scan.
-    const pair=await Promise.allSettled([false,true].map(mask=>readMeteosat(decodePNG,s,time,mask,scale)));
+    const pair=await Promise.allSettled([false,true].map(async mask=>
+      checkedPNG(await requestMeteosat(s,time,mask,scale),s.width/scale,HEIGHT/scale)));
     for(const result of pair)if(result.status==='rejected')throw result.reason;
-    raw=packChannels(pair[0].value,pair[1].value);
+    raw=await packMeteosat(pair.map(r=>r.value),s.width,HEIGHT);
   } else raw=await readGibs(decodePNG,resize,s,time);
   const id=sectors.indexOf(s).toString(16)+scale+time.toString(16).padStart(22,'0');
   return {id,time,scale,data:coverage(s,raw)};

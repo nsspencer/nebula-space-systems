@@ -462,7 +462,7 @@ function orbitClass(satrec, supplied) {
   return 'MEO';
 }
 
-export function prepareCatalog(records, library, objects = {}) {
+export function prepareCatalog(records, library, objects = {}, storeOrbit) {
   const satellites = new Map();
   for (const record of records) {
     const satrec = satelliteRecord(record, library);
@@ -471,7 +471,7 @@ export function prepareCatalog(records, library, objects = {}) {
       const name = id === '46' ? 'GRAB-1' : catalogName;
       const [owner, suppliedType, purposes, orbit] = objects[id] ?? [record[13], record[12], record[15], record[14]];
       const type = Object.hasOwn(TYPES, suppliedType) ? suppliedType : 'unknown';
-      satellites.set(id, { id, name, epoch, satrec, owner: owner || '', type, purposes: purposes ?? [], orbit: orbitClass(satrec, orbit) });
+      satellites.set(id, { id, name, epoch, satrec:storeOrbit?storeOrbit(satrec):satrec, owner: owner || '', type, purposes: purposes ?? [], orbit: orbitClass(satrec, orbit) });
     }
   }
   return satellites;

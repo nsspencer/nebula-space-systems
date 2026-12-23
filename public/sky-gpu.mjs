@@ -178,8 +178,9 @@ function setup(gl) {
 }
 
 export function skyLayer(canvas, repaint) {
-  let draw;
+  let draw, attempted = false;
   function initialize() {
+    attempted = true;
     try {
       const gl = canvas.getContext('webgl2', { depth: false, alpha: true, antialias: false, stencil: false });
       if (gl) draw = setup(gl);
@@ -187,7 +188,6 @@ export function skyLayer(canvas, repaint) {
       console.warn('Sky chart using Canvas 2D.', error);
     }
   }
-  initialize();
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     draw = undefined;
@@ -195,6 +195,7 @@ export function skyLayer(canvas, repaint) {
   });
   canvas.addEventListener('webglcontextrestored', () => { initialize(); repaint(); });
   return (...args) => {
+    if (!attempted) initialize();
     if (!draw) return false;
     try { draw(...args); return true; }
     catch (error) {

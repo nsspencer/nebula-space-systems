@@ -54,6 +54,14 @@ function finishSurface(object, key, earth) {
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// The station uses 19 square maps, all >=512 px. Resize in the decoder
+// instead of first materializing all the originals plus a second bitmap set.
+const stationLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(parser=>{
+  if(parser.textureLoader?.isImageBitmapLoader)parser.textureLoader.setOptions({
+    premultiplyAlpha:'none',resizeWidth:512,resizeHeight:512,resizeQuality:'high',
+  });
+  return {name:'NebulaStationMaps'};
+});
 
 // The common depth shader must not retain a color map from a prior flight.
 // Only cutout geometry needs to sample a texture to cast its shadow.
@@ -90,7 +98,8 @@ async function compactMaps(materials) {
 }
 
 async function loadSpacecraft(key, earth, reduced) {
-  const { scene: model } = await loader.loadAsync('/orbit-assets/' + key + '.glb');
+  const decoder = reduced && key==='iss' ? stationLoader : loader;
+  const { scene: model } = await decoder.loadAsync('/orbit-assets/' + key + '.glb');
   const bounds = new THREE.Box3().setFromObject(model, true);
   const center = bounds.getCenter(new THREE.Vector3());
   // The docking modules extend asymmetrically. Pivot through the central
@@ -251,7 +260,7 @@ export async function createOrbitScene(canvas) {
   const maxRatio = Math.min(window.devicePixelRatio || 1, smallScreen ? 1.7 : 2);
   let pixelRatio = maxRatio;
   // Prefer the faster GPU for the larger desktop atlas and oblique filtering.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, logarithmicDepthBuffer: true,
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !reduced, alpha: false, logarithmicDepthBuffer: true,
     powerPreference: smallScreen ? 'default' : 'high-performance' });
   const sunAt = solarTimeline(satellite, astronomy);
   const moonAt = lunarTimeline(satellite, astronomy);
@@ -296,7 +305,7 @@ export async function createOrbitScene(canvas) {
   key.shadow.autoUpdate = false;
   const shadowDirection = new THREE.Vector3();
   const shadowPose = new THREE.Quaternion();
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.setScalar(reduced ? 512 : 1024);
   Object.assign(key.shadow.camera, { near: 5, far: 52, left: -16, right: 16, top: 16, bottom: -16 });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.012;

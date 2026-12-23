@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {supplement,refreshBroad} from '../broad-catalog.mjs';
 import {readFileSync} from 'node:fs';
 import {parse} from 'yaml';
 import {fixture} from './fixture.mjs';
@@ -72,12 +74,44 @@ test('conditional publication, source schedules across runners, 304, no unchange
   assert.equal(f.head().sequence,2);
   assert.ok(f.files.has(old));
   f.advance(24*7);
-  await first(f);
+  // The fixture leaves its primary publication frozen for a week.
+  f.respond=url=>url.endsWith('/SHA256SUMS')?new Response('unavailable',{status:503}):null;
+  assert.match((await f.run()).issues.join(),/HTTP 503/);
   assert.ok(f.files.has(old));
   assert.equal(calls(f,'launch.tsv'),0);
   assert.equal(calls(f,'active.tsv'),1);
   assert.equal(calls(f,'EOP-'),1);
   assert.equal(f.head().sequence,2);
+});
+
+test('broad supplement checks both hashes, epochs, coverage and preserves OMM-only IDs',async()=>{
+  const now=Date.UTC(2026,11,23),old=now-20*86400000;
+  const elements=Array.from({length:10},(_,i)=>[String(i?i:270449),'Stored',i===2?now:old]);
+  const rows=elements.slice(1).map(([id])=>[id,'New',now-1000]);
+  const merged=supplement({elements},rows,now);
+  assert.equal(merged.unmatched,1);
+  assert.equal(merged.updated,8);
+  assert.equal(merged.elements[0],elements[0]);
+  assert.equal(merged.elements[2],elements[2]);
+  assert.throws(()=>supplement({elements},rows.slice(1),now),/Partial/);
+  assert.throws(()=>supplement({elements},rows.concat(rows[0]),now),/identifier/);
+  assert.throws(()=>supplement({elements},rows.map(r=>[r[0],r[1],old]),now),/stale/);
+  const previous={elements:[['5','VANGUARD 1',old]],publishedAt:new Date(old).toISOString(),version:'original'};
+  const raw='VANGUARD 1\n1 00005U 58002B   26355.98907906  .00000243  00000+0  28172-3 0  9990\n2 00005  34.2590  94.6087 1840747 265.4056  73.5130 10.86120035463708\n';
+  const files={'catalog.tle':raw,'updated.txt':'2026-12-22T21:31:37Z\n'};
+  files.SHA256SUMS=Object.entries(files).map(([k,v])=>createHash('sha256').update(v).digest('hex')+'  '+k).join('\n');
+  const read=async url=>new Response(files[url.split('/').pop()]);
+  const refresh=p=>refreshBroad(p,async()=>null,read,now);
+  const fresh=await refresh(previous);
+  assert.equal(fresh.manifest.primary.version,'original');
+  assert.equal(fresh.manifest.mirror.updated,1);
+  assert.equal(await refresh(fresh),null);
+  files['catalog.tle']+='x';
+  await assert.rejects(refresh(previous),/checksum/);
+  files['updated.txt']+='x';
+  await assert.rejects(refresh(previous),/checksum/);
+  const restored={...previous,publishedAt:new Date(now).toISOString()};
+  assert.equal(await refreshBroad(fresh,async()=>restored,read,now),restored);
 });
 
 test('CelesTrak refusal is durable, never leaks the body, manual resume respects the prior reservation',async()=>{

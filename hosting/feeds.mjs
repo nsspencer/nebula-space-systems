@@ -1,7 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
-import {readSeeds,fetchFull} from '../server.mjs';
+import {readSeeds,fetchAbove} from '../server.mjs';
+import {refreshBroad} from './broad-catalog.mjs';
 import {parseElements} from '../elements.mjs';
 import {pollActive,publicActive} from './active.mjs';
 import {catalogSources,ownerNames,satelliteLabels,catalogMissions,combineLabels} from '../build-metadata.mjs';
@@ -80,10 +81,10 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
     return response;
   };
   const text=async url=>(await request(url)).text();
-  async function run(key,provider,acquire){
+  async function run(key,provider,acquire,extra=false){
     if(state.paused[provider])return;
-    if((state.next[key]??0)>now()||key==='active'&&state.poll?.next>now())return;
-    if(interval[key]){
+    if(!extra&&((state.next[key]??0)>now()||key==='active'&&state.poll?.next>now()))return;
+    if(interval[key]&&!extra){
       state.next[key]=now()+interval[key];
       await save();
     }
@@ -120,14 +121,25 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
       throw e;
     }
   });
+  // A new mirror has its own reservation. Do not contact the primary
+  // twice on upgrades, retries, or manual workflow dispatches.
+  const primaryDue=(state.next.full??0)<=now();
+  const firstMirror=!credentials&&!primaryDue&&state.next.mirror===undefined&&!!state.inputs.full;
   await run('full',credentials?'spacetrack':'above',async()=>{
     const previous=await read('full')??base.full;
+    const loadBroad=(url,headers)=>request(url,{headers});
+    const mirrorDue=!credentials&&(state.next.mirror??0)<=now();
+    if(mirrorDue){
+      state.next.mirror=now()+interval.full;
+      await save();
+    }
     const source=credentials?await directGP(credentials,request,now,previous):
-      await fetchFull(previous,(url,headers)=>request(url,{headers}));
+      !mirrorDue?await fetchAbove(previous,loadBroad):
+      await refreshBroad(previous,primaryDue?fetchAbove:async()=>null,loadBroad,now());
     if(!source)return state.inputs.full?null:{...previous,manifest:base.manifest};
     validateElements(source,previous);
     return source;
-  });
+  },firstMirror);
   for(const [key,file] of Object.entries(tables)){
     await run(key,'celestrak',async()=>{
       const response=await request(csvBase+file,{headers:state.validators[key]});

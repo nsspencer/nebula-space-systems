@@ -75,7 +75,7 @@ export function validCoverage(rgba, width, height) {
   return valid > count * 0.9 && max - min > 14;
 }
 
-export async function readMeteosat(decode, s, time, mask = false, scale = 1) {
+export async function requestMeteosat(s,time,mask,scale){
   const width=s.width/scale, height=HEIGHT/scale;
   const layer = s.id + (mask ? ':clm' : ':ir108');
   const query = new URLSearchParams({
@@ -83,7 +83,11 @@ export async function readMeteosat(decode, s, time, mask = false, scale = 1) {
     SRS: 'EPSG:4326', BBOX: [s.west, -LIMIT, s.east, LIMIT].join(','),
     WIDTH: width, HEIGHT: height, TIME: iso(time), FORMAT: 'image/png', TRANSPARENT: 'TRUE',
   });
-  const response = await get(EUMET + '?' + query, scale===1?60000:25000);
+  return get(EUMET + '?' + query, scale===1?60000:25000);
+}
+export async function readMeteosat(decode, s, time, mask = false, scale = 1) {
+  const width=s.width/scale, height=HEIGHT/scale;
+  const response = await requestMeteosat(s,time,mask,scale);
   const pixels = await decode(response, width, height, s.width, HEIGHT);
   if (!validCoverage(pixels, s.width, HEIGHT)) throw Error('Incomplete scan');
   return pixels;

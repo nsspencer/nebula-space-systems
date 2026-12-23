@@ -58,8 +58,8 @@ if(process.argv.includes('--refresh')){
   seed.active=await activeSnapshot(seed.active);
   const source=await fetchFull(seed.full);
   if(source && Date.parse(source.publishedAt)>Date.parse(seed.full.publishedAt)){
-    const {elements,version,publishedAt,fetchedAt}=source;
-    seed.full={elements,version,publishedAt,fetchedAt};
+    const {elements,version,publishedAt,fetchedAt,provider}=source;
+    seed.full={elements,version,publishedAt,fetchedAt,provider};
     manifest=source.manifest;
   }
   for(const key of ['full','active'])console.log(key,seed[key].publishedAt,seed[key].elements.length);

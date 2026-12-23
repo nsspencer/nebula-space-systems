@@ -113,7 +113,9 @@ export async function staticCatalog(initial,knownVersion) {
   const full=feedOrigin?seed.full:await refresh('full',seed.full,initial);
   const active=seed.active;
   seed.full=full;
-  const sources={full:{...full,label:full.provider==='space-track'?'Space-Track GP':'Space-Track via Above Us'},active:{...active,label:'CelesTrak Active'},push:{elements:[]}};
+  const label=full.provider==='supplemented'?'CelesTrak via Caelo Works + retained Space-Track elements':
+    full.provider==='space-track'?'Space-Track GP':'Space-Track via Above Us';
+  const sources={full:{...full,label},active:{...active,label:'CelesTrak Active'},push:{elements:[]}};
   const version=Math.max(Date.parse(full.publishedAt),Date.parse(active.publishedAt),seed.version);
   const stale=s=>!!s.error||!!feedOrigin&&(!remote||remote.cached===true)||Date.now()-Date.parse(s.publishedAt)>24*hour;
   const id=JSON.stringify([full.publishedAt,active.publishedAt,full.error,active.error,revision,stale(full),stale(active)]);

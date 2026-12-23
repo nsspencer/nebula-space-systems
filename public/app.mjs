@@ -1578,7 +1578,10 @@ async function boot() {
     } else if (/^[1-9]\d{0,8}$/.test(requested) && metadata?.total && !document.querySelector('dialog[open]')) {
       await calculate(timeNow(), true);
       el('browse-objects').click();
-      void flyAlongside(requested,shortcut?.textContent);
+      // The sky already has the exact departure frame. Do not buffer more
+      // sky samples while the Earth and spacecraft are being initialized.
+      document.body.classList.remove('starting');
+      await flyAlongside(requested,shortcut?.textContent);
     }
     if (route.has('wall')) wallState(true);
     skyReady = true;

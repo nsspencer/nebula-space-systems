@@ -258,6 +258,41 @@ function sameElements(rows,pinned){
   return true;
 }
 
+// A live near-Earth SGP4 record has 55 unused deep-space coefficients.
+// Share their zero values in the catalog worker only. Preserve every
+// mutable field and any unfamiliar record from a different library.
+// WASM copies these into a newly calloc'd batch, where absent fields
+// already have exactly the same zero value.
+const deepDefaults = Object.freeze({
+    irez:0, d2201:0, d2211:0, d3210:0, d3222:0, d4410:0, d4422:0, d5220:0,
+    d5232:0, d5421:0, d5433:0, dedt:0, del1:0, del2:0, del3:0, didt:0,
+    dmdt:0, dnodt:0, domdt:0, e3:0, ee2:0, peo:0, pgho:0, pho:0,
+    pinco:0, plo:0, se2:0, se3:0, sgh2:0, sgh3:0, sgh4:0, sh2:0,
+    sh3:0, si2:0, si3:0, sl2:0, sl3:0, sl4:0, xfact:0, xgh2:0,
+    xgh3:0, xgh4:0, xh2:0, xh3:0, xi2:0, xi3:0, xl2:0, xl3:0,
+    xl4:0, xlamo:0, zmol:0, zmos:0, atime:0, xli:0, xni:0,
+});
+function liveOrbit(r) {
+  if (r.method!=='n' || r.custom) return r;
+  const near = {
+    __proto__:deepDefaults,
+    error:r.error, satnum:r.satnum, epochyr:r.epochyr, epochdays:r.epochdays, ndot:r.ndot,
+    nddot:r.nddot, bstar:r.bstar, inclo:r.inclo, nodeo:r.nodeo, ecco:r.ecco,
+    argpo:r.argpo, mo:r.mo, no:r.no, jdsatepoch:r.jdsatepoch, isimp:r.isimp,
+    method:r.method, aycof:r.aycof, con41:r.con41, cc1:r.cc1, cc4:r.cc4,
+    cc5:r.cc5, d2:r.d2, d3:r.d3, d4:r.d4, delmo:r.delmo,
+    eta:r.eta, argpdot:r.argpdot, omgcof:r.omgcof, sinmao:r.sinmao, t:r.t,
+    t2cof:r.t2cof, t3cof:r.t3cof, t4cof:r.t4cof, t5cof:r.t5cof, x1mth2:r.x1mth2,
+    x7thm1:r.x7thm1, mdot:r.mdot, nodedot:r.nodedot, xlcof:r.xlcof, xmcof:r.xmcof,
+    nodecf:r.nodecf, gsto:r.gsto, operationmode:r.operationmode, init:r.init, a:r.a,
+    alta:r.alta, altp:r.altp,
+    batchIndex:0,
+  };
+  // Fall back to the library record if a field is added or nonzero.
+  for (const field in r) if (near[field]!==r[field]) return r;
+  return near;
+}
+
 // Retain the feed's exact input rows independently of both the mutable
 // SGP4 working records and the project overlay. A refresh only replaces
 // the feed. Closing a scenario immediately reveals its latest revision.
@@ -276,7 +311,7 @@ export function catalogLayers(library) {
     get live() { return live; },
     get pinnedIds() { return pinned.keys(); },
     refresh({ elements, objects, pushFallbacks, ...info },retainOnEmpty=false) {
-      const next = prepareCatalog(elements, library, objects);
+      const next = prepareCatalog(elements, library, objects, liveOrbit);
       const rows = new Map(elements.map(record => [record[0], record]));
       // The host validates only the incoming format. Verify orbital states
       // locally in the catalog worker, before any overlay or WASM batch.

@@ -68,7 +68,7 @@ The cron trigger is at minute 17 every two hours UTC. [GitHub can delay schedule
 | Input | Publisher policy |
 | --- | --- |
 | CelesTrak Active | Check the directory for a newer publication. Reserve at least two hours between CSV attempts. |
-| Broad GP | Every two hours, using Above Us with checksum verification by default or optional Space-Track login |
+| Broad GP | Every two hours from Above Us, supplemented when stale, or optional direct Space-Track login |
 | Space weather and Earth orientation | Every three hours and daily respectively, conditional when supported |
 | SATCAT and owner codes | Daily |
 | GCAT mission classifications and launch sites | Every seven and thirty days respectively. New unrecognized sites need a reviewed model and mapping in the app. |
@@ -77,6 +77,7 @@ The app build and audit use a separate output directory. A change that removes p
 
 Only one job may publish at a time. D1 conditional writes protect the private `publisher/state.json` lease, reservations and staged pointer. The job timeout is four minutes and the lease expires after 30 minutes. Never clear the ledger to force a retry. A GitHub-hosted runner can share provider limits with unrelated users. Do not rotate addresses to evade a refusal.
 
+- When the Above Us snapshot is over 24 hours old, the publisher checks the [Caelo Works CelesTrak mirror](https://github.com/caelo-works/tle-mirror). It verifies the catalog and timestamp against the release hashes, checks TLE pairs, requires at least 90% overlap with the stored catalog and 85% of incoming epochs within 3.5 days, and keeps the newer epoch per ID. IDs absent from the TLE source retain their original epochs, including six-digit IDs. The provenance file records both inputs. A newer primary publication restores normal operation. Direct authenticated Space-Track mode never uses this fallback.
 - A missing or failed source prevents the initial complete release. Subsequent good updates can reuse the last validated input for a failed source. Inspect failed runs and stale-data warnings. GP retrieval time and individual orbital epochs are different. The direct login uses retrieval time for the source date. Above Us uses the upstream time.
 - A CelesTrak HTTP refusal pauses that provider across jobs. Review the cause and resolve overlapping downloads, account access or usage restrictions. Only then dispatch the data workflow with resume set to celestrak or spacetrack. Reservations still apply.
 - Every new file is verified by readback before the pointer changes. The public `feeds/revision.json` contains a sequence, dates and SHA-256 references for catalog, provenance, launch sites, weather and EOP. D1 keeps the current private inputs and the newest two staged public releases. The next run reclaims older and interrupted uploads under the publisher lease. The Pages export also includes the last public revision’s blobs when still available. A failed upload is retried on the next run. Interrupted uploads can leave unreferenced objects. If D1 state is lost, recover it before retrying. The updater stops when a live Pages revision has no corresponding state or has a newer sequence.

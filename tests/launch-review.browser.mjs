@@ -54,8 +54,12 @@ try{
   }else if(view==='ride'){
     await visit('fly=25544');
     await l('#orbit-map-toggle').waitFor({timeout:45000});
+    await l('#orbit-view[data-phase="orbit"]').waitFor();
+    await page.waitForTimeout(1600);
     await l('#orbit-map-toggle').click();
+    await l('#orbit-map-canvas').waitFor();
     await l('#orbit-map-close').click();
+    await page.waitForTimeout(1200);
     await snap('ride');
     console.log('ISS ride and ground track controls OK');
   }else if(view==='sky'){

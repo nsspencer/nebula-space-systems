@@ -21,11 +21,11 @@ December 23, 2026 UTC · Windows, Chrome 159, Node 22.18, local Codex CLI. This 
 - 210 targeted tests across 35 suites/files and 13 publisher tests passed. Guarded browser checks covered the static header layout, sky, editor modules, source outages, weather raster, lightning decoding, metadata, EOP, space weather and rejection of a corrupt update. The public file audit passed.
 - Cold starts prefer a verified published catalog before falling back to the bundled copy after a short wait. Warm starts retain the local cache. The fixture checked that a healthy data host avoids a redundant bundled download.
 
-## Remaining priorities
+## Follow-up on catalog freshness and memory
 
-1. **Catalog freshness.** Investigate a fresh, authorized full-catalog source if the upstream archive stays frozen. The publisher supports optional direct Space-Track credentials. Confirm access and public redistribution terms before switching. No new credentials or data agreements were configured.
-2. **Memory.** The guarded ISS ride opened and its map controls worked in the candidate. The guard subsequently terminated the browser job around 1.7 GiB private memory, including automation overhead. Some earlier combined runs also exceeded the guard. This is not a clean ride endurance pass or proof of a leak. Profile allocation by stage before expanding device support. Reduced memory mode now bounds spacecraft texture resolution and keeps only one vehicle, with no change to automatic texture quality.
-3. **Compatibility.** Verify the released site with a fresh profile and the downloaded bridge. Test other browsers, local-network policies and agent clients separately. No remote/cloud-only agent connection, DNS edit, hardware stress test or fleet-scale benchmark was included.
+- **Catalog.** With the Dec 22 21:31 UTC mirror and Dec 23 04:05 UTC Active input, the number of records within 3.5 days of epoch rose from 16,938 to 31,317. SGP4 initialized all 33,193 merged records. Retained records may be much older. See [publisher rules](PIPELINE.md).
+- **Memory.** The original compact ISS ride exceeded the private-memory guard around 1.7 GiB. Two guarded candidate checks including ground track open and close peaked at 1,499 and 1,512 MiB for the browser and automation combined. Compact mode compiles the final Earth shaders once, resizes ISS maps during decoding, and reduces multisampling and shadow storage. Its initial shader wait can be longer. Automatic mode retains native model textures and sizes its terrain cache by viewport. Both modes reduce live catalog and weather scratch space. These are short startup checks, not endurance or hardware stress tests.
+- **Compatibility.** Repeat with other browsers, local-network policies and agent clients separately.
 
 ## Repeatable checks
 

@@ -5,7 +5,7 @@ import * as wasm from 'satellite-bulk';
 import { prepareCatalog, skyFrame, skyInterval } from '../public/astro.mjs';
 import { catalogPropagator } from '../public/sgp4-batch.mjs';
 import { decodeSky, skyEncoder } from '../public/sky-packet.mjs';
-import { orbitalSnapshot } from '../public/orbit-catalog.mjs';
+import { catalogLayers, orbitalSnapshot } from '../public/orbit-catalog.mjs';
 
 const epoch = Date.UTC(2026, 11, 13, 12);
 const observer = { latitude: 0, longitude: 0 };
@@ -16,12 +16,23 @@ const chart = (cat, time, lib, trails = true) => ({
   ...skyFrame(cat, observer, time, lib, { trails, margin: 1.5 }), bodies: [],
 });
 
+test('live near-Earth records share only zero deep-space terms and reproduce scalar states',()=>{
+  const live=catalogLayers(js).refresh({elements:records}), original=prepareCatalog(records,js);
+  assert.equal(Object.hasOwn(live.get('90001').satrec,'d2201'),false);
+  assert.equal(Object.hasOwn(live.get('90000').satrec,'d2201'),true);
+  for(const [id,{satrec:r}] of live){
+    const ref=original.get(id).satrec;
+    for(const field of Object.keys(ref))assert.equal(r[field],ref[field],field);
+    for(const minutes of [-1440,0,123.1234,10080])assert.deepEqual(js.sgp4(r,minutes),js.sgp4(ref,minutes));
+  }
+});
+
 test('WASM batches agree with JS for mixed orbits and reordered catalog updates', async t => {
   const engine = catalogPropagator(js, async () => ({ ...wasm, runtime: await wasm.createSingleThreadRuntime() }));
   await engine.initialize();
   t.after(() => engine.dispose());
   for (const data of [records, records.slice(22).reverse(), records]) {
-    const cat = prepareCatalog(data, js);
+    const cat = catalogLayers(js).refresh({elements:data});
     engine.setCatalog(cat);
     assert.equal(engine.mode, 'wasm');
     for (const time of [epoch, epoch + 754309, epoch - 92011]) {
