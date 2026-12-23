@@ -1,5 +1,5 @@
 import {bodyProfiles} from './mission-sequence.mjs';
-import {movieSource,sizeSurface,encodeViewer,presentationBudget,presentationPlan} from './display.mjs';
+import {movieSource,sizeSurface,encodeViewer,presentationBudget,presentationPlan,catalogCaption} from './display.mjs';
 import {createPathRenderer,paintGeometry,markerTrails} from './orbit-objects.mjs';
 import {inspectPathEvent} from './workspace-markers.mjs';
 import {liveGeometryRenderer,explainLiveGeometry} from './studio-settings.mjs';
@@ -553,6 +553,10 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function readouts(state, time) {
     const date = new Date(time);
+    if(selectedRecord&&!selectedRecord[16]){
+      const label=get('orbit-norad'),source=catalogCaption(selectedRecord,time,globe);
+      if(label.textContent!==source)label.textContent=source;
+    }
     const altitude = globe ? state.focus?.altitude : state.altitude;
     const footprint = controls.coverageElevation;
     const showPinned = isFlat() && !analysis.visible && !signalSettings && footprint != null && Number.isFinite(altitude);

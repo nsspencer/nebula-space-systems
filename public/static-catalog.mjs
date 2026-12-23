@@ -9,7 +9,7 @@ const ttl={full:hour,space:3*hour,eop:24*hour};
 const celes='https://celestrak.org';
 const above='https://aboveus.space';
 const storage=globalThis.caches?.open('orbital-static-feeds-v1').catch(()=>null);
-let seed, revision, last, remote;
+let seed, revision, last, remote, pendingCold;
 const memory=new Map();
 const path=key=>'/feeds/cached-'+key;
 async function get(url) {
@@ -75,8 +75,25 @@ async function refresh(key,base={},initial=false) {
 
 export async function staticCatalog(initial,knownVersion) {
   if(!initial && last && last.version===knownVersion && last.next>Date.now()) return null;
+  let checked=false;
   if(feedOrigin){
-    const next=await published('catalog',{localOnly:initial,prior:remote});
+    let next;
+    if(initial){
+      next=await published('catalog',{localOnly:true});
+      if(!next&&!seed){
+        // Cold start. Avoid parsing and propagating the entire bundled sky
+        // just to replace it seconds later. A slow CDN mustn't block startup.
+        pendingCold??=published('catalog');
+        let timer;
+        try{
+          next=await Promise.race([pendingCold,new Promise(resolve=>{timer=setTimeout(resolve,2500);})]);
+        }finally{clearTimeout(timer);}
+        if(next){pendingCold=null;checked=!next.cached;}
+      }
+    }else{
+      next=await (pendingCold??published('catalog',{prior:remote}));
+      pendingCold=null;
+    }
     if(next&&(!remote||next.sequence>=remote.sequence)){
       remote=next;
       seed=next.value;
@@ -103,7 +120,7 @@ export async function staticCatalog(initial,knownVersion) {
   if(last?.id!==id) {
     last={version:Math.max(version,(last?.version??0)+1),id};
   }
-  last.next=initial?0:Date.now()+5*60000-1000;
+  last.next=initial&&!checked?0:Date.now()+5*60000-1000;
   if(last.version===knownVersion) return null;
   const feed=catalogRecords(sources,seed.labels,false,last.version);
   if(remote)feed.origin=feedOrigin+'/feeds/blobs/'+remote.sha256+'.gz';

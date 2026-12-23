@@ -35,9 +35,13 @@ Select any image for the full-size view. These captures use sample missions, bun
 
 ## Quick start
 
+[Live Earth](https://www.nebulaspacesystems.com/) · [Analysis Studio](https://www.nebulaspacesystems.com/?mode=analysis) · [Pair a local AI agent](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent)
+
+For Codex and other local MCP clients, follow the [hosted Studio setup](BRIDGE.md#hosted-studio-with-codex). The browser runs the analysis in an isolated workspace. Choose the permissions for each session and open a copy in Studio for review.
+
 For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
 
-The [Cloudflare Pages pipeline](hosting/PIPELINE.md) serves the app as static files. Optional scheduled GitHub Actions use private D1 state to refresh orbital and environmental data on a second Pages site. Visitors never query D1. Publishing stays disabled pending [public release review](hosting/PUBLIC-RELEASE.md).
+The [Cloudflare Pages pipeline](hosting/PIPELINE.md) serves the app as static files. Optional scheduled GitHub Actions use private D1 state to refresh orbital and environmental data on a second Pages site. Visitors never query D1. Follow the [public release review](hosting/PUBLIC-RELEASE.md) before enabling publishing on a new installation.
 
 For a server installation, see the [production preview and hosting guide](hosting/README.md). The GitHub workflow checks both builds on main. Publishing requires explicit deployment settings and a provisioned host.
 

@@ -61,7 +61,35 @@ function prepareShadow(renderer, object, camera, shadowCamera, geometry, depthMa
   if (!depthMaterial.alphaTest) depthMaterial.map = null;
 }
 
-async function loadSpacecraft(key, earth) {
+// GLTFLoader can reuse a bitmap for several material slots. Resize once
+// before the first GPU upload and release the original only after all
+// references have been replaced. Automatic quality keeps native detail.
+async function compactMaps(materials) {
+  if (typeof createImageBitmap !== 'function') return;
+  const sources = new Map();
+  for (const material of materials) for (const texture of Object.values(material)) {
+    if (!texture?.isTexture) continue;
+    const image = texture.image;
+    if (!image?.close || Math.max(image.width, image.height) <= 512) continue;
+    if (!sources.has(image)) sources.set(image, new Set());
+    sources.get(image).add(texture.source);
+  }
+  for (const [image, refs] of sources) {
+    const ratio = 512 / Math.max(image.width, image.height);
+    let smaller;
+    try {
+      smaller = await createImageBitmap(image, {
+        resizeWidth: Math.max(1, Math.round(image.width * ratio)),
+        resizeHeight: Math.max(1, Math.round(image.height * ratio)),
+        resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+      });
+    } catch { continue; }
+    for (const ref of refs) ref.data = smaller;
+    image.close();
+  }
+}
+
+async function loadSpacecraft(key, earth, reduced) {
   const { scene: model } = await loader.loadAsync('/orbit-assets/' + key + '.glb');
   const bounds = new THREE.Box3().setFromObject(model, true);
   const center = bounds.getCenter(new THREE.Vector3());
@@ -92,6 +120,7 @@ async function loadSpacecraft(key, earth) {
     }
   });
   if (!Number.isFinite(radiusSq) || radiusSq <= 0) throw new Error('Invalid spacecraft dimensions.');
+  if (reduced) await compactMaps(finished);
   // GOES-R has many separate hardware meshes on the same rigid supports.
   // The stations' repeated wings have independent bearings.
   if (key === 'satellite') batchRigidParts(model, mergeGeometries);
@@ -309,7 +338,7 @@ export async function createOrbitScene(canvas) {
   async function prepareModel(record) {
     const { key, label } = spacecraftFor(record);
     let craft = models.get(key);
-    if (!craft) craft = await loadSpacecraft(key, earth);
+    if (!craft) craft = await loadSpacecraft(key, earth, reduced);
     if (spacecraft) vehicleScene.remove(spacecraft);
     spacecraft = craft;
     vehicleScene.add(craft);
@@ -318,10 +347,10 @@ export async function createOrbitScene(canvas) {
       vehicleCamera.quaternion.identity();
       await renderer.compileAsync(vehicleScene, vehicleCamera);
     }
-    // Keep only the three most recently visited vehicles resident on the GPU.
+    // A single resident vehicle is sufficient in reduced memory mode.
     models.delete(key);
     models.set(key, craft);
-    if (models.size > 3) {
+    if (models.size > (reduced ? 1 : 3)) {
       const oldest = models.keys().next().value;
       releaseSpacecraft(models.get(oldest));
       models.delete(oldest);

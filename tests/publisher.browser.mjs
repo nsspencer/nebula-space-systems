@@ -37,10 +37,11 @@ try{
   f.cors=app.url;
   browser=await chromium.launch(launchOptions);
   const page=await browser.newPage({viewport:{width:920,height:600},reducedMotion:'reduce'});
-  const errors=[];
+  const errors=[],seeds=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
+    if(url.pathname==='/feeds/catalog.json')seeds.push(url.pathname);
     if(url.pathname.startsWith('/api/')||['aboveus.space','celestrak.org','www.space-track.org'].includes(url.hostname))
       errors.push('Unexpected request '+url);
     return [app.url,data.url].includes(url.origin)?route.continue():route.abort();
@@ -60,6 +61,7 @@ try{
     await page.waitForTimeout(200);
   }
   assert.ok(f.publicReads.includes('/feeds/revision.json'));
+  assert.deepEqual(seeds,[],'A healthy data CDN should avoid a second full catalog on cold startup');
   const snapshot=()=>page.evaluate(async()=>{
     const {staticCatalog,environmentTable}=await import('/static-catalog.mjs');
     const {launchSites}=await import('/site-mode.mjs');

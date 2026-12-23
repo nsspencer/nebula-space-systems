@@ -3,11 +3,19 @@ import test from 'node:test';
 import * as THREE from 'three';
 import * as satellite from 'satellite.js';
 import { prepareCatalog, rideState } from '../public/astro.mjs';
+import {catalogCaption} from '../public/display.mjs';
 import { globePose, globeDistance, globeFov, MIN_GLOBE_ZOOM, CAMERA_FOV, EARTH_RADIUS_KM } from '../public/orbit-camera.mjs';
 import { orbitalSnapshot, searchGlobe, bracketGlobe, globeBuffer } from '../public/orbit-catalog.mjs';
 import { createGlobeObjects, earthBlocks, pickGlobe, globeWeights, globeSpeed, sampleOrbitTrace, createOrbitTrace } from '../public/orbit-objects.mjs';
 
 const epoch = Date.UTC(2026, 11, 13, 12);
+test('catalog age follows the simulated clock and individual elements on map and ride',()=>{
+  const record=['123','Example',epoch];
+  record[14]='LEO';
+  assert.equal(catalogCaption(record,epoch+3.5*86400000,true),'NORAD 123 · LEO');
+  assert.equal(catalogCaption(record,epoch+22*86400000,true),'NORAD 123 · LEO · 22 d from epoch');
+  assert.equal(catalogCaption(record,epoch-5*86400000,false),'NORAD 123 · 5 d from epoch');
+});
 function catalog() {
   const records = [['1',15.5], ['2',2.01], ['3',1.0027], ['4',0.78]].map(([id, motion]) =>
     [id, 'Object ' + id, epoch, motion, 0.0001, 51.6, 50, 0, 70, 0, 0, 0]);

@@ -1,4 +1,4 @@
-import { DEFAULT_FILTERS, ORBITS, TRAIL_SECONDS, TRAIL_STEPS, TYPES, matchesFilters } from './display.mjs';
+import { DEFAULT_FILTERS, ORBITS, TRAIL_SECONDS, TRAIL_STEPS, TYPES, matchesFilters, distantEpoch } from './display.mjs';
 import { bodyProfile,profileAt,heldProfile } from './mission-sequence.mjs';
 import {constraintReader,planTransitions,transitionCommand,verifyConstraints} from './attitude-transition.mjs';
 import {assessPointing,selectedAt,applyProtection} from './attitude-schedule.mjs';
@@ -564,7 +564,7 @@ export function skyFrame(satellites, observer, time, library, { chosen, trails, 
     if (buckets) buckets[0].set(satellite.id, [point.x, point.y]);
     const { satrec, epoch, ...details } = satellite;
     const observed = satrec.custom?.kind !== 'ideal' && satrec.custom?.kind !== 'ephemeris';
-    points.push({ ...point, ...details, old: observed && Math.abs(time - epoch) > 3.5 * DAY });
+    points.push({ ...point, ...details, old: observed && distantEpoch(time,epoch) });
   }
 
   const visible = points.filter(point => matchesFilters(point, filters));

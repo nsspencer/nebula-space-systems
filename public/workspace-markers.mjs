@@ -1885,12 +1885,12 @@ export function displayEditor(host,options={}){
   presets.ontoggle=()=>{if(presets.open)refreshProjection=presetEditor({panel:presets,options,field,make,action,read,load,notify});};
   const motion=group('Motion trails & markers'),orbit=group('Selected path'),text=group('On-screen text');
   if(!options.sky&&!options.comparison&&options.capture){
-    const area=group('Earth textures · this browser');
+    const area=group('Texture quality · this browser');
     const mode=field(area,'Texture memory','earthMemory','select');
     for(const [key,label] of [['auto','Automatic'],['compact','Reduced memory']])mode.add(new Option(label,key));
     mode.value=earthMemoryPreference().saved;
     const save=make(area,'button','Save browser setting');save.type='button';
-    const help=make(area,'small','Reduced memory uses smaller base textures and caches fewer terrain tiles. Save your scenario and reload for changes to take effect.');
+    const help=make(area,'small','Reduced memory uses smaller Earth and spacecraft textures and caches fewer tiles and vehicles. Save your scenario and reload for changes to take effect.');
     help.setAttribute('role','status');
     mode.addEventListener('input',e=>e.stopPropagation());
     save.onclick=()=>{

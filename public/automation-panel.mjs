@@ -1,4 +1,4 @@
-import {pairAutomation} from './automation-client.mjs';
+import {pairAutomation,pairingAvailable,webOrigin} from './automation-client.mjs';
 import {createAutomationSession} from './automation-session.mjs';
 import {newId} from './scenarios.mjs';
 
@@ -10,7 +10,19 @@ export function createPairPanel({scenario,openProject,openReport}){
     <header><div><small>NEBULA SPACE SYSTEMS &nbsp; / &nbsp; LOCAL MCP</small><h2 id="of-pair-title">AI session</h2></div>
       <button type="button" aria-label="Close session window" data-hide>×</button></header>
     <form>
-      <p>Start <code>node bridge.mjs</code> with your local MCP client and call <code>orbital_pairing</code>. Enter its one-time code here.</p>
+      <details data-setup>
+        <summary>Set up Codex or another MCP client</summary>
+        <div data-hosted hidden>
+          <p>On this computer, use Node.js 22.18 or newer. Save the bridge in a permanent folder. It needs no npm packages. Review the file before running it.</p>
+          <div class="pair-links"><a href="/nebula-mcp.mjs" download="nebula-mcp.mjs">Download MCP bridge ↓</a>
+            <a href="/nebula-mcp.sha256" download="nebula-mcp.sha256">SHA-256</a></div>
+        </div>
+        <p>Run this once in your terminal, replacing the quoted filename with its full path.</p>
+        <pre data-command></pre>
+        <button type="button" data-copy>Copy command</button>
+        <p>For other clients, choose stdio with the same Node command and arguments. Start a new agent session. Keep this tab open and allow local network access if your browser asks.</p>
+      </details>
+      <p>Ask your agent to call <code>orbital_pairing</code>. Check that it shows <strong data-origin></strong> and enter the port and one-time code below.</p>
       <div class="pair-connection"><label>Port<input name="port" type="number" min="1" max="65535" step="1" value="4174" required></label>
         <label>Pairing code<input name="code" type="password" autocomplete="off" placeholder="24 characters" required></label></div>
       <label>Workspace<select name="source"><option value="empty">New, empty scenario</option><option value="copy">Copy of open scenario</option></select></label>
@@ -41,6 +53,16 @@ export function createPairPanel({scenario,openProject,openReport}){
   document.body.append(dialog,badge);
   const q=s=>dialog.querySelector(s);
   const form=q('form'),fields=form.elements,events=q('ol'),status=q('[role=status]'),active=q('section');
+  const hosted=location.origin===webOrigin;
+  q('[data-hosted]').hidden=!hosted;
+  q('[data-origin]').textContent=location.origin;
+  const command='codex mcp add nebula -- node "'+(hosted?'nebula-mcp.mjs':'bridge.mjs')+'" --port 0'+
+    (hosted?'':' --origin '+location.origin);
+  q('[data-command]').textContent=command;
+  q('[data-copy]').onclick=async()=>{
+    try{await navigator.clipboard.writeText(command);status.textContent='Copied. Replace the filename with its full path before running.';}
+    catch{status.textContent='Select and copy the command above.';}
+  };
   let handle,session,controller,sourceName;
   function refreshTables(){
     if(!openReport||!session||!fields.run.checked||!fields.export.checked)return;
@@ -54,6 +76,9 @@ export function createPairPanel({scenario,openProject,openReport}){
     q('[data-source]').replaceChildren();
     handle=null;controller=null;session=null;active.hidden=badge.hidden=true;form.hidden=false;
     fields.code.value='';status.textContent=message;
+    fields.source.value='empty';
+    for(const k of ['write','run','export'])fields[k].checked=false;
+    privacy();
     q('[type=submit]').disabled=false;
   }
   function privacy(){
@@ -68,7 +93,9 @@ export function createPairPanel({scenario,openProject,openReport}){
       fields.source.value='empty';
       for(const k of ['write','run','export'])fields[k].checked=false;
       privacy();
-      status.textContent=location.hostname==='127.0.0.1'?'':'Open http://127.0.0.1:4173/?mode=analysis on the bridge computer to pair.';
+      const available=pairingAvailable();
+      form.hidden=!available;
+      status.textContent=available?'':'Open '+webOrigin+'/?mode=analysis directly on the computer running your agent. Pairing is disabled here.';
     }
     if(!dialog.open)dialog.showModal();
   }

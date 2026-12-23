@@ -1,5 +1,13 @@
 import {captureSettings,shotSettings,catalogColors,catalogStyleMap,skyColors as COLORS,skySizes as SIZES} from './workspace-view.mjs';
 
+// A source can publish a mixture of fresh and old elements. Compare the
+// selected object's epoch with the displayed time, including during replay.
+export const distantEpoch=(time,epoch)=>Number.isFinite(epoch)&&Math.abs(time-epoch)>3.5*86400000;
+export function catalogCaption(record,time,band){
+  const age=distantEpoch(time,record[2])?' · '+Math.round(Math.abs(time-record[2])/86400000)+' d from epoch':'';
+  return 'NORAD '+record[0]+(band&&record[14]&&record[14]!=='unknown'?' · '+record[14]:'')+age;
+}
+
 // Changing either canvas dimension can immediately allocate a new backing
 // store. Shrink before growing to avoid the cross-product of two large axes.
 export function sizeSurface(canvas,width,height){

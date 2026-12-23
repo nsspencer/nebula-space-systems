@@ -26,6 +26,7 @@ jobs:
       - run: npm run build:production
       - run: npm run build:static
       - run: bash -n hosting/receive.sh
+      - run: node --test tests/bridge-transport.test.mjs
       - run: node --test --test-concurrency=1 tests/hosting.test.mjs tests/earth-tiles.test.mjs tests/observations.test.mjs tests/performance.test.mjs tests/ground-map.test.mjs tests/observer.test.mjs tests/cloud-coverage.test.mjs tests/cloud-motion.test.mjs tests/globe.test.mjs tests/orbit-lighting.test.mjs tests/spacecraft.test.mjs
       - run: node tests/hosting.browser.mjs
       - run: npm run test:static

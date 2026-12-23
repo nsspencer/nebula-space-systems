@@ -1,5 +1,10 @@
 #of-pair{background:#0b1928;color:#e4eff8;border:1px solid #42566b;border-radius:10px;padding:21px;width:min(510px,calc(100vw - 28px));max-height:90dvh;overflow:auto;box-sizing:border-box;font:14px/1.5 system-ui,sans-serif;color-scheme:dark;box-shadow:0 16px 72px #0008}
 #of-pair::backdrop{background:#00091bbb}
+#of-pair details{border:1px solid #37536b;background:#081521;padding:10px 12px;border-radius:6px}
+#of-pair summary,#of-pair a{color:#f6cc92;cursor:pointer}
+#of-pair .pair-links{display:flex;flex-wrap:wrap;gap:6px 20px}
+#of-pair pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#030d16;padding:10px;font:12px/1.5 monospace}
+#of-pair strong{overflow-wrap:anywhere;color:#e4eff8}
 #of-pair header,.pair-connection,.pair-actions{display:flex;align-items:start;justify-content:space-between;gap:12px}
 #of-pair h2{font:30px Georgia,serif;margin:3px 0 12px}#of-pair small{color:#eabb84;font:11px monospace;letter-spacing:.1em}
 #of-pair p{color:#aec2d3;margin:9px 0 15px}#of-pair p[role=status]{color:#95e2e3;margin-bottom:0}

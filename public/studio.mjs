@@ -277,6 +277,7 @@ export function createStudio(api) {
   function setRoute(analysis) {
     const url=new URL(location.href);
     if(analysis)url.searchParams.set('mode','analysis');else url.searchParams.delete('mode');
+    if(!analysis&&url.searchParams.get('tool')==='agent')url.searchParams.delete('tool');
     url.searchParams.delete('studio');
     history.replaceState(null,'',url);
   }
@@ -289,7 +290,10 @@ export function createStudio(api) {
   async function activate(next,focus=false) {
     if(busy)throw new Error('Wait for the previous change to finish.');
     paused=busy=true;
-    try {await projects.activate(next,focus);}finally{paused=busy=false;}
+    try {
+      if(next&&!flight())await api.ensureViewer();
+      await projects.activate(next,focus);
+    }finally{paused=busy=false;}
   }
   async function commit(project,id=null,{visual=false,changed=true,focus=false,outputsOnly=false,rideDisplay=false,restoreDesk=false,transaction}={}) {
     const next=setupProject(project);
@@ -1096,8 +1100,8 @@ export function createStudio(api) {
     recovery.flush();
     if(p&&!root.classList.contains('starting')) p=snapshot();
     automation?.disconnect();workflow?.disconnect();
-    cancel();closeSignal();desk.clear();worker?.terminate();worker=null;lastCoverage=null;
-    flight().setFootprint(null);
+    cancel();closeSignal();if(flight())desk.clear();worker?.terminate();worker=null;lastCoverage=null;
+    flight()?.setFootprint(null);
     clearInterval(tick);
     if(projects.active) {
       await activate(null);
@@ -1154,12 +1158,12 @@ export function createStudio(api) {
     if(g.items.has(id))pick(id);
   });
   return {
-    async open(example=false) {
+    async open(example=false,agent=false) {
       if(!root.hidden)return;
       if(!projects.active){
         const selection=projects.liveSelection?.();
-        if(selection?.record&&!selection.record[16])selection.context=liveContext({...selection,weather:flight().weather,lightning:flight().flashes});
-        activeFeed={camera:flight().camera,id:selection?.record?.[0],mask:+document.getElementById('analysis-mask').value,
+        if(selection?.record&&!selection.record[16])selection.context=liveContext({...selection,weather:flight()?.weather,lightning:flight()?.flashes});
+        activeFeed={camera:flight()?.camera??{view:'sky'},id:selection?.record?.[0],mask:+document.getElementById('analysis-mask').value,
           selection:selection?.context?structuredClone(selection):null};
       }
       root.hidden=false;
@@ -1170,6 +1174,7 @@ export function createStudio(api) {
       if(projects.active)await openProject(projects.current());
       else if(!p)newProject();
       else await resume();
+      if(agent)await showAutomation();
       if(example)await demo(example,new URL(location.href).searchParams.get('result'));
       const tool=new URL(location.href).searchParams.get('tool');
       if(p&&example&&['guide','explore','validation','compute','workspaces','templates','monitors'].includes(tool))await desk.command(tool);

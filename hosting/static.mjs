@@ -6,6 +6,7 @@ import {dirname,join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {readPublicObserver,checkPublicFile} from './release-privacy.mjs';
+import {webBridge} from './mcp-download.mjs';
 
 const publicSite=process.argv.includes('--public-site');
 const root=process.argv.includes('--publisher-test')?(publicSite?'.orbital-cache/pages-preview':'.orbital-cache/publisher-preview')
@@ -75,6 +76,8 @@ const generated=new Map([
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Cache-Control: public, max-age=0, must-revalidate
+/nebula-mcp.mjs
+  Content-Disposition: attachment; filename="nebula-mcp.mjs"
 /extension-worker.mjs
   Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'none'; connect-src 'none'
 /inspection-worker.mjs
@@ -82,6 +85,11 @@ const generated=new Map([
 `],
   ['404.html','<!doctype html><title>Not found</title>Resource unavailable.']
 ]);
+if(publicSite){
+  const bridge=await webBridge();
+  generated.set('nebula-mcp.mjs',bridge);
+  generated.set('nebula-mcp.sha256',createHash('sha256').update(bridge).digest('hex')+'  nebula-mcp.mjs\n');
+}
 const transforms={
   'site-mode.mjs':['staticSite = false','staticSite = true'],
   'elements.mjs':["'csv-parse/sync'","'./vendor/csv/sync.js'"],

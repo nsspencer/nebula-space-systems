@@ -1,9 +1,13 @@
 import {automationTools} from './automation-tools.mjs';
+export const webOrigin='https://www.nebulaspacesystems.com';
+export function pairingAvailable(){
+  return window.top===window && (location.origin===webOrigin ||
+    (location.hostname==='127.0.0.1' && location.protocol==='http:'));
+}
 // Pairing and bearer material are held only in this closure. No cookies,
 // redirects, URL parameters, local storage or app-server RPC.
 export async function pairAutomation({port=4174,code,session,signal,onDisconnect=()=>{}}){
-  if(location.hostname!=='127.0.0.1'||location.protocol!=='http:')
-    throw Error('Open Studio on this computer using http://127.0.0.1:4173/?mode=analysis.');
+  if(!pairingAvailable())throw Error('Open Studio directly at '+webOrigin+' on the computer running your agent.');
   if(!Number.isInteger(port)||port<1||port>65535||!/^[A-Za-z0-9_-]{24}$/.test(code))
     throw Error('Use the port and 24-character code returned by orbital_pairing.');
   const base='http://127.0.0.1:'+port;
@@ -57,5 +61,9 @@ export async function pairAutomation({port=4174,code,session,signal,onDisconnect
     token=paired.token;code='';connected=true;
     void listen().catch(disconnect);
     return {close};
-  }catch(e){disconnect(e);throw e}
+  }catch(e){
+    const error=e instanceof TypeError?Error('Could not reach the local bridge. Check the port, confirm orbital_pairing shows '+location.origin+
+      ' and allow local network access in this browser if prompted.'):e;
+    disconnect(error);throw error;
+  }
 }

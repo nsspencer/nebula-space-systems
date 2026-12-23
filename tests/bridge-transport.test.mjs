@@ -98,6 +98,8 @@ test('per-request MCP metadata and discovery work without a handshake',async t=>
   t.after(()=>{app.close();input.end();output.end();});
   assert.equal((await c.rpc('server/discover',1,{})).error.code,-32602);
   const modern=await c.rpc('server/discover',2,{_meta:meta});
+  assert.equal(modern.result.cacheScope,'private');
+  assert.ok(Number.isSafeInteger(modern.result.ttlMs));
   assert.equal(modern.result.resultType,'complete');
   assert.ok(modern.result.supportedVersions.includes('2026-07-28'));
   assert.equal(modern.result._meta['io.modelcontextprotocol/serverInfo'].name,'orbital-field');
@@ -107,9 +109,27 @@ test('per-request MCP metadata and discovery work without a handshake',async t=>
   const missing=await c.rpc('tools/list',4,{_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}});
   assert.equal(missing.error.code,-32602);
   const list=await c.rpc('tools/list',5,{_meta:meta});
+  assert.equal(list.result.cacheScope,'private');
+  assert.equal(list.result.ttlMs,0);
   assert.equal(list.result.tools[0].name,'orbital_pairing');
   assert.equal((await c.rpc('tools/list',6)).error.code,-32602);
   assert.equal((await c.rpc('tools/call',7,{...pairing,_meta:meta})).result.structuredContent.origin,origin);
+});
+
+test('hosted Studio requires an exact opt-in and a separate grant',async t=>{
+  const site='https://www.nebulaspacesystems.com';
+  for(const origin of [site+'/',site+':444',site+'.example.com',site.replace('https:','http:'),site.replace('www.','')])
+    await assert.rejects(startBridge({origin}),/local Studio origin/);
+  const local=await harness(t);
+  assert.equal((await local.post('/pair',local.code,{tools},{origin:site})).status,403);
+  const web=await harness(t,{origin:site});
+  assert.equal((await web.post('/pair',web.code,{tools})).status,403);
+  const response=await fetch(web.url+'/pair',{method:'OPTIONS',headers:{origin:site,
+    'access-control-request-method':'POST','access-control-request-private-network':'true'}});
+  assert.equal(response.headers.get('access-control-allow-origin'),site);
+  assert.equal(response.headers.get('access-control-allow-private-network'),'true');
+  assert.equal((await web.post('/pair','wrong',{tools},{origin:site})).status,401);
+  assert.equal((await web.post('/pair',web.code,{tools},{origin:site})).status,200);
 });
 
 test('only exact loopback origin and host accepted, preflight is narrow, no HTTP tool calls',async t=>{

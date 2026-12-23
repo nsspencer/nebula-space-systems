@@ -156,6 +156,10 @@ html:has(.orbit-view:not([hidden])) { overflow: hidden; }
 #orbit-map-toggle[aria-expanded='true'] { color: var(--gold); }
 .orbit-view-controls { display: flex; justify-content: end; align-items: center; gap: 17px; }
 .orbit-rates { display: flex; }
+#orbit-view:not(.globe-mode) #orbit-custom-rate {
+  margin-left: 6px; padding: 0 6px; min-height: 30px;
+  border-left: 1px solid #a4c6e04d; color: var(--gold);
+}
 .globe-mode .orbit-rates { border: 1px solid #a4c6e039; background: #040d1dcc; border-radius: 6px; overflow: hidden; }
 .globe-mode .orbit-rates button { justify-content: center; padding: 0 10px; min-height: 32px; }
 .globe-mode .orbit-rates button[aria-pressed=true] { background: #19263a; box-shadow: inset 0 -2px var(--gold); }

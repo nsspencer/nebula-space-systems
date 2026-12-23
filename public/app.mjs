@@ -1462,13 +1462,14 @@ function initializeProjects() {
       return projects;
     }).catch(error=>{loading=null;throw error;});
   }
-  const startStudio=async (example=false) => {
+  const startStudio=async (example=false,agent=false) => {
     try {
       const [,module] = await Promise.all([ensureProjects(),import('./studio.mjs')]);
       studio ??= module.createStudio({
         projects, timeNow, setPlaybackRate, playbackRate, flight:()=>flight,
+        ensureViewer:async()=>{flight??=await loadFlight();},
       });
-      await studio.open(example);
+      await studio.open(example,agent);
     } catch (error) { showFlightError(error.message); }
   };
   el('studio-open').addEventListener('click',()=>startStudio());
@@ -1527,7 +1528,11 @@ async function boot() {
     initialLink={metric,chart:metric==='outline'?'delay':metric,
       frequencyMHz:frequency>=.000001&&frequency<=1e9?frequency:2200};
   }
-  const showWorld = !film && !route.has('fly') && !route.has('wall') && route.get('view') !== 'sky';
+  // Let agents pair and calculate without allocating a WebGL Earth or
+  // downloading its textures. A Studio handoff initializes the normal viewer.
+  const agent = !film && route.get('mode')==='analysis' && route.get('tool')==='agent' &&
+    !route.has('studio') && !route.has('fly') && !route.has('wall');
+  const showWorld = !film && !agent && !route.has('fly') && !route.has('wall') && route.get('view') !== 'sky';
   // Load the renderer while the catalog worker parses its first batch.
   if (showWorld) void loadFlight().catch(() => {});
   await loadCatalog();
@@ -1536,7 +1541,7 @@ async function boot() {
   } else {
     const startStudio=initializeProjects();
     if (staticSite) {
-      // The initial paint uses a local snapshot. Refresh via the same gate
+      // The initial paint may use a cached snapshot. Refresh via the same gate
       // as the live host so an export never switches catalogs mid-frame.
       const check = () => { if (!document.hidden && !refresh) catalogUpdates.offer(0); };
       setTimeout(check,1500);
@@ -1560,7 +1565,9 @@ async function boot() {
     earthButton.disabled = el('open-world').disabled = false;
     const requested = route.get('fly');
     const shortcut = Array.from(shortcuts).find(item => item.dataset.flight === requested);
-    if (showWorld) {
+    if (agent) {
+      await startStudio(false,true);
+    } else if (showWorld) {
       await openEarth(['2d', 'map'].includes(route.get('view')));
       const mode=route.get('studio');
       const example=['device-test','integrated','meridian-flight','meridian-network',...Object.keys(annualExamples),'meridian-planning','pnt','meridian','radiation','polar-reference','systems','kestrel','sable','sable-selected','sable-system','aster-rf','atlantic','tidewatch','tidewatch-selected','tidewatch-advanced','tidewatch-fleet','tidewatch-fleet-study'].includes(mode)?mode:mode==='aurora';

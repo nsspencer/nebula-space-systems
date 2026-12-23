@@ -4,7 +4,23 @@ The [bridge](bridge.mjs) is a local MCP server launched by the client over stand
 
 **Privacy.** Choose a trusted local MCP client. A client can retain messages or forward them to its model provider. Even a read grant can reveal locations, object properties and measurement data in a copied project. Use a new empty scenario for a first trial. Only authorize private inputs for a client allowed to receive them. Local transport cannot enforce the client’s retention or downstream network policy.
 
-## Connect
+## Hosted Studio with Codex
+
+Open [AI session](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent) on the same computer as your local agent. This link delays 3D graphics until you open a project. You can also use **AI session** in an existing Studio tab. Use the exact `www` address.
+
+1. Expand **Set up Codex or another MCP client**. Save the [standalone bridge](https://www.nebulaspacesystems.com/nebula-mcp.mjs) to a permanent folder. Review it and compare its SHA-256 with the [release checksum](https://www.nebulaspacesystems.com/nebula-mcp.sha256). In PowerShell use `Get-FileHash .\nebula-mcp.mjs`. This checks the download against the site, without independently authenticating the publisher.
+2. With Node.js 22.18 or newer installed, register the bridge once using its actual absolute path.
+
+```sh
+codex mcp add nebula -- node "/absolute/path/to/nebula-mcp.mjs" --port 0
+```
+
+3. Start a fresh Codex session. Ask it to call `orbital_pairing`. Check the returned origin is `https://www.nebulaspacesystems.com`. Enter the port and code in Studio, choose access and connect. Allow local network access for this site if prompted. Keep the tab and agent session open.
+4. For a first test, grant read access to an empty workspace and ask “Call of_status and list available examples.” For a study, allow editing and running. Grant export only when needed. Try “Build the Look angle report example, preview the changes, commit them, run the report and summarize its samples.” Choose **Open copy in Studio** to review it. See the permissions and disconnect instructions below.
+
+The downloadable file includes public tool schemas. Replace it with the reviewed current download when updating. Remove the registration with `codex mcp remove nebula`. If using a repository checkout instead, substitute `bridge.mjs` and append `--origin https://www.nebulaspacesystems.com`. For a different stdio client use the same Node arguments. A cloud-only agent without a connection to your computer's loopback interface cannot pair this way. The website has no public MCP endpoint.
+
+## Local installation
 
 1. Start Nebula Space Systems normally and open [Studio on this computer](http://127.0.0.1:4173/?mode=analysis). This feature uses numeric loopback. The normal LAN viewer continues to work separately.
 2. Configure a **stdio** server in the MCP client. Use Node 22.18 or a compatible release. The server command is `node` and its first argument is the absolute path to `bridge.mjs`. The following example is for clients that use an `mcpServers` configuration object. A client with a different configuration format needs the same command and arguments.
@@ -87,7 +103,7 @@ The second link is a private loopback channel initiated by the tab. The listener
 | Option | Default | Use |
 | --- | --- | --- |
 | `--port` | 4174 | Use 0 for an available port, especially for multiple clients. |
-| `--origin` | `http://127.0.0.1:4173` | Exact local app origin, without path or trailing slash. Change the port if Studio uses another one. |
+| `--origin` | Checkout uses `http://127.0.0.1:4173`. Download uses `https://www.nebulaspacesystems.com`. | One exact origin per process. Only numeric HTTP loopback or the canonical HTTPS site is accepted. |
 | `--max-message-mib` | 32 | Byte budget for each incoming frame, each HTTP body and the aggregate of pending request frames. A result represented as both text and structured data can require more bytes from the MCP host. Request smaller pages where practical. |
 | `--max-pending` | 256 | Outstanding MCP call allowance. Wait for other calls after `BRIDGE_BUSY`. |
 | `--timeout-ms` | 300000 | Per-call response timeout. Host timeouts can be shorter. It does not limit the duration of a browser job. |

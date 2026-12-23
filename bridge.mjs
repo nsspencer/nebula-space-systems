@@ -8,6 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {automationTools} from './public/automation-tools.mjs';
 
+export const webOrigin='https://www.nebulaspacesystems.com';
+const defaultOrigin='http://127.0.0.1:4173';
 const address='127.0.0.1',pairTool={
   name:'orbital_pairing',
   description:'Get this local Nebula Space Systems bridge port, allowed Studio origin and pairing status. Before pairing, show the single-use code only to the local operator. They must connect and grant access in Studio. List tools again after pairing.',
@@ -72,12 +74,12 @@ function frameReader(limit,onMessage,onError){
 }
 
 export async function startBridge({
-  port=4174,origin='http://127.0.0.1:4173',maxMessageMiB=32,maxPending=256,timeoutMs=300000,
+  port=4174,origin=defaultOrigin,maxMessageMiB=32,maxPending=256,timeoutMs=300000,
   input=process.stdin,output=process.stdout,leaseMs=75000,pollMs=20000,codeMs=300000
 }={}){
   const originURL=new URL(origin);
-  if(originURL.origin!==origin||originURL.protocol!=='http:'||originURL.hostname!==address)
-    throw Error('Use the exact local Studio origin, for example http://127.0.0.1:4173');
+  if(origin!==webOrigin && (originURL.origin!==origin||originURL.protocol!=='http:'||originURL.hostname!==address))
+    throw Error('Use the exact local Studio origin or '+webOrigin);
   const maxBytes=maxMessageMiB*1024*1024;
   if(!Number.isInteger(port)||port<0||port>65535||![maxBytes,maxPending,timeoutMs,leaseMs,pollMs,codeMs].every(n=>Number.isSafeInteger(n)&&n>0)
     ||Math.max(timeoutMs,pollMs,leaseMs)>2147483647||pollMs>=leaseMs)throw Error('Invalid port, budget or time interval.');
@@ -173,7 +175,8 @@ export async function startBridge({
       if(typeof requested!=='string'||!jsonObject(meta[ns+'clientCapabilities']))
         return bad('Include protocolVersion and clientCapabilities in _meta.');
       if(requested!==latest)return error(id,-32022,'Unsupported protocol version',{supported,requested});
-      if(method==='server/discover')return success(request,{supportedVersions:supported,capabilities:{tools:{}},instructions});
+      if(method==='server/discover')return success(request,{supportedVersions:supported,capabilities:{tools:{}},instructions,
+        ttlMs:60000,cacheScope:'private'});
     }else if(method==='initialize'){
       if(version)return error(id,-32600,'Already initialized.');
       if(typeof params.protocolVersion!=='string'||!jsonObject(params.capabilities)||!jsonObject(params.clientInfo))
@@ -184,7 +187,7 @@ export async function startBridge({
     if(method==='ping')return success(request,{});
     if(method==='tools/list'){
       if(params.cursor!==undefined)return bad('All tools are returned in one page. Omit cursor.');
-      return success(request,{tools:[...(session?.tools??catalog).values()]});
+      return success(request,{tools:[...(session?.tools??catalog).values()],...(modern&&{ttlMs:0,cacheScope:'private'})});
     }
     if(method!=='tools/call')return error(id,-32601,'Method not found.');
     const {name,arguments:args={}}=params;
@@ -211,12 +214,14 @@ export async function startBridge({
     const deny=(status,error)=>respond(res,status,{error});
     const {headers,method,url}=req;
     if(closing||req.socket.remoteAddress!==address||headers.host!==address+':'+port||headers.origin!==origin)
-      return deny(403,'Only the configured loopback Studio origin may connect.');
+      return deny(403,'Only the configured Studio origin may connect.');
     res.setHeader('Access-Control-Allow-Origin',origin);
     res.setHeader('Vary','Origin');
     if(!paths.has(url))return deny(404,'Unknown endpoint.');
     if(method==='OPTIONS'){
       if(headers['access-control-request-method']!=='POST')return deny(405,'POST required.');
+      if(origin===webOrigin && headers['access-control-request-private-network']==='true')
+        res.setHeader('Access-Control-Allow-Private-Network','true');
       res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'300'});
       return res.end();
     }
@@ -298,7 +303,7 @@ if(import.meta.main??(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(
       maxPending:number('max-pending'),timeoutMs:number('timeout-ms')});
   }catch(e){
     process.stderr.write(e.code==='EADDRINUSE'?'Local bridge port in use. Set --port 0 for an available port.\n':
-      'Use node bridge.mjs [--port 4174] [--origin http://127.0.0.1:4173] [--max-message-mib 32] [--max-pending 256] [--timeout-ms 300000].\n');
+      'Use node bridge.mjs [--port 4174] [--origin '+defaultOrigin+'] [--max-message-mib 32] [--max-pending 256] [--timeout-ms 300000].\n');
     process.exitCode=1;
   }
 }

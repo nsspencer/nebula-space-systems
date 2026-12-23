@@ -40,9 +40,6 @@ function scan(name,bytes){
     scan(name.slice(0,-3),gunzipSync(bytes,{maxOutputLength:32*1024*1024}));
   }
   checkPublicFile(name,content);
-  // Local-only pairing dialog instructions, never a destination on Pages.
-  if(['automation-panel.mjs','automation-client.mjs'].includes(name))
-    content=content.replace('http://127.0.0.1:4173/?mode=analysis','');
   if(content&&/(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/|\.r2\.cloudflarestorage\.com|ORBIT_D1_TOKEN|CLOUDFLARE_API_TOKEN)/i.test(content))
     throw Error('Internal configuration in '+name);
 }
@@ -63,6 +60,8 @@ manifest.assets=releaseAssets;
 manifest.feedOrigin=feedOrigin;
 publicObserver(JSON.parse(await read('feeds/config.json')).observer);
 const credits=await read('credits.html');
+if((await read('nebula-mcp.sha256')).trim()!==hash(await readFile(join(root,'nebula-mcp.mjs')))+'  nebula-mcp.mjs')
+  throw Error('Standalone bridge checksum mismatch');
 const inspector=await read('inspect.html');
 if(!inspector.includes('<title>Project inspector · Nebula Space Systems</title>'))
   throw Error('Missing project inspector HTML page');
