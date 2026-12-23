@@ -1,4 +1,4 @@
-ORBITAL FIELD   /   LAUNCH SITES
+NEBULA SPACE SYSTEMS   /   LAUNCH SITES
 
 Open sites.geojson in a GIS or read it as a GeoJSON FeatureCollection.
 Each feature has an approximate WGS84 point [longitude, latitude] in degrees.
@@ -45,4 +45,4 @@ approximate project-area markers added outside the GCAT site table.
 https://www.gov.uk/government/publications/brochure-a-guide-to-the-uks-commercial-spaceports/a-guide-to-the-uks-commercial-spaceports
 https://www.aerovia.org/facilities/kulasekarapatnam-spaceport
 
-The original illustrative 3D miniatures were made for Orbital Field.
+The original illustrative 3D miniatures were made for Nebula Space Systems.

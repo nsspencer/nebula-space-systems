@@ -1,4 +1,4 @@
-# Orbital Field Studio
+# Nebula Space Systems Studio
 
 In Live, press **Ctrl+K** or **/** to find a satellite from Earth or the sky. **G** opens 3D Earth. **M** opens the 2D map from the globe and toggles the ground track during a ride. Choose **Analysis** to work in Studio. **Ctrl+K** now searches commands, objects, calculations, scripts and open tools. Choose **Live** to return.
 

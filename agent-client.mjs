@@ -120,7 +120,7 @@ export async function openAutomation({origin='http://127.0.0.1:4173',port=0}={})
     return reply.structuredContent??JSON.parse(reply.content[0].text);
   };
   try{
-    const info=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'Orbital Field agent client',version:'1'}});
+    const info=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'Nebula Space Systems agent client',version:'1'}});
     send('notifications/initialized',{});
     return {info,call,tools:async()=> (await rpc('tools/list')).tools,pairing:()=>call('orbital_pairing'),close};
   }catch(error){close();throw error}

@@ -1,4 +1,4 @@
-name: Orbital Field production checks
+name: Nebula Space Systems production checks
 on:
   push:
     branches: [main]

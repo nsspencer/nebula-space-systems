@@ -1,10 +1,10 @@
-# Orbital Field and STK · 17 December 2026
+# Nebula Space Systems and STK · 17 December 2026
 
 **Decision.** Use the current Studio for reproducible early mission trades, comparative engineering analyses and independent checks inside documented regimes. Keep an independent reference process for operational orbit delivery, instrument performance claims and design margins governed by uncertain environmental inputs. The strongest evidence here is the ability to trace a choice from authored inputs through computation to a result, then replay it in another browser session. A plotted line alone provides little evidence of accuracy.
 
 [Original 30 requirements](output/Product-audit/backlog.csv) · [Implementation ledger](ROADMAP.md) · [Acceptance by rank](output/Release/Acceptance.md) · [GUI missions](MISSION-MATRIX.md) · [Compute boundary](output/Release/Client-side.md)
 
-This assessment compares exercised Orbital Field workflows with publicly documented STK capabilities. Several reference workflows require additional STK products or licenses. The comparisons below describe capability and interaction patterns. This machine had no available STK installation, so there is no numerical STK comparison or timed usability comparison. [GMAT](GMAT-CHECKS.md), [Orekit](MODEL-ACCURACY.md), [archived ephemerides](output/Orbit-forecast/Readme.md) and [station measurements](TRACKING-LAGEOS.md) provide different kinds of independent evidence.
+This assessment compares exercised Nebula Space Systems workflows with publicly documented STK capabilities. Several reference workflows require additional STK products or licenses. The comparisons below describe capability and interaction patterns. This machine had no available STK installation, so there is no numerical STK comparison or timed usability comparison. [GMAT](GMAT-CHECKS.md), [Orekit](MODEL-ACCURACY.md), [archived ephemerides](output/Orbit-forecast/Readme.md) and [station measurements](TRACKING-LAGEOS.md) provide different kinds of independent evidence.
 
 ## Automation and Workbench reassessment
 
@@ -33,7 +33,7 @@ Use the [local release review](output/Automation/Review.html) for the exact test
 
 ## What an analyst can do now
 
-| Decision or task | Evidence in Orbital Field | Remaining gap against the documented workflow |
+| Decision or task | Evidence in Nebula Space Systems | Remaining gap against the documented workflow |
 |---|---|---|
 | Identify what changes when moving an antenna | Inspect references, upstream inputs, consumers and frozen results in the object tree. [Installation tests](tests/installed-equipment.test.mjs) exercise a clock and receiver. | [STK Object Browser](https://help.agi.com/stk/Content/gettingstarted/GetStart_ObjectBrowser.htm) and [window management](https://help.agi.com/stk/content/gettingstarted/Docking.htm) provide a useful benchmark for object context and tool focus. Studio still mixes specialist editors and generic properties. Detaching a window depends on browser permissions. |
 | Build a derived measurement without new application code | [Quantity explorer](RESULT-PROVIDERS.md) combines delay, clock uncertainty and an access restriction. Use the result as a threshold, plot, map input and objective. Original values, units and provenance can travel with a frozen numeric column. | [STK Workbench](https://help.agi.com/stk/content/analysisWorkbench.htm) brings geometry, time, calculation and spatial components together. [Open study channels](RESULT-PROVIDERS.md#open-study-results) now bind directly to reports, with explicit publication for additional table columns. Tabular samples do not preserve a live dependence on a specialized solver. Frame, field and interval operations have narrower supported domains. |

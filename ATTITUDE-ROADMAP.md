@@ -1,4 +1,4 @@
-# Orbital Field spacecraft attitude program
+# Nebula Space Systems spacecraft attitude program
 
 Status is active. An item stays open until implementation, scenario persistence, the GUI, script access, tests and the specified evidence agree. Rerun the listed tests after each relevant change. Update this file with test outcomes and remaining gaps. Never infer acceptance from the number of passing tests.
 

@@ -1,10 +1,10 @@
-# Orbital Field
+# Nebula Space Systems
 
 [Explore Earth](http://127.0.0.1:4173/) · [See the sky](http://127.0.0.1:4173/?view=sky) · [Create a mission](http://127.0.0.1:4173/?mode=analysis) · [Try Aurora](http://127.0.0.1:4173/?studio=aurora)
 
 [Meridian flight](http://127.0.0.1:4173/?studio=meridian-flight) · [Shared stations](http://127.0.0.1:4173/?studio=meridian-network) · [Reference](http://127.0.0.1:4173/?studio=integrated) · [Mission engineering guide](MISSION-ENGINEERING.md) · [Twelve-phase checklist](MERIDIAN-SYSTEMS.md)
 
-Orbital Field started as moving wall art showing the satellites above one house. It now lets you look up at an actual pass, follow a satellite around the world and design a hypothetical mission to see what it could accomplish. Its two workspaces answer different questions. Live Explorer estimates what is happening now. Studio runs an experiment whose inputs you can save and repeat.
+Nebula Space Systems started as moving wall art showing the satellites above one house. It now lets you look up at an actual pass, follow a satellite around the world and design a hypothetical mission to see what it could accomplish. Its two workspaces answer different questions. Live Explorer estimates what is happening now. Studio runs an experiment whose inputs you can save and repeat.
 
 To get oriented in the app, open the [interactive Studio guide](http://127.0.0.1:4173/?studio=aurora&tool=guide). Press **Ctrl+K** to find an object or command by name. The **?** in a tool header opens the related guide.
 

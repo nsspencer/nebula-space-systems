@@ -3,7 +3,7 @@
 #startup { display:none }
 .starting #startup {
   position:fixed; inset:0; z-index:20; background:radial-gradient(ellipse at center,#101f32,#02060d 75%);
-  display:grid; justify-items:center; align-content:center; gap:16px; font:400 40px var(--serif)
+  display:grid; justify-items:center; align-content:center; gap:16px; font:400 min(9vw,40px) var(--serif)
 }
 .starting .plate, body:has(.orbit-view.globe-mode:not([hidden]):not([data-phase="returning"])) .plate { visibility:hidden }
 body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }

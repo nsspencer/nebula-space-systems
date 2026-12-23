@@ -44,7 +44,7 @@ try{
     const saved=await download(name,()=>page.locator('#se-download').click());
     await page.locator('#se-close').click();
     const {metadata,rows}=fmt==='json'?JSON.parse(saved):{
-      metadata:JSON.parse(saved.split('\n')[0].replace(/^\uFEFF?# Orbital Field /,'')),rows:saved.trim().split('\n').slice(2)};
+      metadata:JSON.parse(saved.split('\n')[0].replace(/^\uFEFF?# Nebula Space Systems /,'')),rows:saved.trim().split('\n').slice(2)};
     assert.equal(metadata.run.source,'@engineering'+source);
     assert.ok(metadata.run.revision);
     const item={name,revision:metadata.run.revision,state:metadata.run.state,source:metadata.run.source,rows:rows.length};

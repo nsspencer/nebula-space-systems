@@ -72,7 +72,7 @@ try{
     const [download]=await Promise.all([page.waitForEvent('download'),accessButton('CSV')]);
     const csv=await readFile(await download.path(),'utf8');
     const [meta,...lines]=csv.trim().split(/\r?\n/);
-    const {run:manifest}=JSON.parse(meta.replace(/^\uFEFF?# Orbital Field /,''));
+    const {run:manifest}=JSON.parse(meta.replace(/^\uFEFF?# Nebula Space Systems /,''));
     assert.equal(manifest.revision,run.run.revision);
     assert.equal(manifest.source,id);
     const rows=parse(lines.join('\n'),{columns:true});

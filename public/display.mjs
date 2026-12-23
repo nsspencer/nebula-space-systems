@@ -204,7 +204,7 @@ export function movieHeader(width,height,fps,frames){
   const header=e(0x1a45dfa3,e(0x4286,uint(1)),e(0x42f7,uint(1)),e(0x42f2,uint(4)),e(0x42f3,uint(8)),
     e(0x4282,'webm'),e(0x4287,uint(2)),e(0x4285,uint(2)));
   // One microsecond per tick. Each cluster starts at its own absolute timestamp.
-  const info=e(0x1549a966,e(0x2ad7b1,uint(1000)),e(0x4d80,'Orbital Field'),e(0x5741,'Orbital Field'),e(0x4489,floating(frames*1e6/fps)));
+  const info=e(0x1549a966,e(0x2ad7b1,uint(1000)),e(0x4d80,'Nebula Space Systems'),e(0x5741,'Nebula Space Systems'),e(0x4489,floating(frames*1e6/fps)));
   const video=e(0xe0,e(0xb0,uint(width)),e(0xba,uint(height)));
   const tracks=e(0x1654ae6b,e(0xae,e(0xd7,uint(1)),e(0x73c5,uint(1)),e(0x83,uint(1)),e(0x86,'V_VP8'),e(0x23e383,uint(Math.round(1e9/fps))),video));
   return new Blob([header,uint(0x18538067),Uint8Array.of(1,255,255,255,255,255,255,255),info,tracks]);

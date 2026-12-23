@@ -1,4 +1,4 @@
-# Orbital Field for analysts and AI clients
+# Nebula Space Systems for analysts and AI clients
 
 Version 1 • Workspaces, workers and data live in the browser. Begin with an empty, disposable workspace. Use a real mission only when its owner has authorized sharing that data with your client and its model provider. Keep private exports on the authorized machine. Never place pairing codes in transcripts, scripts or evidence.
 

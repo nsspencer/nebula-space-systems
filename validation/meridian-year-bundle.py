@@ -41,7 +41,7 @@ with ZipFile(target,'x',compression=ZIP_DEFLATED,compresslevel=5) as z:
         hashes.append(sha256(content).hexdigest()+'  '+name)
         z.writestr(name,content)
     z.writestr('SHA256SUMS.txt','\n'.join(hashes)+'\n')
-    z.writestr('START-HERE.txt','Open output/Meridian-Year/Meridian-Year.html in a browser. The charts work offline.\r\nSee ENGINEERING-YEAR.md for Studio instructions and output/Meridian-Year/README.md for assumptions.\r\nThe code files document this study. Running new scenarios requires the full Orbital Field installation.\r\n')
+    z.writestr('START-HERE.txt','Open output/Meridian-Year/Meridian-Year.html in a browser. The charts work offline.\r\nSee ENGINEERING-YEAR.md for Studio instructions and output/Meridian-Year/README.md for assumptions.\r\nThe code files document this study. Running new scenarios requires the full Nebula Space Systems installation.\r\n')
 with ZipFile(target,'r') as z:
     assert z.testzip() is None
     print(target,len(z.namelist()),target.stat().st_size,sha256(target.read_bytes()).hexdigest())

@@ -11,7 +11,7 @@ function openSurface(ctx,title,kind,closing){
     const {el,btn}=ctx,d=popup.document;
     popup.opener=null;
     d.documentElement.lang=document.documentElement.lang||'en';
-    d.title=title+' · Orbital Field';
+    d.title=title+' · Nebula Space Systems';
     // Apply the opener's already-loaded presentation rules before measuring
     // the first frame. about:blank has no useful URL for relative font paths.
     const base=d.createElement('base');base.href=location.href;d.head.append(base);
@@ -117,7 +117,7 @@ export function monitorWindows(ctx,{docs,active,select,load,snapshot}){
     s.clock.textContent='Waiting for frame';s.second=null;
     s.frame=()=>syncOne(s,p.renderedTime);
     s.rename=name=>{
-      s.title=name;s.d.title=name+' · Orbital Field';list();
+      s.title=name;s.d.title=name+' · Nebula Space Systems';list();
     };
     s.release=()=>ctx.monitorScenes.attach(p,null);
     try{
@@ -160,7 +160,7 @@ export function monitorWindows(ctx,{docs,active,select,load,snapshot}){
       s.raw=d.raw;
       const frozen=d.spec.snapshot&&snapshot(d.spec.snapshot);
       const graph=frozen?{items:new Map([[frozen.source,frozen.definition]]),objects:new Map()}:ctx.graph;
-      s.title=d.title;s.d.title=d.title+' · Orbital Field';
+      s.title=d.title;s.d.title=d.title+' · Nebula Space Systems';
       const seek=t=>{
         if(t<ctx.project.start||t>ctx.project.end)return feedback('This sample falls outside the current scenario.');
         ctx.seek(t);

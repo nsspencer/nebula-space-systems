@@ -174,7 +174,7 @@ const meta={unit:'W',source:'Synthetic calibration',revision:'v1',frame:'Scalar'
 const watts=insert('provider','power',{name:'Power',kind:'series',...meta,samples:[[epoch,20],[epoch+60000,40]],interpolation:'linear'});
 const oem=`CCSDS_OEM_VERS = 2.0
 CREATION_DATE = 2026-12-15T00:00:00
-ORIGINATOR = Orbital Field
+ORIGINATOR = Nebula Space Systems
 META_START
 OBJECT_NAME = Example
 OBJECT_ID = 2026-999A

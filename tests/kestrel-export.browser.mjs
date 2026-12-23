@@ -93,7 +93,7 @@ try{
   });
   console.log(times.slice(0,207));
   const [comment,...events]=times.replace(/^\uFEFF/,'').trim().split('\n');
-  const eventRun=JSON.parse(comment.replace(/^# Orbital Field /,'')).run;
+  const eventRun=JSON.parse(comment.replace(/^# Nebula Space Systems /,'')).run;
   assert.equal(eventRun.domain,'timeline');
   assert.ok(JSON.parse(eventRun.inputs).lanes.every(l=>l.sig&&l.eventStep));
   assert.equal(events.length,4);
@@ -149,7 +149,7 @@ try{
     await l('#dt-disk').click();
     await l(tools+' .sd-notice').filter({hasText:'Exported 1,443 rows'}).waitFor({timeout:45000});
     const saved=await diskText(metadata.run.revision),split=saved.indexOf('\r\n');
-    assert.equal(JSON.parse(saved.slice(0,split).replace(/^# Orbital Field /,'')).run.revision,metadata.run.revision);
+    assert.equal(JSON.parse(saved.slice(0,split).replace(/^# Nebula Space Systems /,'')).run.revision,metadata.run.revision);
     const rows=table(saved.slice(split+2));
     assert.equal(rows.length,history.length);
     diskRows=rows.length;
@@ -166,7 +166,7 @@ try{
   const [stream]=await Promise.all([page.waitForEvent('download',{timeout:180000}),l('#dt-stream').click()]);
   const csv=await readFile(await stream.path(),'utf8');
   const first=csv.indexOf('\r\n');
-  const source=JSON.parse(csv.slice(0,first).replace(/^# Orbital Field /,'')).run;
+  const source=JSON.parse(csv.slice(0,first).replace(/^# Nebula Space Systems /,'')).run;
   assert.equal(source.domain,'rf-history');
   assert.equal(JSON.parse(source.inputs).step,14);
   assert.notEqual(source.revision,metadata.run.revision);

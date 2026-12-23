@@ -1,4 +1,4 @@
-# Orbital Field release checks
+# Nebula Space Systems release checks
 
 Run from the installation directory with the existing npm dependencies, Node 22 and a local Chrome, Edge or Chromium installation. Set `CHROME_PATH` to the executable if discovery fails. The gate uses fresh headless profiles and ephemeral offline loopback servers. Leave the LAN service running.
 

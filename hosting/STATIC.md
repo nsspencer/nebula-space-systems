@@ -1,4 +1,4 @@
-# Static Orbital Field
+# Static Nebula Space Systems
 
 Use this build for a dedicated HTTPS site with no running application server. Use [the Node installation](README.md) for shared feed ingestion, the LAN tile proxy, offline caches or trusted local element pushes. The source checkout and both output directories can coexist.
 

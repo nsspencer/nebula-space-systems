@@ -1,4 +1,4 @@
-# Orbital Field · Application cohesion
+# Nebula Space Systems · Application cohesion
 
 [Operator guide and scripting examples](COHESION-GUIDE.md) · [Studio](STUDIO.md) · [Screenshots and regression logs](output/Cohesion) · [Scope](COHESION-GOAL.txt)
 

@@ -53,7 +53,7 @@ try{
   await button('Export table…').click();
   await page.locator('#studio-export [name=format]').selectOption('csv');
   const csv=await save('validation.csv',page.locator('#se-download'));
-  const metadata=JSON.parse(csv.split('\n')[0].replace(/^\uFEFF?# Orbital Field /,''));
+  const metadata=JSON.parse(csv.split('\n')[0].replace(/^\uFEFF?# Nebula Space Systems /,''));
   assert.equal(metadata.run.revision,result.run.revision);
   assert.equal(metadata.run.state,'frozen');
   assert.match(csv,/Signed X/);assert.match(csv,/Lunar orientation/);

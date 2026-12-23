@@ -196,7 +196,7 @@ tool('of_draft','read','Inspect the parameters.draft supplied by a private Recov
     properties:{title:{type:'string'},kind:{type:'string'},data:{}},required:['title','kind'],additionalProperties:false}}},
     required:['version','updated','editors'],additionalProperties:false},index:int(0,'Editor position'),...pagination
 },['draft']);
-tool('of_import','write','Open a scenario exported by of_export in the isolated workspace, with a fresh identity.',{revision,text:string('Orbital Field scenario JSON'),transfer:string('Completed project upload ID')},['revision']);
+tool('of_import','write','Open a scenario exported by of_export in the isolated workspace, with a fresh identity.',{revision,text:string('Nebula Space Systems scenario JSON'),transfer:string('Completed project upload ID')},['revision']);
 export const automationTools=()=>structuredClone(tools);
 export function definition(name){return tools.find(t=>t.name===name)}
 export function problem(code,message,path='',hint='Check of_catalog and correct the indicated field.'){

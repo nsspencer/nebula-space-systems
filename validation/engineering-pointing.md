@@ -2,7 +2,7 @@
 
 [Setup and scripts](../ATTITUDE-GUIDE.md#engineering-pointing) · [Node checks](../tests/engineering-pointing.test.mjs) · [Results](../output/Attitude-program/engineering/focus.tap)
 
-These are design objectives in Orbital Field. The [official STK profile definitions](https://help.agi.com/stk/Content/stk/referenceframesvehicle.htm) provide context for spacecraft alignment, constraints and velocity references. This comparison evaluates our own engineering laws and equations. It does not certify STK equivalence.
+These are design objectives in Nebula Space Systems. The [official STK profile definitions](https://help.agi.com/stk/Content/stk/referenceframesvehicle.htm) provide context for spacecraft alignment, constraints and velocity references. This comparison evaluates our own engineering laws and equations. It does not certify STK equivalence.
 
 ## Mathematical checks
 

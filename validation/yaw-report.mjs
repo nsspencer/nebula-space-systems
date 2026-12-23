@@ -23,17 +23,17 @@ for(const [id,{p,kind,samples}] of Object.entries(replay)){
 }
 const page=String.raw`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Navigation yaw • Orbital Field</title>
+<title>Navigation yaw • Nebula Space Systems</title>
 <style>
 *{box-sizing:border-box}body{background:#071321;color:#ebf2f8;font:16px/1.55 system-ui;margin:0}main{width:min(1080px,94%);margin:5vh auto}small,dt{color:#8da6bf;font:13px/1.6 monospace;letter-spacing:.05em}h1{font:clamp(32px,5vw,56px)/1.16 Georgia;margin:14px 0}p{color:#b3c9dc;max-width:85ch}header,footer{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}select,button{font:inherit;background:#132439;color:white;border:1px solid #46647f;border-radius:7px;padding:10px;max-width:100%}button{cursor:pointer}button:hover{background:#243c54}article{background:#0a1a2b;padding:2.5%;border:1px solid #263950;border-radius:12px;margin-top:22px}svg{width:100%;overflow:visible;touch-action:pan-y;display:block;cursor:crosshair}svg text{font:14px monospace;fill:#9eb6cc}dl{display:flex;gap:20px 40px;flex-wrap:wrap;margin:10px 0 24px}dd{margin:2px 0;font:19px monospace}b{font-weight:550}.app{color:#71e4d8}.ref{color:#efbe7c}.err{color:#ff8d82}a{color:#91d9ff}footer{font-size:14px}#note{margin-bottom:0}select:focus-visible,svg:focus-visible,button:focus-visible{outline:2px solid #70e2da}
 </style>
 <main>
-<small>ORBITAL FIELD　 /　 ATTITUDE VALIDATION　　 23 MAR 2024</small>
+<small>NEBULA SPACE SYSTEMS　 /　 ATTITUDE VALIDATION　　 23 MAR 2024</small>
 <h1>Navigation yaw through a turn</h1>
-<p>Compare Orbital Field with CODE’s modeled spacecraft attitude around the largest difference in each replay. Select a satellite, then move over the plot or use the arrow keys to inspect a sample.</p>
+<p>Compare Nebula Space Systems with CODE’s modeled spacecraft attitude around the largest difference in each replay. Select a satellite, then move over the plot or use the arrow keys to inspect a sample.</p>
 <header><select id="pick" aria-label="Satellite"></select><button id="peak">Go to largest difference</button></header>
 <article>
-<dl><div><dt>UTC</dt><dd id="time"></dd></div><div><dt>ORBITAL FIELD</dt><dd class="app" id="app"></dd></div><div><dt>CODE</dt><dd class="ref" id="ref"></dd></div><div><dt>X AXIS ERROR</dt><dd class="err" id="error"></dd></div><div><dt>SOLAR BETA</dt><dd id="beta"></dd></div></dl>
+<dl><div><dt>UTC</dt><dd id="time"></dd></div><div><dt>NEBULA SPACE SYSTEMS</dt><dd class="app" id="app"></dd></div><div><dt>CODE</dt><dd class="ref" id="ref"></dd></div><div><dt>X AXIS ERROR</dt><dd class="err" id="error"></dd></div><div><dt>SOLAR BETA</dt><dd id="beta"></dd></div></dl>
 <svg id="plot" viewBox="0 0 990 442" role="slider" aria-label="Inspect UTC sample" aria-valuemin="0" tabindex="0"></svg>
 <footer><span id="state"></span><small>Time in UTC　 /　 Angles in degrees</small></footer>
 <p id="note"></p></article>

@@ -16,7 +16,7 @@ export function comparisonTool(){
       signals:choice('none','links','measurements','both'),
       files:{type:'array',minItems:2,maxItems:2,items:file},
       toleranceKm:{type:'number',minimum:0,description:'Maximum position mismatch for paired ephemerides.'},
-      allowUnbound:{type:'boolean',description:'Allow legacy files lacking Orbital Field trajectory metadata. Their provenance stays unverified.'},
+      allowUnbound:{type:'boolean',description:'Allow legacy files lacking Nebula Space Systems trajectory metadata. Their provenance stays unverified.'},
       arc:object({step:number,offset:number,duration:number}),
       job:text('Original completed comparison, pair or deck job ID.'),table:text('Table ID from the job inventory.')
     },['mode'])};
@@ -134,8 +134,8 @@ async function irene(job,source,files,problem,store){
   job.stage='Checking AE9 and AP9 against the trajectory';
   const toleranceKm=a.toleranceKm??prior?.toleranceKm??.1;
   const {spectrum:data}=await exchange(job,'radiation-worker.mjs',{...payload,settings:{toleranceKm},pair:files},problem);
-  if(!data.binding&&!a.allowUnbound)throw problem('UNBOUND_PAIR','No Orbital Field trajectory metadata in these products.','files',
-    'Choose the matching Orbital Field output files. For a deliberate unverified spectrum study, set allowUnbound to true.');
+  if(!data.binding&&!a.allowUnbound)throw problem('UNBOUND_PAIR','No Nebula Space Systems trajectory metadata in these products.','files',
+    'Choose the matching Nebula Space Systems output files. For a deliberate unverified spectrum study, set allowUnbound to true.');
   const spec=pairSettings(prior,data,toleranceKm,normalizeRadiation);
   if(spec.binding)checkBinding(p,record,spec);
   radiationInterval(p,spec);shieldPlan(spec);

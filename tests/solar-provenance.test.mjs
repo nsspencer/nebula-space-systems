@@ -79,6 +79,28 @@ test('opening legacy projects updates live definitions while leaving frozen inpu
   assert.deepEqual(saved.workspace.desk.frozen,[frozen]);
 });
 
+test('the previous v2 name still verifies source identities and preserves frozen reports',()=>{
+  const previous='Orbital Field · geometric access and solar disc overlap v2';
+  const scenario=JSON.parse(exportScenario(createScenario(inputs),full));
+  assert.match(scenario.project.provenance.analysis,/^Nebula Space Systems · /);
+  scenario.project.provenance.analysis=previous;
+  const imported=importScenario(JSON.stringify(scenario));
+  assert.match(imported.provenance.analysis,/^Nebula Space Systems · /);
+  scenario.project.provenance.sources[0].provider='other';
+  assert.throws(()=>importScenario(JSON.stringify(scenario)),/provenance/);
+
+  const report=createReport('Archive',inputs,computeCoverage(inputs,satellite));
+  const data=JSON.parse(exportReport(report,full));
+  assert.match(data.report.result.provenance.coverage,/^Nebula Space Systems · /);
+  data.report.provenance.analysis=previous;
+  data.report.result.provenance.analysis=previous;
+  assert.throws(()=>importReport(JSON.stringify(data)),/version/);
+  data.report.result.provenance.coverage='Orbital Field · coverage v1';
+  const archived=importReport(JSON.stringify(data));
+  assert.deepEqual(archived.result.provenance,data.report.result.provenance);
+  assert.deepEqual(archived.provenance,data.report.provenance);
+});
+
 test('fresh coverage reports record the model and all propagators in their inputs', () => {
   const report = createReport('Fresh',inputs,computeCoverage(inputs,satellite));
   const copy = importReport(exportReport(report,full));

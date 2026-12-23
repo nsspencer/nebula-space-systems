@@ -14,7 +14,7 @@ export function validationExport(r,policy,baseline){
     errors:r.errors,cancelled:r.cancelled,activePolicy:policy,comparison
   },baseline?['@validation:'+baseline.id]:[],{clock:'Browser execution UTC',gateAtRun:r.status});
   return {runId:r.id,startedUTC:new Date(r.started).toISOString(),gateAtRun:r.status,configuration:r.config,
-    referenceSHA256:r.reference,engine:'Orbital Field · client worker',files:r.sources,activePolicy:policy,baseline:baseline?.id??null,
+    referenceSHA256:r.reference,engine:'Nebula Space Systems · client worker',files:r.sources,activePolicy:policy,baseline:baseline?.id??null,
     run:{...run,state:r.status&&r.status!=='missing'?'frozen':'unavailable'}};
 }
 

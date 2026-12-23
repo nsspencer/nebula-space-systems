@@ -576,7 +576,7 @@ export function* orbitExportBlocks(project,id,options,library,format='OEM'){
     return;
   }
   const lines=orbitFileLines([{type:'OEM',name:record[1],frame,start,end,rows:states()}],{created,objectId,comments:[
-    'Orbital Field revision '+metadata.run.revision,'Scenario epoch UTC '+new Date(metadata.run.epoch).toISOString(),
+    'Nebula Space Systems revision '+metadata.run.revision,'Scenario epoch UTC '+new Date(metadata.run.epoch).toISOString(),
     'Trajectory epoch UTC '+new Date(record[2]).toISOString()+'; maximum step '+stepSeconds+' s; samples '+samples,
     'Source record SHA-256 '+JSON.parse(metadata.run.inputs).recordSha256,...frameSummary(metadata.output).split(' · ')]});
   let rows=[];

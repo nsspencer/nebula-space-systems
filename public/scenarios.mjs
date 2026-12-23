@@ -10,7 +10,7 @@ import {normalizeObjectTemplates} from './object-templates.mjs';
 import {catalogReceipts} from './catalog-freeze.mjs';
 
 const DAY = 86400000;
-import {FORMAT,readEnvelope,newId,snapshot,SCENARIO_VERSION,SCENARIO_PROVENANCE,LEGACY_SCENARIO_PROVENANCE,summarizeProviders,validateTle,isAdvancedV1} from './scenario-contract.mjs';
+import {FORMAT,readEnvelope,newId,snapshot,SCENARIO_VERSION,SCENARIO_PROVENANCE,LEGACY_SCENARIO_PROVENANCE,PREVIOUS_ANALYSIS,summarizeProviders,validateTle,isAdvancedV1} from './scenario-contract.mjs';
 export {newId,snapshot,SCENARIO_VERSION,SCENARIO_PROVENANCE,LEGACY_SCENARIO_PROVENANCE,summarizeProviders,validateTle,isAdvancedV1};
 
 function scenarioProvenance(records) {
@@ -148,7 +148,8 @@ export function validateScenario(value) {
     const legacy = value.provenance.analysis === LEGACY_SCENARIO_PROVENANCE.analysis;
     const model = legacy ? LEGACY_SCENARIO_PROVENANCE : SCENARIO_PROVENANCE;
     check((!legacy || !Object.hasOwn(value.provenance,'solarModel')) &&
-      Object.entries(model).every(([key, expected]) => (!legacy && (key === 'propagator'||key === 'earthFixed')) || value.provenance[key] === expected),
+      Object.entries(model).every(([key, expected]) => (!legacy && (key === 'propagator'||key === 'earthFixed')) ||
+        (key === 'analysis' && value.provenance.analysis === PREVIOUS_ANALYSIS) || value.provenance[key] === expected),
       'This scenario requires a different calculation version.');
   }
   if (value.updatedAt != null) project.updatedAt = utc(value.updatedAt);
@@ -225,7 +226,7 @@ function envelope(project) {
 function unpack(data) {
   const project=validateScenario(readEnvelope(data));
   const { analysis, propagator, sources, earthFixed } = data.project.provenance;
-  if (analysis === SCENARIO_PROVENANCE.analysis) {
+  if (analysis === SCENARIO_PROVENANCE.analysis || analysis === PREVIOUS_ANALYSIS) {
     // Earlier editable files always said GMST, even for pinned EOP.
     check(earthFixed===SCENARIO_PROVENANCE.earthFixed||earthFixed===project.provenance.earthFixed,
       'Scenario Earth orientation and provenance do not match.');
@@ -279,7 +280,7 @@ function database({ name = 'orbital-field-scenarios', store = 'projects', keyPat
     request.onerror = () => reject(request.error);
     request.onblocked = () => {
       blocked = true;
-      reject(new Error('Close other Orbital Field tabs and try again.'));
+      reject(new Error('Close other Nebula Space Systems tabs and try again.'));
     };
     request.onsuccess = () => {
       const db = request.result;

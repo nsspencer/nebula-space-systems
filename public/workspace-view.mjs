@@ -519,7 +519,7 @@ const themeFormat='orbital-field-markers/1';
 const isDict=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function parseTheme(data,sections){
   if(typeof data==='string')data=JSON.parse(data);
-  check(data?.format===themeFormat&&typeof data.name==='string'&&data.name.trim()&&Array.isArray(data.views),'Choose an Orbital Field marker theme.');
+  check(data?.format===themeFormat&&typeof data.name==='string'&&data.name.trim()&&Array.isArray(data.views),'Choose a Nebula Space Systems marker theme.');
   checkParts(data.sections,Object.keys(themeSections));sections??=data.sections;
   checkParts(sections,data.sections);
   const theme={format:themeFormat,name:data.name.trim(),sections:[...sections],views:[]};
@@ -2327,7 +2327,7 @@ export function createDisplayPreset(name,view,sections,graph){
 export function parseDisplayPreset(data){
   if(typeof data==='string')data=JSON.parse(data);
   if(data?.format!==presetFormat||!data.display||typeof data.display!=='object'||Array.isArray(data.display))
-    throw Error('Choose an Orbital Field display preset JSON file.');
+    throw Error('Choose a Nebula Space Systems display preset JSON file.');
   checkParts(data.sections);
   const allowed=new Set(data.sections.flatMap(k=>sectionFields[k]));
   for(const k of Object.keys(data.display))if(!allowed.has(k))throw Error('Unexpected preset setting '+k+'.');

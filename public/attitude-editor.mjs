@@ -47,7 +47,7 @@ export function attitudeEditor(ctx,parent,prior,owner,kind){
         comments:origin?['Imported '+frameSummary(origin)]:[]});
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-      link.download=record[0]+'-'+text.match(/COMMENT Orbital Field revision (\w+)/)[1]+'.aem';
+      link.download=record[0]+'-'+text.match(/COMMENT Nebula Space Systems revision (\w+)/)[1]+'.aem';
       link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
     }catch(e){summary.textContent=e.message;}
   };

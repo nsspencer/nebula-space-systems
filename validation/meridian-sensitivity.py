@@ -5,7 +5,7 @@ The dense ephemeris is independently integrated by Orekit. Search 60 s
 intervals for bracketing and grazing events, solve event times on cubic
 interpolants of 5 s Orekit samples, then verify all 24 probe histories
 against the separate TopocentricFrame roots evaluated directly in Orekit.
-Nothing computed by Orbital Field enters the event search.
+Nothing computed by Nebula Space Systems enters the event search.
 """
 import json
 from pathlib import Path

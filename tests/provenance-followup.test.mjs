@@ -40,7 +40,7 @@ test('an empty data selection retains headers and run identity across all five t
   const save=format=>serializeExport([['Time','Elevation']],{format,metadata:{run},includeMeta:true});
   for(const format of ['csv','tsv','txt']){
     const [header,headings,...blank]=save(format).trim().split('\r\n');
-    assert.deepEqual(JSON.parse(header.replace(/^# Orbital Field /,'')),{run});
+    assert.deepEqual(JSON.parse(header.replace(/^# Nebula Space Systems /,'')),{run});
     assert.match(headings,/Time.*Elevation/);
     assert.equal(blank.length,0);
   }

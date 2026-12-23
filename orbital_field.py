@@ -1,4 +1,4 @@
-"""Local Python interface to the Orbital Field mission analysis engine.
+"""Local Python interface to the Nebula Space Systems mission analysis engine.
 
 Use a Studio as a context manager. It owns one local Node child and one
 selected scenario. Only JSON data and numerical callback results cross pipes.
@@ -87,7 +87,7 @@ class Studio:
     def _read(self):
         line = self._process.stdout.readline()
         if not line:
-            raise RuntimeError("Orbital Field stopped responding. Check Node and project dependencies.")
+            raise RuntimeError("Nebula Space Systems stopped responding. Check Node and project dependencies.")
         return json.loads(line)
 
     def _call(self, op, *, callback=None, **data):

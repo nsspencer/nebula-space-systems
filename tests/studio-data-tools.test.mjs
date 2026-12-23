@@ -66,7 +66,7 @@ test('streamed history bounds CSV blocks and preserves provenance and the final 
   const p=rfLab(),[path]=rfPaths(p),t=(p.start+p.end)/2;
   const parts=[...radioCSV({revision:'rev'},[path],t,t+1024,1,lib)];
   assert.equal(parts.length,4);
-  assert.equal(JSON.parse(parts[0].split('\r\n')[0].replace(/^# Orbital Field /,'')).run.revision,'rev');
+  assert.equal(JSON.parse(parts[0].split('\r\n')[0].replace(/^# Nebula Space Systems /,'')).run.revision,'rev');
   assert.deepEqual(parts.slice(1).map(text=>text.split('\r\n').length-1),[512,512,1]);
   assert.ok(parts.at(-1).startsWith(new Date(t+1024).toISOString()));
 });

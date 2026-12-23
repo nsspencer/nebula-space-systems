@@ -732,7 +732,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
   server.on('close', () => { closed = true; clearTimeout(timer); clearInterval(heartbeat); });
   const url = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${boundPort}`;
   const lanUrl = lanServer ? `http://${lanAddress}:${boundPort}` : undefined;
-  console.log(`Orbital Field · ${url}${offline ? ' · saved elements' : ''}`);
+  console.log(`Nebula Space Systems · ${url}${offline ? ' · saved elements' : ''}`);
   if (lanUrl) console.log(`Home network · ${lanUrl}`);
   void check();
   function close() {

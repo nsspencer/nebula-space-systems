@@ -214,7 +214,7 @@ export function readOrbitFile(text){
 export function writeOrbitFile(arcs,options){
   return Array.from(orbitFileLines(arcs,options)).join('\n')+'\n';
 }
-export function* orbitFileLines(arcs,{objectId,originator='ORBITAL FIELD',created=Date.now(),comments=[]}={}){
+export function* orbitFileLines(arcs,{objectId,originator='NEBULA SPACE SYSTEMS',created=Date.now(),comments=[]}={}){
   const type=arcs?.[0]?.type;
   check(Array.isArray(arcs)&&arcs.length&&['OEM','AEM'].includes(type),'Choose OEM or AEM arcs.');
   const stamp=t=>new Date(t).toISOString().slice(0,-1);
@@ -283,7 +283,7 @@ export function attitudeAem(csv,{name,objectId,epoch,created,source='Sampled att
   const samples=rows.map(({t,q})=>[absolute?t:t+epoch,...q]);
   const revision=revisionKey(JSON.stringify([name,objectId,source,samples,comments]));
   return writeOrbitFile([{name,objectId,type:'AEM',frame:'TEME',rows:samples}],{created,comments:[
-    'Orbital Field revision '+revision,'Source '+source,'TEME to SC_BODY_1 passive rotation, scalar last',
+    'Nebula Space Systems revision '+revision,'Source '+source,'TEME to SC_BODY_1 passive rotation, scalar last',
     absolute?'Source times UTC':'Elapsed time origin UTC '+new Date(epoch).toISOString(),...comments]});
 }
 

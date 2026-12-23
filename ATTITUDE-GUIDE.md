@@ -1,4 +1,4 @@
-# Spacecraft pointing in Orbital Field
+# Spacecraft pointing in Nebula Space Systems
 
 Open an analysis scenario. Double-click an editable spacecraft in the Browser and choose **Attitude**. Pick the default profile, maximum angular speed, acceleration and integration step. A zero limit disables that bound. The automatic profile on an unconfigured live catalog model may depend on the visual model.
 

@@ -1,4 +1,4 @@
-# Orbital Field from Python
+# Nebula Space Systems from Python
 
 Run orbital analyses locally from scripts or notebooks. A `Studio` keeps one Node process open and communicates through private stdin/stdout pipes. It uses the same propagators, component registry, event solver, report validation and trade solvers as the web application. Python callbacks stay in your Python process. This API opens no socket and requires no running website.
 

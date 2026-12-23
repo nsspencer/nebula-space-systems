@@ -1,6 +1,6 @@
 # Public static release review
 
-Reviewed against the Orbital Field export, provider documentation and ingestion state. This is an engineering review for a public site, including downloads and user-created media. It does not establish legal clearance.
+Reviewed against the Nebula Space Systems export, provider documentation and ingestion state. This is an engineering review for a public site, including downloads and user-created media. It does not establish legal clearance.
 
 ## Release decision · 23 December 2026
 
@@ -62,7 +62,7 @@ The [optional Actions publisher](PIPELINE.md) has an independent review gate. Bo
 
 | Data or asset | Applicable terms and action |
 | --- | --- |
-| [Above Us](https://aboveus.space/en/api/) | The build selects `spacetrack.csv.gz`, not the entire enriched product. Preserve the source release manifest and file hash, individual field provenance and acknowledgments. The export now includes `feeds/aboveus-manifest.json`. The local snapshot transforms raw rows into Orbital Field arrays. Archive each raw source and its matching manifest privately. Retain source/epoch evidence for public exports, especially merged rows. |
+| [Above Us](https://aboveus.space/en/api/) | The build selects `spacetrack.csv.gz`, not the entire enriched product. Preserve the source release manifest and file hash, individual field provenance and acknowledgments. The export now includes `feeds/aboveus-manifest.json`. The local snapshot transforms raw rows into Nebula Space Systems arrays. Archive each raw source and its matching manifest privately. Retain source/epoch evidence for public exports, especially merged rows. |
 | [CelesTrak](https://celestrak.org/usage-policy.php) | Download a changed GP publication once, at least two hours apart. Check directories at most hourly. Stop on HTTP errors. EOP and space weather have daily and three-hour cadences. These latter CSVs are requested on demand, so different visitors can still share an IP quota. For public scale agree on table distribution or use permitted original providers. Review saved subsets and example data too. |
 | [GCAT](https://planet4589.org/space/gcat/) | Jonathan C. McDowell, General Catalog of Artificial Space Objects, 2020. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit regrouped payload categories, aliases and rounded launch sites, preserve the license and describe modifications. Check added non-GCAT site references in the site notes. |
 | [EOxCloudless](https://cloudless.eox.at/documentation/faq) | Keep the 2016 WGS84 layer. Commercial embedded use is permitted with CC BY 4.0 attribution and reasonable traffic. Do not offer a tile service or independent dataset. No guaranteed capacity. Newer vintages have different terms. Maintain visible attribution on desktop maps and in rendered output. A compact mobile UI may use an information panel. The main renderer now flags EOX tile uploads and credits viewer captures and coverage PNGs. Recheck all other export paths before release. |

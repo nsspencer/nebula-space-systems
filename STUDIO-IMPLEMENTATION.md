@@ -1,4 +1,4 @@
-# Orbital Field Studio · Implementation record
+# Nebula Space Systems Studio · Implementation record
 
 [Follow-up roadmap and acceptance evidence](STK-PARITY-STATUS.md) · [Fleet study](UNIFIED-STUDY.md)
 

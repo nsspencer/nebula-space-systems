@@ -1,4 +1,4 @@
-# Orbital Field hosting
+# Nebula Space Systems hosting
 
 For a website served entirely as files, use [the static build](STATIC.md). This guide covers the separate Node service with shared feed ingestion, caching and server-sent updates.
 

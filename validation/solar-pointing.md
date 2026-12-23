@@ -4,7 +4,7 @@
 
 ## Model
 
-The [STK vehicle profile definitions](https://help.agi.com/stk/Content/stk/referenceframesvehicle.htm) describe solar spin with an apparent solar direction and a phase reference derived from ecliptic north. Orbital Field uses the mean J2000 ecliptic pole and lets the analyst choose the solar convention. These tests establish the specified conventions. No direct STK comparison was run.
+The [STK vehicle profile definitions](https://help.agi.com/stk/Content/stk/referenceframesvehicle.htm) describe solar spin with an apparent solar direction and a phase reference derived from ecliptic north. Nebula Space Systems uses the mean J2000 ecliptic pole and lets the analyst choose the solar convention. These tests establish the specified conventions. No direct STK comparison was run.
 
 The original standard Sun uses the existing analytical ephemeris and TEME interpolation. The two new options use the [bundled DE440 extract](../public/force-data.mjs) where available, spanning roughly 1990 through 2100. The precision geometric direction subtracts the spacecraft position from the geocentric Sun at the observation epoch. The apparent result accounts for the motion of the Sun during photon flight and observer motion at reception. This is a reception calculation as described in [JPL NAIF's aberration guide](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/abcorr.html). The implementation uses a special relativistic direction transformation. SPICE's Newtonian stellar aberration convention can give slightly different values.
 

@@ -2,9 +2,9 @@
 
 Scope is the satellite and all-vehicle rows in the [STK profile index](https://help.agi.com/stk/Content/attitude/attitudeBasicTypes.htm). The [axis definitions and special cases](https://help.agi.com/stk/Content/stk/referenceframesvehicle.htm) are the reference for signs and geometry. The aircraft-only coordinated turn is excluded. These are capability mappings, with no claim of STK numerical parity. The short descriptions below are body directions, followed by the constraint or remaining degree of freedom. Each row needs tests in the actual application.
 
-Local sources are [body profiles](../public/mission-sequence.mjs), [programmed commands](../public/attitude-program.mjs), [editor](../public/attitude-program-editor.mjs) and [authoritative sampler](../public/astro.mjs). A construction via a rule is listed separately from a built-in selectable law. Orbital Field stores active body axes in TEME. When matching another tool compare physical vectors at the same UTC, transform both frames and explicitly test rotation sense. The roll field alone does not guarantee the same sign as a constraint or alignment offset in another application.
+Local sources are [body profiles](../public/mission-sequence.mjs), [programmed commands](../public/attitude-program.mjs), [editor](../public/attitude-program-editor.mjs) and [authoritative sampler](../public/astro.mjs). A construction via a rule is listed separately from a built-in selectable law. Nebula Space Systems stores active body axes in TEME. When matching another tool compare physical vectors at the same UTC, transform both frames and explicitly test rotation sense. The roll field alone does not guarantee the same sign as a constraint or alignment offset in another application.
 
-| # | Profile geometry | Orbital Field implementation and remaining work |
+| # | Profile geometry | Nebula Space Systems implementation and remaining work |
 | ---: | --- | --- |
 | 1 | Z down, X Earth-relative velocity | `ecf` now differentiates the full terrestrial rotation when the vehicle uses Earth orientation data. At zero track speed the orbital tangent fills in. |
 | 2 | Z down, X inertial motion | `lvlh` projects physical inertial velocity. Tests include noncircular cases, signed offsets and independent rates at joins. |

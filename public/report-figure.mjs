@@ -72,7 +72,7 @@ export async function renderFigure(source,view={},progress=()=>{}){
   const axis=timed?'UTC':x?caption(x):'Row';
   const metadata={revision:table.revision,source:table.name,total,axis,x:x?.id,series:keys,overlay:joined};
   emit('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" font-family="system-ui,sans-serif"><title>'+xml(title)+'</title><metadata>'+xml(JSON.stringify(metadata))+'</metadata><rect width="100%" height="100%" fill="#091827"/>');
-  text(left,31,'ORBITAL FIELD    /    '+total.toLocaleString('en-US')+' ROWS',12,'#83cecb');
+  text(left,31,'NEBULA SPACE SYSTEMS    /    '+total.toLocaleString('en-US')+' ROWS',12,'#83cecb');
   text(right,31,'REVISION   '+String(table.revision??'').slice(0,24),12,'#9bb7ce','end');
   text(left,72,title,27,'#f4efdf');
   const horizontal=v=>left+dx*(v-lo)/(hi-lo);

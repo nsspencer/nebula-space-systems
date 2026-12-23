@@ -68,4 +68,4 @@ export function savedRun(snapshot){
 }
 
 // One machine-readable line, including for zero data rows. JSON escapes embedded CR/LF.
-export const metadataLine=metadata=>'# Orbital Field '+JSON.stringify(metadata);
+export const metadataLine=metadata=>'# Nebula Space Systems '+JSON.stringify(metadata);

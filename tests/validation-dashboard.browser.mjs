@@ -114,7 +114,7 @@ try{
   assert.equal(await l(d+' .vd-metric').count(),1);
   await btn('Export metrics…');
   const csv=await saved('outside.csv');
-  const meta=JSON.parse(csv.split('\n')[0].replace(/^\uFEFF?# Orbital Field /,''));
+  const meta=JSON.parse(csv.split('\n')[0].replace(/^\uFEFF?# Nebula Space Systems /,''));
   assert.equal(meta.runId,initial.id);
   assert.equal(meta.run.state,'frozen');
   const inputs=JSON.parse(meta.run.inputs);

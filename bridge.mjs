@@ -10,7 +10,7 @@ import {automationTools} from './public/automation-tools.mjs';
 
 const address='127.0.0.1',pairTool={
   name:'orbital_pairing',
-  description:'Get this local Orbital Field bridge port, allowed Studio origin and pairing status. Before pairing, show the single-use code only to the local operator. They must connect and grant access in Studio. List tools again after pairing.',
+  description:'Get this local Nebula Space Systems bridge port, allowed Studio origin and pairing status. Before pairing, show the single-use code only to the local operator. They must connect and grant access in Studio. List tools again after pairing.',
   inputSchema:{type:'object',properties:{},additionalProperties:false}
 };
 const serverInfo={name:'orbital-field',version:'1.0.0'};

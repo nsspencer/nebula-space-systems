@@ -72,7 +72,7 @@ try{
   await page.getByText(/Resolution sensitivity/).first().waitFor();
   const [table]=await Promise.all([page.waitForEvent('download'),loc('#se-download').click()]);
   const csv=await readFile(await table.path(),'utf8');
-  const metadata=JSON.parse(csv.split(/\r?\n/)[0].replace(/^\uFEFF?# Orbital Field /,''));
+  const metadata=JSON.parse(csv.split(/\r?\n/)[0].replace(/^\uFEFF?# Nebula Space Systems /,''));
   assert.equal(metadata.run.revision,r.revision);
   assert.equal(metadata.settings.sampleSeconds,20);
   assert.equal(metadata.cost.refined.nominalChecks,28);

@@ -12,7 +12,7 @@ await runSession({name:'Frame interchange',epoch,end,commands,area:'Exchange-fol
   const text=await download('Export orbit OEM','first.oem'),initial=readOrbitFile(text)[0];
   assert.equal(initial.frame,'GCRF');assert.equal(initial.rows.length,11);
   const info=JSON.parse(await download('Export frame report','source.json'));
-  assert.ok(text.includes('COMMENT Orbital Field revision '+info.run.revision));
+  assert.ok(text.includes('COMMENT Nebula Space Systems revision '+info.run.revision));
   const packets=JSON.parse(await download('Export CZML','sky.czml'));
   assert.equal(packets[1].position.referenceFrame,'FIXED');
   assert.equal(packets[1].position.cartesianVelocity.length,11*7);

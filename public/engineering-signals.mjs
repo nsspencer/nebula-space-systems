@@ -599,7 +599,7 @@ export function signalArchive(lab,{run,sampleS}={}){
   if(run){
     const timed=Number.isFinite(sampleS)&&Number.isSafeInteger(run.settings.epoch);
     if(timed)info.captures[0]['core:datetime']=new Date(run.settings.epoch+Math.round(1000*sampleS)).toISOString();
-    info.global['core:recorder']='Orbital Field virtual bench';
+    info.global['core:recorder']='Nebula Space Systems virtual bench';
     info.global['core:description']+='. Synthetic I/Q, no physical recording. '+
       (timed?'Flight clock and noise at +'+sampleS+' s.':'Standalone bench without an observation epoch.')+
       ' Mission revision '+run.revision+'. Input SHA-256 '+run.settings.inputSha256+

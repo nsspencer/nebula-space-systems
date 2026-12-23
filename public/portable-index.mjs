@@ -21,7 +21,7 @@ const publicFields=new Set([...required,'camera','epoch','extended','forces']);
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 export async function inspectProject(blob){
   const head=await bytes(blob,0,prefix);
-  verify(head.length===prefix&&dec.decode(head.subarray(0,4))===magic,'Choose a portable Orbital Field project.');
+  verify(head.length===prefix&&dec.decode(head.subarray(0,4))===magic,'Choose a portable Nebula Space Systems project.');
   const start=prefix+new DataView(head.buffer).getUint32(4);
   verify(start<=blob.size,'Incomplete project index.');
   const data=await bytes(blob,prefix,start);

@@ -1,4 +1,4 @@
-# Orbital Field v1 command catalog
+# Nebula Space Systems v1 command catalog
 
 Use [the catalog module](public/command-catalog.mjs) to discover object commands from the Console or an authorized session. This is the object editing and query language. Session creation, job control and exports are separate [automation tools](public/automation-tools.mjs). The [command guide](ANALYSIS-API.md) describes the numerical and data exchange contracts.
 
@@ -36,7 +36,7 @@ Expect five rows ending at 00:00:40 UTC. The block uses a zero-based offset. For
 
 An agent can send `of_catalog` a section and optional query such as `{"section":"kinds","query":"provider"}`. Try `commands`, `kinds`, `operations`, `units`, `request` and `examples`. Use `objects` to find IDs in the session, then use `describe` and `providers` on the chosen IDs. Page through the matches. Use the returned `example` with its `setup` in a fresh scenario. Each row in `examples` includes a complete document and scenario timing.
 
-For local authoring on the Orbital Field web origin, read a detached copy of the same catalog without running any solver.
+For local authoring on the Nebula Space Systems web origin, read a detached copy of the same catalog without running any solver.
 
 ```js
 import {commandCatalog, validateCommands, unitCatalog, operationCatalog} from './command-catalog.mjs';

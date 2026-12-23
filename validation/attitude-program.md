@@ -6,7 +6,7 @@ The offline reference builder in validation/attitude-reference.py runs Orekit th
 
 Orekit rotates the position and physical velocity into TEME and independently rotates each local basis axis through GCRF into TEME. tests/attitude-orekit.test.mjs compares all three axes of each frame against the app using the arctangent of cross product magnitude and dot product. Absolute peak errors across all 36 states are in degrees.
 
-| Orbital Field | Orekit reference | Maximum | Tolerance |
+| Nebula Space Systems | Orekit reference | Maximum | Tolerance |
 | --- | --- | ---: | ---: |
 | GCRF | GCRF to TEME | 3.82911e-9 | 1e-5 |
 | LVLH | LVLH_CCSDS | 2.64932e-14 | 1e-9 |

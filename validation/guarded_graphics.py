@@ -1,4 +1,4 @@
-"""Single-run Windows memory guard for Orbital Field GUI regressions.
+"""Single-run Windows memory guard for Nebula Space Systems GUI regressions.
 
 A named Job limits the combined private commit of the Node process and
 its descendants. Shared driver and GPU allocations can fall outside a job.

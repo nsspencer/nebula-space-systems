@@ -125,7 +125,7 @@ export function workspaceUI(ctx) {
     launch.replaceChildren();
     const jump=el(launch,'nav','','st-jump');
     const main=el(launch,'div','','st-new');
-    el(main,'small','Orbital Field   /   Analysis','st-type');
+    el(main,'small','Nebula Space Systems   /   Analysis','st-type');
     el(main,'h2','New scenario');
     const form=el(main,'form');form.id='st-create';
     const t=Math.floor(Date.now()/60000)*60000;

@@ -1,4 +1,4 @@
-# Use an AI client with an Orbital Field tab
+# Use an AI client with a Nebula Space Systems tab
 
 The [bridge](bridge.mjs) is a local MCP server launched by the client over standard input and output. A single Studio tab pairs with that process and runs the commands. No development SDK, package install or LAN port change is required to use the bridge. The browser owns the permission checks, workspace, jobs and analytical calculations.
 
@@ -6,7 +6,7 @@ The [bridge](bridge.mjs) is a local MCP server launched by the client over stand
 
 ## Connect
 
-1. Start Orbital Field normally and open [Studio on this computer](http://127.0.0.1:4173/?mode=analysis). This feature uses numeric loopback. The normal LAN viewer continues to work separately.
+1. Start Nebula Space Systems normally and open [Studio on this computer](http://127.0.0.1:4173/?mode=analysis). This feature uses numeric loopback. The normal LAN viewer continues to work separately.
 2. Configure a **stdio** server in the MCP client. Use Node 22.18 or a compatible release. The server command is `node` and its first argument is the absolute path to `bridge.mjs`. The following example is for clients that use an `mcpServers` configuration object. A client with a different configuration format needs the same command and arguments.
 
 ```json

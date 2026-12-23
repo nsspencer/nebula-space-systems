@@ -3,6 +3,7 @@ import { compareCoverage, coverageSummary, coverageProvenance, unionIntervals, v
 import { newId, isAdvancedV1, LEGACY_SCENARIO_PROVENANCE, SCENARIO_PROVENANCE, snapshot, summarizeProviders, transact, validateSatelliteRecord } from './scenarios.mjs';
 
 import { coverageCellGrid, coverageDefinition } from './definitions.mjs';
+import { PREVIOUS_ANALYSIS } from './scenario-contract.mjs';
 import { evaluateFigures } from './figures.mjs';
 import { deliveryReport, observationWindows } from './delivery-coverage.mjs';
 import { scheduleTransfers } from './delivery.mjs';
@@ -66,8 +67,8 @@ function freeze(value) {
   return value;
 }
 
-function provenance(inputs, legacy, historicalHeader) {
-  const { timeScale, units, frame, propagator, analysis, solarModel } = SCENARIO_PROVENANCE;
+function provenance(inputs, legacy, historicalHeader, analysis) {
+  const { timeScale, units, frame, propagator, solarModel } = SCENARIO_PROVENANCE;
   const earthFixed=legacy||historicalHeader?SCENARIO_PROVENANCE.earthFixed:coverageProvenance(inputs,inputs.records).earthFixed;
   const sources = inputs.records.map(record => ({
     id: record[0], epoch: record[2], kind: record[16]?.kind ?? (typeof record[3] === 'string' ? 'tle' : 'omm'),
@@ -209,11 +210,19 @@ function validateResult(inputs, result, legacy, historicalHeader) {
   // must agree with the orientation model pinned on the input records.
   if(historicalHeader&&result?.provenance?.earthFixed===SCENARIO_PROVENANCE.earthFixed)
     expectedProvenance.earthFixed=SCENARIO_PROVENANCE.earthFixed;
+  // Frozen reports keep their original labels. Check the v2 pair together
+  // so neither an unrelated model nor mixed labels can pass validation.
+  if (result?.provenance?.analysis === PREVIOUS_ANALYSIS) {
+    expectedProvenance.analysis = PREVIOUS_ANALYSIS;
+    expectedProvenance.coverage = 'Orbital Field · coverage v1';
+  }
   if (legacy) {
     // Imported results are historical data. Authenticate the entire old
     // schema, including its grid settings, without relabeling its samples.
     delete expectedProvenance.solarModel;
     Object.assign(expectedProvenance, LEGACY_SCENARIO_PROVENANCE);
+    if (result.provenance.coverage === 'Orbital Field · coverage v1')
+      expectedProvenance.coverage = result.provenance.coverage;
   }
   check(result?.start === start && result.end === end && same(result.provenance, expectedProvenance)
     && same(result.settings, settings), 'Coverage window, settings or calculation version differs from the definition.');
@@ -321,7 +330,7 @@ function prepare(value,takeOwnership=false) {
   }));
   if(definition && value.figures) check(value.figureVersion===1 && same(figures,value.figures),'Reported figures differ from the coverage results.');
   const report = freeze({ ...(definition?{definition,figures,figureVersion:1}:{}), id: value.id, name: value.name.trim(), createdAt: value.createdAt, start, end,
-    inputs, result, provenance: provenance(inputs, legacy, historicalHeader) });
+    inputs, result, provenance: provenance(inputs, legacy, historicalHeader, result.provenance.analysis) });
   validated.add(report);
   return report;
 }
@@ -334,7 +343,7 @@ export function createReport(name, inputs, result, source, {takeOwnership=false}
 }
 
 function unpack(data) {
-  check(data?.format === FORMAT && data.version === VERSION, 'Choose a supported Orbital Field coverage report.');
+  check(data?.format === FORMAT && data.version === VERSION, 'Choose a supported Nebula Space Systems coverage report.');
   if (validated.has(data.report)) return data.report;
   const report = prepare(data.report);
   check(data.report.start === report.start && data.report.end === report.end &&

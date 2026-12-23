@@ -38,7 +38,7 @@ The official IRENE environment model runs separately. The paired browser prepare
 }
 ```
 
-4. Check the `summary` and `spectra` tables. Review `run.files`, `run.binding`, `count`, `maxErrorKm`, `bound` and `matchedName`. Orbital Field output names carry the trajectory identity. Only supplied positions can be checked, so a terminal-only product cannot verify intermediate samples. Files without an Orbital Field binding require the explicit `allowUnbound: true` option and retain unverified provenance.
+4. Check the `summary` and `spectra` tables. Review `run.files`, `run.binding`, `count`, `maxErrorKm`, `bound` and `matchedName`. Nebula Space Systems output names carry the trajectory identity. Only supplied positions can be checked, so a terminal-only product cannot verify intermediate samples. Files without a Nebula Space Systems binding require the explicit `allowUnbound: true` option and retain unverified provenance.
 5. Request `{"mode":"proposal","job":"<successful pair job>"}`. Supply its returned `revision` and `document` to `of_commands` with `mode: "preview"` and then `mode: "commit"` after review. The proposal uses a matched mission exposure, clears unrelated orbit comparisons and preserves existing shield and reference settings. Confirm these settings before applying. Rerun the saved radiation study and compare the spectral residuals and shielding curve.
 
 ### Navigation and vehicle systems

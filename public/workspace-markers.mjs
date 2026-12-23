@@ -68,7 +68,7 @@ export function inspectPathEvent(canvas,paths,query,project,seek,comparison=fals
   const next=button(nav,'Next',()=>{index++;show();});
   button(nav,'Save JSON',()=>{
     const a=eventElement(pop,'a'),url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
-    a.download='Orbital-Field-path-events.json';a.href=url;a.click();a.remove();
+    a.download='Nebula-Space-Systems-path-events.json';a.href=url;a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   function show(){
@@ -2413,7 +2413,7 @@ export function displayEditor(host,options={}){
         frameReport=sampled;
         inspectFrame.hidden=!frameReport?.readouts;
         if(fullSize){
-          download(png,'Orbital-Field-frame-'+i+'.png');
+          download(png,'Nebula-Space-Systems-frame-'+i+'.png');
           description.textContent='Saved frame '+i+' · '+data.width+' × '+data.height;
           return;
         }
@@ -2558,7 +2558,7 @@ export function displayEditor(host,options={}){
         controller=new AbortController();launch.textContent='Cancel export';
         resume.disabled=save.disabled=remove.disabled=refresh.disabled=pick.disabled=true;
         lastJob=fresh?null:row.id;
-        const name='Orbital-Field.'+d.format;
+        const name='Nebula-Space-Systems.'+d.format;
         surface.addEventListener('keydown',escape,true);
         if(direct.checked&&!direct.disabled){
           const handle=await surface.showSaveFilePicker({suggestedName:name});

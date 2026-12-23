@@ -56,7 +56,7 @@ test('empty exports preserve metadata through filtering and quoting',()=>{
     else {
       const lines=text.trimEnd().split('\r\n');
       assert.equal(lines.length,2);
-      assert.deepEqual(JSON.parse(lines[0].slice('# Orbital Field '.length)),metadata);
+      assert.deepEqual(JSON.parse(lines[0].slice('# Nebula Space Systems '.length)),metadata);
     }
   }
 });

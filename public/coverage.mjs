@@ -961,7 +961,7 @@ function summary(rows, start, end) {
 export { summary as coverageSummary };
 
 export const COVERAGE_PROVENANCE = Object.freeze({
-  ...SCENARIO_PROVENANCE, propagator: 'Per spacecraft · see report sources', coverage: 'Orbital Field · coverage v1',
+  ...SCENARIO_PROVENANCE, propagator: 'Per spacecraft · see report sources', coverage: 'Nebula Space Systems · coverage v1',
   grid: 'Cell center, spherical strip area · R 6371 km', sampling: 'Grid midpoint · named targets and single cell use event refinement',
   constraints: 'Geometric elevation, circular sensor, target daylight, spacecraft light',
 });

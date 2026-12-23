@@ -46,7 +46,7 @@ The format is orbital-field-extension. Required keys are format, version, source
 The preview evaluates self-contained fields only. Bound scenario quantities resolve in the analysis graph. The inserted requireInput commands check type, physical dimensions and coordinate context before any edits. A version 1 recipe applies atomically. External revision metadata is embedded with the native channels. A saved project needs no external plugin download. If a future provider version cannot be interpreted, use **Project library → Inspect file read-only** to view the stored inventory without evaluating expressions.
 
 ~~~js
-// Browser module on the Orbital Field origin
+// Browser module on the Nebula Space Systems origin
 import {prepareExtension} from '/extension-client.mjs'
 const controller = new AbortController()
 const checked = await prepareExtension(file, {

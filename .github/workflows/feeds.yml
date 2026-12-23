@@ -1,4 +1,4 @@
-name: Orbital Field data refresh
+name: Nebula Space Systems data refresh
 on:
   schedule:
     - cron: '17 */2 * * *'

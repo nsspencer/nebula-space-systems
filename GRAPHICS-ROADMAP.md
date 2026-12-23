@@ -1,4 +1,4 @@
-# Orbital Field visualization program
+# Nebula Space Systems visualization program
 
 **Software acceptance recorded for all seven phases.** The [acceptance matrix](output/Graphics-manager/ACCEPTANCE.md) links the original requirements to projects, GUI workflows, measurements, tests and known limits. Physical hardware stress testing remains deferred at the user's request. The 16 items under Foundation and gates are the release checklist. The chronological notes below retain earlier results and proposed follow-ups separately.
 

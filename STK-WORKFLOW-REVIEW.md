@@ -1,20 +1,20 @@
-# Orbital Field Studio · STK workflow review
+# Nebula Space Systems Studio · STK workflow review
 
 **Implementation update** · All 36 checklist items have a working implementation in Studio. See the [implementation record, evidence and scope limits](STUDIO-IMPLEMENTATION.md) or [follow the Aurora walkthrough](STUDIO.md). The comparisons and mockups below describe the starting point before implementation. Checkmarks indicate support for the scoped workflow.
 
 [Open the original illustrated review](output/Studio-workflow-review.html) · [Existing workspace](output/Calculation-plot.png) · [Existing calculation editor](output/Calculation-builder.png)
 
-This review records the original design proposal for the desktop Analysis workspace. It compares the local Studio source, documentation and saved screens with Ansys STK Help. I did not run an installed copy of STK or conduct a usability study. The proposed names, layout and priorities are design choices for Orbital Field. Keep Live Explorer, mobile exploration and the existing globe’s visual identity intact.
+This review records the original design proposal for the desktop Analysis workspace. It compares the local Studio source, documentation and saved screens with Ansys STK Help. I did not run an installed copy of STK or conduct a usability study. The proposed names, layout and priorities are design choices for Nebula Space Systems. Keep Live Explorer, mobile exploration and the existing globe’s visual identity intact.
 
 ## Start with the object. Keep the result.
 
-The last round made it easier to build a calculation. It still takes knowledge of how Orbital Field is organized internally to find a value, use it in several places and change it later. The clearest sign is that selecting a spacecraft offers “Use in calculation” before it offers a list of quantities you can already plot.
+The last round made it easier to build a calculation. It still takes knowledge of how Nebula Space Systems is organized internally to find a value, use it in several places and change it later. The clearest sign is that selecting a spacecraft offers “Use in calculation” before it offers a list of quantities you can already plot.
 
 Consider “How fast is Aurora 01 approaching North Atlantic during each contact?” The two inputs exist. The engine can calculate range rate and contact intervals. The report samples the entire scenario on a regular grid. A user can put both channels on screen, yet cannot tell the report to restrict the first to the intervals in the second. Filling the gaps with zero would invent measurements and bias statistics.
 
 A user should be able to start on either object, choose Access, select the other endpoint, then graph Range rate over the resulting intervals. Only a genuinely new quantity should require opening a calculation editor. Save the interval definition once. Use it in a table, a chart, the timeline and the globe. Changing its threshold should update every consumer or flag its old results.
 
-STK’s [Object Browser](https://help.agi.com/stk/Content/gettingstarted/GetStart_ObjectBrowser.htm), [Analysis Workbench](https://help.agi.com/stk/Content/analysisWorkbench.htm) and [Report & Graph Manager](https://help.agi.com/stk/Content/stk/report.htm) answer different questions. Where does something belong? What can I compute from it? How do I want to see it? Orbital Field should keep those decisions independent. A space-to-ground link is a good example, but the same pattern should work for an orbit, a collection of vehicles or a grid.
+STK’s [Object Browser](https://help.agi.com/stk/Content/gettingstarted/GetStart_ObjectBrowser.htm), [Analysis Workbench](https://help.agi.com/stk/Content/analysisWorkbench.htm) and [Report & Graph Manager](https://help.agi.com/stk/Content/stk/report.htm) answer different questions. Where does something belong? What can I compute from it? How do I want to see it? Nebula Space Systems should keep those decisions independent. A space-to-ground link is a good example, but the same pattern should work for an orbit, a collection of vehicles or a grid.
 
 | Concept | Example | Question the UI should answer |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ This is a proposed working arrangement for Studio. The names and menu order are 
 
 ## 36 changes across 10 areas
 
-Each item has a priority and a primary kind of work. **Interface** uses existing capabilities. **Workspace** needs persistent interaction or document state. **Model** needs stored definitions or relationships. **Engine** needs computation or data handling. Some tasks span several kinds of work. The STK references explain the design patterns. The proposed backlog and acceptance checks are specific to Orbital Field.
+Each item has a priority and a primary kind of work. **Interface** uses existing capabilities. **Workspace** needs persistent interaction or document state. **Model** needs stored definitions or relationships. **Engine** needs computation or data handling. Some tasks span several kinds of work. The STK references explain the design patterns. The proposed backlog and acceptance checks are specific to Nebula Space Systems.
 
 01 · [Menus, windows and popups](#shell)  
 02 · [Object Browser and insertion](#objects)  
@@ -231,7 +231,7 @@ Each item has a priority and a primary kind of work. **Interface** uses existing
 
 **STK pattern** — A Coverage Definition specifies the problem. Several Figure of Merit objects can be associated with it, allowing multiple measures to be studied for the same coverage geometry. [Coverage Definition](https://help.agi.com/stk/Content/training/StartCoverage.htm) · [Figure of Merit](https://help.agi.com/stk/Content/cov/fom.htm)
 
-**Studio today** — Orbital Field already has coverage definitions, assets, figures, maps, curves, tables and expressions over a set of coverage metrics. Spatial grids and instantaneous signal footprints have other workflows. A general scalar or interval definition cannot automatically be selected wherever a coverage metric is needed. See [definitions.mjs](public/definitions.mjs), [figures.mjs](public/figures.mjs), [workspace-results.mjs](public/workspace-results.mjs), [link-panel.mjs](public/link-panel.mjs).
+**Studio today** — Nebula Space Systems already has coverage definitions, assets, figures, maps, curves, tables and expressions over a set of coverage metrics. Spatial grids and instantaneous signal footprints have other workflows. A general scalar or interval definition cannot automatically be selected wherever a coverage metric is needed. See [definitions.mjs](public/definitions.mjs), [figures.mjs](public/figures.mjs), [workspace-results.mjs](public/workspace-results.mjs), [link-panel.mjs](public/link-panel.mjs).
 
 - [x] **09.1 · P2 · Model — Give figures a visible parent.** Show Coverage Definition → Figures of Merit in the object tree. Put assets, grid, constraints and analysis period on the definition. Give each figure its own metric, aggregation, satisfaction threshold and graphics pages. List dependent reports as links.
 - [x] **09.2 · P2 · Engine — Unify spatial and report inputs.** Support compatible Workbench scalars, conditions and interval lists at grid points. Explicitly select reduction across assets, time and space, in that order or another stated order. Distinguish instantaneous, accumulated and individual-point results. Explain unsupported dependencies.

@@ -2,6 +2,10 @@
 export const FORMAT = 'orbital-field-scenario';
 export const SCENARIO_VERSION = 1;
 
+// A product rename did not change the calculation. Accept only this exact
+// earlier v2 label and subject it to the same source and frame checks.
+export const PREVIOUS_ANALYSIS = 'Orbital Field · geometric access and solar disc overlap v2';
+
 export function summarizeProviders(sources) {
   return [...new Set(sources.map(s => s.provider))].join(' / ') || 'No spacecraft input';
 }
@@ -15,7 +19,7 @@ export const LEGACY_SCENARIO_PROVENANCE = Object.freeze({
 });
 export const SCENARIO_PROVENANCE = Object.freeze({
   ...LEGACY_SCENARIO_PROVENANCE,
-  analysis: 'Orbital Field · geometric access and solar disc overlap v2',
+  analysis: 'Nebula Space Systems · geometric access and solar disc overlap v2',
   solarModel: 'Astronomy Engine geometric Sun · TEME of date · WGS84 limb · 695700 km solar radius',
 });
 
@@ -92,7 +96,7 @@ export function isAdvancedV1(spec) {
 }
 
 export function readEnvelope(data){
-  check(data?.format===FORMAT,'Choose an Orbital Field scenario JSON file.');
+  check(data?.format===FORMAT,'Choose a Nebula Space Systems scenario JSON file.');
   check(data.version===SCENARIO_VERSION,'Unsupported scenario file version.');
   check(data.project?.provenance,'Missing calculation provenance.');
   return data.project;

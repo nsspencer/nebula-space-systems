@@ -24,7 +24,7 @@ const mapRefs=(refs,resolve)=>Object.fromEntries(Object.entries(refs).map(([key,
 // validation shares the safe expression parser and operation schemas with Studio.
 export function validateTool(tool) {
   fields(tool,['kind','version','name','description','inputs','nodes','outputs','stepSeconds']);
-  check(tool.kind===kind&&tool.version===1,'Choose an Orbital Field calculation tool JSON file.');
+  check(tool.kind===kind&&tool.version===1,'Choose a Nebula Space Systems calculation tool JSON file.');
   check(title(tool.name)&&typeof tool.description==='string'&&tool.description.length<=400,'Give the tool a name of up to 100 characters and a short description.');
   const {inputs,nodes,outputs,stepSeconds}=tool;
   check(Array.isArray(inputs)&&Array.isArray(nodes)&&nodes.length,'Check the tool inputs and calculations.');

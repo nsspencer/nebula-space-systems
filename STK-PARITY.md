@@ -2,7 +2,7 @@
 
 **Implementation update** — See the [acceptance record, worked study and remaining product gaps](STK-PARITY-STATUS.md). The assessment below preserves the original requirements and the starting limits against which the work was checked.
 
-This assessment compares the Studio source and the Tidewatch results with the linked Ansys STK documentation. It is a workflow assessment, without a direct run of STK. The priorities and acceptance tests are recommendations for Orbital Field. Some comparison features belong to separately licensed STK capabilities.
+This assessment compares the Studio source and the Tidewatch results with the linked Ansys STK documentation. It is a workflow assessment, without a direct run of STK. The priorities and acceptance tests are recommendations for Nebula Space Systems. Some comparison features belong to separately licensed STK capabilities.
 
 ## Current position
 

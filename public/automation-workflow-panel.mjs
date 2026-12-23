@@ -28,7 +28,7 @@ export function createWorkflowPanel({scenario,openProject,openReport}){
   dialog.id='of-workflow';
   dialog.setAttribute('aria-labelledby','of-flow-heading');
   dialog.innerHTML=`
-    <header><div><small>ORBITAL FIELD &nbsp; / &nbsp; AUTOMATION</small><h2 id="of-flow-heading">Run a workflow</h2></div>
+    <header><div><small>NEBULA SPACE SYSTEMS &nbsp; / &nbsp; AUTOMATION</small><h2 id="of-flow-heading">Run a workflow</h2></div>
       <button data-hide aria-label="Close workflow">×</button></header>
     <p>Run a JSON script locally in a separate workspace. Review it first. Open a copy to keep your changes. Closing stops jobs and clears results.</p>
     <div class="wf-bar">

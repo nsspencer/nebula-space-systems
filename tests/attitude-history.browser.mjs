@@ -49,7 +49,7 @@ try{
     if(process.env.ORBITAL_TEST_OUTPUT)await file.saveAs(join(process.env.ORBITAL_TEST_OUTPUT,'arc.aem'));
     const text=await readFile(await file.path(),'utf8');
     assert.ok(text.includes('OBJECT_ID = 2026-999A'));
-    assert.ok(file.suggestedFilename().includes(text.match(/COMMENT Orbital Field revision (\w+)/)[1]));
+    assert.ok(file.suggestedFilename().includes(text.match(/COMMENT Nebula Space Systems revision (\w+)/)[1]));
     await loc('#sd-attitude input[type=file]').setInputFiles({name:'arc.aem',mimeType:'text/plain',buffer:Buffer.from(text)});
     await loc('#sd-attitude p').filter({hasText:/Imported TEME/}).waitFor();
     await field('body-settleSeconds').fill('600');

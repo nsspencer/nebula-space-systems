@@ -1,10 +1,12 @@
-# Orbital Field
+# Nebula Space Systems
+
+[Launch the web app](https://www.nebulaspacesystems.com/)
 
 Fly alongside a spacecraft, design a constellation and see how orbit choices affect coverage, radiation dose and power. Analyze missions in your browser with Studio and replay them with scripts.
 
 [Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Scripting](#scripts-and-trade-studies) · [Films](#film)
 
-[![The International Space Station above Earth's blue horizon in Orbital Field](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
+[![The International Space Station above Earth's blue horizon in Nebula Space Systems](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
 
 <table>
   <tr>
@@ -46,7 +48,7 @@ npm ci
 npm start
 ```
 
-Open [Orbital Field](http://127.0.0.1:4173/) or [Studio](http://127.0.0.1:4173/?mode=analysis). See the [GUI and scripting guide](COHESION-GUIDE.md) and [home network instructions](#view-it-on-your-home-network).
+Open [Nebula Space Systems](http://127.0.0.1:4173/) or [Studio](http://127.0.0.1:4173/?mode=analysis). See the [GUI and scripting guide](COHESION-GUIDE.md) and [home network instructions](#view-it-on-your-home-network).
 
 The repository includes selected example missions, data and regression fixtures. Live catalog refreshes, weather and higher-resolution imagery use external services. Generated reports, local credentials, caches and personal settings stay outside Git. Historical links into `output/` refer to local release evidence and may be unavailable on a fresh clone. Run `npm run fixtures` to copy bundled samples into missing output paths without replacing existing files. The unit test command does this automatically.
 
@@ -65,7 +67,7 @@ Start with the [live globe](http://127.0.0.1:4173/) or an [empty analysis worksp
 
 ## Example projects and reference material
 
-[Start here · What Orbital Field does, how it works and where its predictions fall short](PROJECT-GUIDE.md) · [Engineering checklist](STUDIO-ENGINEERING-CHECKLIST.md)
+[Start here · What Nebula Space Systems does, how it works and where its predictions fall short](PROJECT-GUIDE.md) · [Engineering checklist](STUDIO-ENGINEERING-CHECKLIST.md)
 
 [Studio guide](http://127.0.0.1:4173/?studio=aurora&tool=guide) · [Quantity explorer](http://127.0.0.1:4173/?studio=aurora&tool=explore) · [Spacecraft systems](http://127.0.0.1:4173/?studio=systems) · [Benchmarks](http://127.0.0.1:4173/?studio=aurora&tool=compute) · [Validation](http://127.0.0.1:4173/?studio=aurora&tool=validation)
 
@@ -192,8 +194,8 @@ The gold Sun and silver-blue Moon markers use topocentric positions for the sele
 
 ## Open the display
 
-- On Windows, double-click [Launch Orbital Field.cmd](<Launch Orbital Field.cmd>) with Node.js 22 or later installed. The launcher opens the display and keeps the local server running in a terminal.
-- From a terminal, run `npm ci` if dependencies are missing, then `npm start` and open [Orbital Field](http://127.0.0.1:4173). Close the terminal to stop the server.
+- On Windows, double-click [Launch Nebula Space Systems.cmd](<Launch Nebula Space Systems.cmd>) with Node.js 22 or later installed. The launcher opens the display and keeps the local server running in a terminal.
+- From a terminal, run `npm ci` if dependencies are missing, then `npm start` and open [Nebula Space Systems](http://127.0.0.1:4173). Close the terminal to stop the server.
 - A fresh clone starts at Greenwich. Choose **Sky** to pick a location or enter coordinates. The browser stores this choice locally. To change the server default, copy `observer.example.json` to `observer.json`, edit the copy and restart the server. This file is ignored by Git. Everyone using that server can read the configured location.
 - Select a mark or open **Above horizon** to find an object by name or NORAD ID. Use **Wall mode** for fullscreen, **Sunlit** to filter, and **Time-lapse** for 24× playback. Move the pointer to reveal the controls in wall mode.
 - **Trails** show up to 90 seconds of recent motion. The tail is brightest at the satellite and fades as it recedes. Faster apparent motion covers more of the plot in the same time.
@@ -252,7 +254,7 @@ For [orbit definitions, coverage objects, figures of merit, trade studies and sc
 
 ## Try a mission study
 
-From the globe, click **Scenarios** under the Orbital Field title. On a phone, the scenario library scrolls sideways. Try the built-in **Aurora** survey for a repeatable example without any private locations.
+From the globe, click **Scenarios** under the Nebula Space Systems title. On a phone, the scenario library scrolls sideways. Try the built-in **Aurora** survey for a repeatable example without any private locations.
 
 1. Choose **Try a constellation** and **Run coverage**. Three simulated spacecraft observe three ocean locations and a 5° global grid over one UTC day.
 2. Inspect a location or select a cell. Switch the map metric to **Longest gap**, **Mean revisit gap** or **Peak simultaneous**. Scrub the coverage plot to identify active cells. The inspector lists contributors, time remaining after each constraint, and UTC intervals.

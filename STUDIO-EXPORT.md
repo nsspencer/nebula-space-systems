@@ -12,7 +12,7 @@ For long histories the footer estimates the row count, formatter memory and CSV 
 - **Stream CSV** processes 512 rows per batch and retains only the encoded download and current working data. The browser still needs space for the complete file. It works on HTTP home networks.
 - **Stream to disk…** appears when the browser provides a secure file picker. It waits for each write to finish before computing the next batch. This keeps memory use independent of the row count.
 
-Both streaming options include all fields, UTC, units, 12 significant digits, spreadsheet formula protection and an initial `# Orbital Field` JSON metadata line. The filename identifies the run revision. Metadata can contain sensitive coordinates and RF equipment settings. Use the formatter if you need to omit it.
+Both streaming options include all fields, UTC, units, 12 significant digits, spreadsheet formula protection and an initial `# Nebula Space Systems` JSON metadata line. The filename identifies the run revision. Metadata can contain sensitive coordinates and RF equipment settings. Use the formatter if you need to omit it.
 
 **Pinned timeline events** exports complete events or clips them to the displayed interval, marking partially visible events. Its metadata stores the original lane signatures, search steps and chosen bounds. **Table on screen** captures the currently rendered cells. Use the report's own export for full precision across pages.
 
@@ -67,7 +67,7 @@ The [format tests](tests/studio-export.test.mjs) check precision, filtering, con
 
 Access exports carry the worker’s input record, including the scenario epoch, applied mask, UTC window, event search cadence, boundary precision and upstream inputs. The mask applies only to a location endpoint. When editing, use **Export last run** or **Last run CSV** for the previous settings. Compute again to export the edits. A valid search with zero contacts still exports headings and the run record. An unavailable search has no valid position time.
 
-For delimited files with embedded metadata, consume the first line beginning with `# Orbital Field ` as JSON after that prefix. Pass the remaining lines to a CSV parser. JSON bundles contain metadata, columns and rows. HTML embeds the metadata above the table. The metadata can include station coordinates, imported observations and orbital elements. Review it before sharing.
+For delimited files with embedded metadata, strip the `# Nebula Space Systems ` prefix from the first line and parse the rest of that line as JSON. Older files use `# Orbital Field `. Pass the remaining lines to a CSV parser. JSON bundles contain metadata, columns and rows. HTML embeds the metadata above the table. The metadata can include station coordinates, imported observations and orbital elements. Review it before sharing.
 
 Studio report, grid, coverage and overlay export dialogs include source metadata by default. Save run JSON separately for images. Plain quick CSV keeps the original rectangular data format and identifies the revision in the filename. The short revision is a change indicator. Use the full input record to compare settings. Frozen reports store the original inputs. Legacy snapshots retain only the provenance available when they were saved.
 

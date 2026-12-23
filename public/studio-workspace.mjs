@@ -24,7 +24,7 @@ export function readLayout(text){
   if(typeof text!=='string'||text.length>65536)throw Error('Choose a layout JSON file under 64 KB.');
   const data=JSON.parse(text);
   if(data?.format!=='orbital-field-layout'||data.version!==1||!data.layout||typeof data.layout!=='object'||Array.isArray(data.layout))
-    throw Error('Choose an Orbital Field layout file.');
+    throw Error('Choose a Nebula Space Systems layout file.');
   return {name:nameOf(data.name),layout:normalizeLayout(data.layout)};
 }
 // Keep only metadata in the directory. A large ephemeris is read on demand.

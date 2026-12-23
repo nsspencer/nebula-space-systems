@@ -57,9 +57,9 @@ Private repository Actions minutes are separate. Before enabling jobs, check the
 | Review | `ORBIT_DATA_REVIEWED=yes` | Shared approval for data, Pages and the legacy Node path. Check other switches before enabling. |
 | Switches | `ORBIT_PUBLISH=enabled`, `ORBIT_PAGES=enabled` | Independent data and website switches. Keep `ORBIT_DEPLOY` unset for Pages. |
 
-5. After approval, set the review gate. For scheduled mode only, enable data publishing first. Run **Orbital Field data refresh** manually with resume set to none. Inspect the first complete revision, source dates, counts and credits. Connect the data domain to the data Pages project. Check the public domain with `node hosting/preflight.mjs` and both origin variables.
+5. After approval, set the review gate. For scheduled mode only, enable data publishing first. Run **Nebula Space Systems data refresh** manually with resume set to none. Inspect the first complete revision, source dates, counts and credits. Connect the data domain to the data Pages project. Check the public domain with `node hosting/preflight.mjs` and both origin variables.
 
-6. For either mode, enable Pages and manually run **Orbital Field production checks** on main. Later unmarked pushes to main repeat the verified delivery. Verify the real domain with a cold browser and another device. Monitor failed workflows and quota usage. Disable each switch separately to stop future updates. Disabling a switch leaves previously published content online.
+6. For either mode, enable Pages and manually run **Nebula Space Systems production checks** on main. Later unmarked pushes to main repeat the verified delivery. Verify the real domain with a cold browser and another device. Monitor failed workflows and quota usage. Disable each switch separately to stop future updates. Disabling a switch leaves previously published content online.
 
 ## Freshness and recovery
 

@@ -7,7 +7,7 @@ export function createPairPanel({scenario,openProject,openReport}){
   dialog.id='of-pair';
   dialog.setAttribute('aria-labelledby','of-pair-title');
   dialog.innerHTML=`
-    <header><div><small>ORBITAL FIELD &nbsp; / &nbsp; LOCAL MCP</small><h2 id="of-pair-title">AI session</h2></div>
+    <header><div><small>NEBULA SPACE SYSTEMS &nbsp; / &nbsp; LOCAL MCP</small><h2 id="of-pair-title">AI session</h2></div>
       <button type="button" aria-label="Close session window" data-hide>×</button></header>
     <form>
       <p>Start <code>node bridge.mjs</code> with your local MCP client and call <code>orbital_pairing</code>. Enter its one-time code here.</p>

@@ -46,8 +46,8 @@ try{
     const [csv]=await Promise.all([page.waitForEvent('download'),button('#sd-access',name)]);
     await csv.saveAs(out+file+'.csv');
     const [first,header,...data]=(await readFile(await csv.path(),'utf8')).trim().split(/\r?\n/);
-    assert.ok(first.startsWith('# Orbital Field '));
-    const meta=JSON.parse(first.slice('# Orbital Field '.length));
+    assert.ok(first.startsWith('# Nebula Space Systems '));
+    const meta=JSON.parse(first.slice('# Nebula Space Systems '.length));
     assert.match(header,/Entry limit,Exit limit/);
     assert.equal(meta.contacts,data.length);
     assert.equal(meta.run.settings.boundaryMs,1);

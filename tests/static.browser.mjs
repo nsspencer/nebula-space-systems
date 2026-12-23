@@ -53,6 +53,33 @@ try {
       console.log(mode+' '+view+' ready');
     }
   } else {
+    // Exercise the actual header and fonts without starting WebGL at each size.
+    await page.route('**/app.mjs',r=>r.fulfill({contentType:'text/javascript',body:''}),{times:1});
+    await page.goto(app.url+'/');
+    assert.equal(await page.title(),'Nebula Space Systems');
+    await page.evaluate(()=>{
+      document.body.classList.remove('starting');
+      const globe=document.querySelector('#orbit-view');
+      globe.hidden=false;
+      globe.classList.add('globe-mode');
+      document.querySelector('#orbit-time').textContent='14 DEC 2026 04:57:20 UTC';
+    });
+    for(const width of [320,375,390,480,600,821,960,1366]){
+      await page.setViewportSize({width,height:720});
+      const layout=await page.evaluate(async()=>{
+        await document.fonts.ready;
+        const name=document.createRange();
+        name.selectNodeContents(document.querySelector('#projects span').firstChild);
+        const box=name.getBoundingClientRect();
+        const overlaps=['.orbit-clock','.orbit-view-controls'].filter(selector=>{
+          const rect=document.querySelector(selector).getBoundingClientRect();
+          return rect.width && rect.left<box.right && rect.top<box.bottom && rect.bottom>box.top;
+        });
+        return {name:name.toString(),visible:box.width>0 && box.left>=0 && box.right<=innerWidth,overlaps};
+      });
+      assert.deepEqual(layout,{name:'Nebula Space Systems',visible:true,overlaps:[]},'Header at '+width+'px');
+    }
+    await page.setViewportSize({width:960,height:640});
     await page.goto(app.url+'/?view=sky');
     await page.locator('canvas[data-propagator]').first().waitFor({state:'attached',timeout:25000});
     await page.locator('[data-projects]:visible').first().click({timeout:5000});

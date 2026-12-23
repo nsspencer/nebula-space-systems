@@ -91,7 +91,7 @@ try{
   await w.locator('[name=count]').fill('120');
   const [done]=await Promise.all([page.waitForEvent('download'),btn(w,'Resume & download').click()]);
   const text=await readFile(await done.path(),'utf8');
-  const header=JSON.parse(text.split('\r\n')[0].replace('# Orbital Field ',''));
+  const header=JSON.parse(text.split('\r\n')[0].replace('# Nebula Space Systems ',''));
   assert.equal(text.slice(text.indexOf('\r\n')+2),csv);
   assert.equal(header.rows,571);assert.ok(header.run.revision);
   await btn(w,'Clear saved blocks').click();

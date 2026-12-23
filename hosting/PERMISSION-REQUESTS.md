@@ -6,7 +6,7 @@ These drafts have not been sent. Keep replies with the corresponding asset versi
 
 **To** — [Dr. T. S. Kelso](https://celestrak.org/) · TS.Kelso@celestrak.org
 
-**Subject — Public use of orbital and environmental data in Orbital Field**
+**Subject — Public use of orbital and environmental data in Nebula Space Systems**
 
 We are preparing a publicly accessible browser application at www.nebulaspacesystems.com. It visualizes satellite orbits and supports engineering studies. Visitors may use it for commercial work, save projects and export tables, images and videos.
 
@@ -26,7 +26,7 @@ May we redistribute these specific files, selections and derived data in this ma
 
 **Subject — Numerical coefficients for a browser implementation of ITU-R P.676-12**
 
-We are preparing Orbital Field, a public web application at www.nebulaspacesystems.com for satellite visualization and mission analysis. It includes a JavaScript implementation of atmospheric gas attenuation. The browser receives the numerical oxygen and water-vapour line parameters in Tables 1 and 2 of ITU-R P.676-12 via ITU-Rpy 0.4.0. We retain the software's MIT license and source attribution. The application does not distribute a copy of the Recommendation itself.
+We are preparing Nebula Space Systems, a public web application at www.nebulaspacesystems.com for satellite visualization and mission analysis. It includes a JavaScript implementation of atmospheric gas attenuation. The browser receives the numerical oxygen and water-vapour line parameters in Tables 1 and 2 of ITU-R P.676-12 via ITU-Rpy 0.4.0. We retain the software's MIT license and source attribution. The application does not distribute a copy of the Recommendation itself.
 
 May we include these numerical coefficients in downloadable client-side source files and offline browser caches for public access, including potential commercial use and user exports of the calculated results? We are referring to the [August 2019 edition](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.676-12-201908-S%21%21PDF-E.pdf). If separate permission is necessary, please identify the applicable terms and how to obtain it. Please advise on the preferred wording for attribution.
 

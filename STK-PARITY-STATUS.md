@@ -4,7 +4,7 @@ The [project guide](PROJECT-GUIDE.md) covers the live viewer, Studio and predict
 
 [Open the Tidewatch fleet study](http://127.0.0.1:4173/?studio=tidewatch-fleet-study) · [Open on this computer](http://127.0.0.1:4173/?studio=tidewatch-fleet-study) · [Portable scenario and results](output/Tidewatch-fleet-study.json) · [Original roadmap](STK-PARITY.md)
 
-The five constellation milestones and seven follow-up engineering checks have working implementations within the limits below. The original [36 workflow items](STUDIO-IMPLEMENTATION.md) remain individually documented. This record describes tested behavior in Orbital Field. No licensed STK installation or exported STK reference was available for a direct product comparison.
+The five constellation milestones and seven follow-up engineering checks have working implementations within the limits below. The original [36 workflow items](STUDIO-IMPLEMENTATION.md) remain individually documented. This record describes tested behavior in Nebula Space Systems. No licensed STK installation or exported STK reference was available for a direct product comparison.
 
 ## Try the acceptance mission
 

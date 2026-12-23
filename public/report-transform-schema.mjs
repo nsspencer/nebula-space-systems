@@ -29,7 +29,7 @@ export function transformSchema(){
     select:list(record({column:text,unit:text,name:text,as:text},['column']),1),
     sort:list(record({column:text,direction:choices('asc','desc')},['column']))
   },['version']);
-  schema.description='Orbital Field tabular transform v1. Align, derive, require every filter, group and aggregate, sort stably with nulls last, then project and convert.';
+  schema.description='Nebula Space Systems tabular transform v1. Align, derive, require every filter, group and aggregate, sort stably with nulls last, then project and convert.';
   schema.examples=[
     {version:1,derive:[{id:'speed',formula:'hypot(x,y)',refs:{x:'vx',y:'vy'},unit:'km/s'}],
       filters:[{column:'speed',op:'ge',value:1000,unit:'m/s'}],groupBy:['vehicle'],
