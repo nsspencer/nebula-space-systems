@@ -285,6 +285,7 @@ export async function createOrbitScene(canvas) {
   const stars = createStars(pixelRatio);
   scene.add(stars);
   const objects = createOrbitObjects(scene, pixelRatio);
+  let pendingRideFrame;
   const globeLayer=new THREE.Group();scene.add(globeLayer);
   // Hiding the catalog leaves the selected orbit and its reticle available.
   const catalogLayer = new THREE.Group();
@@ -358,13 +359,17 @@ export async function createOrbitScene(canvas) {
     }
   }
 
-  const transfer = modelTransfer(async (key, bytes, signal) => {
+  const transfer = modelTransfer(async (key, bytes, signal, beforeUse) => {
     const craft = await loadSpacecraft(key, earth, reduced, bytes);
     try {
       signal.throwIfAborted();
       // Prepare with the real lighting without changing the visible craft.
       await renderer.compileAsync(craft, vehicleCamera, vehicleScene);
       signal.throwIfAborted();
+      if (beforeUse) {
+        await beforeUse();
+        signal.throwIfAborted();
+      }
     } catch (error) {
       releaseSpacecraft(craft);
       throw error;
@@ -375,12 +380,13 @@ export async function createOrbitScene(canvas) {
     const key = record && spacecraftFor(record).key;
     transfer.prefetch(models.has(key) ? null : key);
   }
-  async function prepareModel(record) {
+  async function prepareModel(record,beforeUse) {
     const { key, label } = spacecraftFor(record);
     if (models.has(key)) {
       transfer.cancel();
+      if (beforeUse) await beforeUse();
       useModel(key, models.get(key));
-    } else await transfer.prepare(key);
+    } else await transfer.prepare(key,beforeUse);
     return label;
   }
 
@@ -420,6 +426,7 @@ export async function createOrbitScene(canvas) {
     descentStart = null;
     lastCamera = null;
     objects.clear();
+    pendingRideFrame=null;
     lastFrame = 0;
   }
 
@@ -502,6 +509,18 @@ export async function createOrbitScene(canvas) {
     point.project(camera);
     if (!(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1)) return null;
     return { x: (1 + point.x) * width / 2, y: (1 - point.y) * height / 2 };
+  }
+  // The nearby vehicle is rendered in a separate metre-scale pass. Test
+  // that pass only for actual tap candidates, never once per catalog point
+  // or once per animation frame.
+  const picker=new THREE.Raycaster(undefined,undefined,vehicleCamera.near,vehicleCamera.far);
+  function vehicleBlocks(x,y) {
+    if (!vehicleDepth || !spacecraft) return false;
+    picker.setFromCamera({x:2*x/width-1,y:1-2*y/height},vehicleCamera);
+    return picker.intersectObject(spacecraft,true).some(({object})=>{
+      for(let node=object;node;node=node.parent)if(!node.visible)return false;
+      return object.material?.visible!==false;
+    });
   }
   function lens(fov) {
     if (camera.fov === fov) return;
@@ -665,6 +684,12 @@ export async function createOrbitScene(canvas) {
     bounce.position.copy(ride.radial).negate();
     bounce.color.copy(earth.earthshine.update(ride.radial, position.length(), sun, now));
     objects.enabled=controls.instruments&&controls.layers?.satellites!==false;
+    // A worker can reply between rendering and a tap. Commit its new
+    // positions, IDs and epoch together on the next draw.
+    if (pendingRideFrame) {
+      objects.set(pendingRideFrame);
+      pendingRideFrame=null;
+    }
     objects.update(time, sun, trails, pixelRatio, controls.display);
     lightning.update(sun, camera, height, pixelRatio, now);
     // While the lens is still turning down, stream the final shot. Don't
@@ -709,7 +734,7 @@ export async function createOrbitScene(canvas) {
     lightning.update(sun, camera, height, pixelRatio, now);
     if (focus) focus.frameSpeed = globeSpeed(focus, false);
     const radius = height / Math.max(1, mapView.width / 7);
-    const count = globeObjects.update(time, width, height, radius, controls.band, trails, false, controls.instruments && focus,controls.display);
+    const count = globeObjects.update(time, width, height, radius, controls.band, trails && flat.layers.satellites, false, controls.instruments && focus,controls.display,true);
     flat.markers.visible = count > 0 && flat.layers.satellites;
     const footprint = earth.updateFootprint(focus,controls.instruments && controls.footprint);
     renderer.render(flat.scene, flat.camera);
@@ -818,7 +843,13 @@ export async function createOrbitScene(canvas) {
     setCustomRecords: globeObjects.setCustomRecords,
     visitHeads: globeObjects.visitHeads,
     pickMap: globeObjects.pickMap,
-    setObjects(snapshot) { (globe ? globeObjects : objects).set(snapshot); },
+    setObjects(snapshot) { if (globe) globeObjects.set(snapshot); else pendingRideFrame=snapshot; },
+    pickRide(x,y,radius) {
+      if(globe)return null;
+      const id=objects.pick(camera,width,height,x,y,radius,vehicleBlocks);
+      return id&&!vehicleBlocks(x,y)?id:null;
+    },
+    projectRide(id) { return globe?null:objects.project(camera,width,height,id); },
     pick(x, y, radius) { return catalogLayer.visible ? globeObjects.pick(camera, x, y, radius) : null; },
     pickEarth(x, y) { return pickEarth(camera, width, height, x, y); },
     projectEarth(point) { return projectEarth(camera, width, height, point); },

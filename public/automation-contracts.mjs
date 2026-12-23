@@ -7,7 +7,7 @@ const utc={type:'integer',description:'UTC milliseconds since Unix epoch'};
 const scenario=object({id:text,name:text,epoch:utc,start:utc,end:utc,time:utc,records:integer,locations:integer,calculations:integer},['id','name','start','end']);
 const problem=object({code:text,message:text,hint:text,path:text},['code','message']);
 const windows=list(object({id:text,group:{enum:['view','tab','tool','panel']},title:text,kind:text,visible:boolean,
-  hidden:boolean,rect:{...list(number),minItems:4,maxItems:4},actions:list(text),
+  hidden:boolean,rect:{...list(number),minItems:4,maxItems:4},actions:list(text),chart:{type:'object',description:'Current chart for of_windows list with a session tab ID. Pass to of_view or of_stream figure.chart.'},
   active:boolean,secondary:boolean,index:integer,session:boolean,folded:boolean,floating:boolean,expanded:boolean,stale:boolean,side:text,jobId:text},
   ['id','group','title','kind','visible']));
 const job=object({id:text,type:text,state:{enum:['running','complete','paused','failed','cancelled']},current:boolean,
@@ -52,16 +52,18 @@ const catalog=object({origin:text,observed:utc,sha256:text,version:text,offline:
   feeds:list(object({name:text,cached:boolean,publishedAt:{type:['integer','null']}}))});
 const changes={changes:list(object({...ids,kind:text})),affected:names,preserved:rows};
 const bindings=object({...shared,selected:text,updated:names,bindings:rows,affected:names},['committed','bindings','affected']);
+const jobWithPreview=object({...job.properties,preview:object({...page,summary,quality:rows},['offset','next','total','rows'])},job.required);
 const responses={
   of_live:object({mode:text,follow:boolean,selected:optionalText,time:utc,camera:{type:'object'},layers:{type:'object'},windows,windowId:text,sequence:integer,events:list(object({sequence:integer,name:text,ok:boolean,revision:text,utc:text}))},['mode','follow','sequence','events']),
   of_view:object({window:text,selected:optionalText,time:utc,jobId:text,chart:record,tabId:text},['window']),
   of_windows:object({windows},['windows']),
   of_workflow:workflowOutput,
   of_status:object({version:integer,mode:text,scenario,grants:names,jobs:list(job),workflows:list(workflowStatus),context,
-    paused:boolean,undo:integer,redo:integer,workflow:text},['scenario','jobs','grants']),
+    paused:boolean,undo:integer,redo:integer,workflow:text,sequence:integer,selected:optionalText,follow:boolean,
+    visible:list(object({id:text,title:text,active:boolean}))},['scenario','jobs','grants']),
   of_session:context,of_new:scenario,of_import:scenario,of_history:scenario,of_catalog:object(page,['offset','total','next','rows']),
   of_commands:object({...shared,...changes,changed:boolean,selected:optionalText,responses:list({})},['committed']),
-  of_run:job,of_wait:job,of_analysis:job,of_quantity:job,of_design:job,of_passes:job,
+  of_run:jobWithPreview,of_wait:jobWithPreview,of_analysis:job,of_quantity:job,of_design:job,of_passes:job,
   of_job:anyOf(job,object({forgotten:text},['forgotten'])),
   of_results:object({...page,job,scenario,input:record,summary,partial:boolean,quality:rows,compute:record},['offset','next','rows','job','total']),
   of_query:anyOf(queryPlan,job),of_validate:anyOf(queryPlan,job),

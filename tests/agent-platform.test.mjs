@@ -32,6 +32,33 @@ test('engineering metadata preserves electrical dimensions, fields and reusable 
   assert.deepEqual(field,{id:'v',unit:'km/s',frame:'GCRF',dimensions:{m:1,s:-1},baseScale:1000});
   s.close();
 });
+test('a timed-out run stays addressable, cancelled waits detach, and the remaining waiter gets the right page',async()=>{
+  let release;
+  const s=createAutomationSession({grants,worker:async(data,signal,send)=>{
+    await new Promise(resolve=>{release=resolve});
+    signal.throwIfAborted();
+    send({chunk:{blob:new Blob([JSON.stringify([{v:10},{v:20}])]),offset:0,count:2},total:2,progress:1});
+    return {total:2,table:{columns:[{id:'v',unit:'km/s'}]}};
+  }});
+  try{
+    const first=await s.call('of_run',{request:{id:'test'},previewRows:1,timeoutMs:0});
+    assert.equal(first.data.state,'running');
+    assert.equal(first.data.preview,undefined);
+    const job=first.data.id,owner=new AbortController();
+    const wait=s.call('of_wait',{job,previewRows:1},{signal:owner.signal});
+    const other=s.call('of_wait',{job,previewRows:1});
+    owner.abort();
+    assert.equal((await wait).ok,false);
+    assert.equal((await s.call('of_status',{compact:true})).data.jobs[0].state,'running');
+    release();
+    const {data}=await other;
+    assert.equal(data.state,'complete');
+    assert.deepEqual(data.preview.rows,[{v:10}]);
+    assert.equal(data.preview.next,1);
+    assert.equal(data.preview.summary.table.columns[0].unit,'km/s');
+    assert.deepEqual((await s.call('of_results',{job,offset:data.preview.next})).data.rows,[{v:20}]);
+  }finally{s.close()}
+});
 test('an aborted request cannot leave an undelivered background job running',async()=>{
   const owner=new AbortController();
   const s=createAutomationSession({grants,worker:async(data,signal)=>{

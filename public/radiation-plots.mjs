@@ -114,7 +114,21 @@ export function paged(ctx,host,rows,seek){
   }
   paint();
 }
-export function rowsFor(q,key,runs,c){
+export const rateComponents={total:'Total trapped',electron:'Electrons',proton:'Protons',brems:'Bremsstrahlung'};
+function trackSample(b,k){
+  if(k==='total')return b;
+  return b.peaks?.[k]??{...b,peak:b[k]};
+}
+export function trackPeak(q,k){
+  let peak=null;
+  for(const b of q.history){
+    const s=trackSample(b,k);
+    if(s.peak>(peak?.peak??0))peak=s;
+  }
+  return peak;
+}
+const coverage=(s,k)=>s[k+'L']!=null?'in range':s[k+'Shell']!=null?'outside table':'missing field';
+export function rowsFor(q,key,runs,c,component='total'){
   const list=key==='matrix'?runs.flatMap(r=>r.curve.map(v=>[r,v])):key==='trades'?runs.map(r=>[r,r.focus]):q.curve.map(v=>[q,v]);
   if(key==='shield'||key==='trades'||key==='matrix')return [
     ['Orbit','Environment','Al mm','TID krad(Si)','Electron krad','Brems krad','Trapped p krad','Solar p krad','Design factor achieved','Headroom krad','Budget life y','Al mass kg','g/cm²','DDD MeV/g','1 MeV n/cm²','Expected events','P ≥1','First meeting mm','Half-step Δ at reference %','Orbit ID','Rating required krad(Si)','Inside budget','Geometry','Life y','Start UTC','End UTC','Peak e >1 MeV /cm²/s','Peak p >50 MeV /cm²/s'],
@@ -126,8 +140,13 @@ export function rowsFor(q,key,runs,c){
     ...q.reference.map(v=>[v.depth,v.ref,v.estimate,v.percent,v.study,q.refGeometry,c.geometry,c.referenceDays||null,q.days])];
   if(key==='sectors')return [['Sector','Weight %','Al mm','TID krad(Si)','DDD MeV/g','Expected events','P ≥1'],
     ...numericSectors(c,q),['Weighted',100,q.sector.meanDepth,q.sector.total/1000,q.sector.ddd,q.sector.events,q.sector.probability]];
-  return [['Peak sample UTC','Bin start UTC','Bin end UTC','Latitude °','Longitude °','Altitude km','Mean rad(Si)/h','Peak rad(Si)/h','Cumulative rad(Si)','Electron L','Proton L'],
-    ...q.history.map(b=>[stamp(b.time),stamp(b.start),stamp(b.end),b.latitude,b.longitude,b.altitude,b.rate*3600,b.peak*3600,b.cumulative,b.eL,b.pL])];
+  const k=key==='map'?component:'total';
+  return [['Peak sample UTC','Bin start UTC','Bin end UTC','Latitude °','Longitude °','Altitude km','Total mean rad(Si)/h',rateComponents[k]+' peak rad(Si)/h','Total cumulative rad(Si)','Electron L','Proton L','AE8','AP8'],
+    ...q.history.map(b=>{
+      const s=trackSample(b,k);
+      return [stamp(s.time),stamp(b.start),stamp(b.end),s.latitude,s.longitude,s.altitude,b.rate*3600,s.peak*3600,b.cumulative,
+        s.eShell??s.eL,s.pShell??s.pL,coverage(s,'e'),coverage(s,'p')];
+    })];
 }
 import {shieldPlan} from './radiation-settings.mjs';
 function numericSectors(c,q){
@@ -148,19 +167,23 @@ export function loadCoastlines(){
     return outline;
   }).catch(()=>{coastlines=null;return null;});
 }
-export function doseTrack(ctx,host,q){
+export function doseTrack(ctx,host,q,k='total'){
   const canvas=ctx.el(host,'canvas');canvas.width=1536;canvas.height=828;
-  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Peak trapped dose rate along the spacecraft ground track');
+  const title=rateComponents[k],top=trackPeak(q,k);
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title+' dose rate along the spacecraft ground track');
   const g=canvas.getContext('2d'),scale=canvas.width/360;
   const color=['#546d90','#3eb2d1','#61dabb','#c1ec9e','#ffe085','#ffb054','#ff7056','#ff547f'];
-  const bins=color.map(()=>[]),peak=q.peak.rate;
-  const points=q.history.map(s=>{
+  const bins=color.map(()=>[]),peak=top?.peak??0,omitted=[],zero=[];
+  const points=q.history.map(b=>{
+    const s=trackSample(b,k);
     const x=(s.longitude+180)*scale,y=(90-s.latitude)*scale;
     const level=peak&&s.peak>0?Math.max(0,Math.min(1,1+Math.log10(s.peak/peak)/4)):0;
     const index=Math.round((color.length-1)*level);
-    const dot={x,y,s};bins[index].push(dot);return dot;
+    const unavailable=k==='total'?s.eL==null&&s.pL==null:k==='proton'?s.pL==null:s.eL==null;
+    const dot={x,y,s,unavailable};
+    (unavailable?omitted:s.peak>0?bins[index]:zero).push(dot);return dot;
   });
-  const desc=ctx.el(host,'p','Hover or select a point to inspect the peak sample. Select it to move the clock.','rd-readout');
+  const desc=ctx.el(host,'p','Hover to inspect the rate and magnetic shells. Click to move the clock.','rd-readout');
   function paint(coast){
     g.fillStyle='#051322';g.fillRect(0,0,1536,828);
     g.fillStyle='#8faabc';g.font='18px monospace';
@@ -173,20 +196,25 @@ export function doseTrack(ctx,host,q){
       g.fillStyle='#7391a8';g.fillText(lat+'°',6,y-8);
     }
     if(coast){g.strokeStyle='#57758a';g.lineWidth=1.6;g.stroke(coast);}
+    g.fillStyle='#28465d';
+    for(const {x,y} of zero)g.fillRect(x-1,y-1,2,2);
+    g.strokeStyle='#a6aab6';g.lineWidth=1.3;g.beginPath();
+    for(const {x,y} of omitted){g.moveTo(x-2,y+2);g.lineTo(x+2,y-2);}
+    g.stroke();
     for(let i=0;i<bins.length;i++){
       g.fillStyle=color[i];g.globalAlpha=i ? .92 : .5;g.beginPath();
       for(const {x,y} of bins[i]){const radius=2.4+i*.64;g.moveTo(x+radius,y);g.arc(x,y,radius,0,Math.PI*2);}
       g.fill();
     }
     g.globalAlpha=1;g.strokeStyle='#fff5e1';g.lineWidth=2;g.beginPath();
-    g.arc((q.peak.longitude+180)*scale,(90-q.peak.latitude)*scale,13,0,Math.PI*2);g.stroke();
+    if(top){g.arc((top.longitude+180)*scale,(90-top.latitude)*scale,13,0,Math.PI*2);g.stroke();}
     g.fillStyle='#daebfc';g.font='21px monospace';
-    g.fillText('Trapped dose rate · rad(Si)/h',26,802);
+    g.fillText(title+' · rad(Si)/h',26,802);
     if(peak){
       g.fillText('≤ '+fmt(peak*.36),520,802);
       for(let i=0;i<color.length;i++){g.fillStyle=color[i];g.fillRect(725+i*70,783,70,18);}
       g.fillStyle='#ffb579';g.fillText(fmt(peak*3600),1310,802);
-    }
+    }else g.fillText('No positive modeled rates',600,802);
   }
   paint();
   loadCoastlines().then(coast=>{if(canvas.isConnected)paint(coast);});
@@ -195,10 +223,14 @@ export function doseTrack(ctx,host,q){
     let best=35**2,nearest;
     for(const dot of points){
       const d=(x-dot.x)**2+(y-dot.y)**2;
-      if(d<best){best=d;nearest=dot.s;}
+      if(d<best){best=d;nearest=dot;}
     }
-    if(nearest)desc.textContent=stamp(nearest.time)+' · '+fmt(nearest.latitude)+'° lat · '+fmt(nearest.longitude)+'° lon · '+fmt(nearest.altitude)+' km · '+fmt(nearest.peak*3600)+' rad(Si)/h';
-    return nearest;
+    if(nearest){
+      const {s,unavailable}=nearest;
+      desc.textContent=stamp(s.time)+' · '+fmt(s.latitude)+'° lat · '+fmt(s.longitude)+'° lon · '+fmt(s.altitude)+' km · '+
+        (unavailable?'Omitted':fmt(s.peak*3600)+' rad(Si)/h')+' · AE8 L '+fmt(s.eShell)+' ('+coverage(s,'e')+') · AP8 L '+fmt(s.pShell)+' ('+coverage(s,'p')+')';
+    }
+    return nearest?.s;
   };
   canvas.onpointermove=hit;canvas.onclick=e=>{const s=hit(e);if(s)ctx.seek(s.time);};
   return canvas;

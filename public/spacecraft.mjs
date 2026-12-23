@@ -67,7 +67,7 @@ export function modelTransfer(decode, request = fetch) {
     if (!key || connection?.saveData || /2g/.test(connection?.effectiveType)) return cancel();
     if (current?.key !== key) start(key, true);
   }
-  function prepare(key) {
+  function prepare(key,beforeUse) {
     const job = current?.key === key ? current : start(key, false);
     if (job.ready) return job.ready;
     clearTimeout(job.timeout);
@@ -77,7 +77,7 @@ export function modelTransfer(decode, request = fetch) {
       // next download with them but never decode two models simultaneously.
       if (decoding) await decoding;
       signal.throwIfAborted();
-      const work = Promise.resolve(decode(key, bytes, signal));
+      const work = Promise.resolve(decode(key, bytes, signal, beforeUse));
       decoding = work.catch(() => {});
       await work;
       signal.throwIfAborted();

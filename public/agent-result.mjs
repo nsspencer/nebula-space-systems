@@ -1,6 +1,7 @@
 import {indexedColumns,tableSpec} from './agent-camera.mjs';
 import {caption,displayCell,mountPlot,geographicLayer} from './agent-render.mjs';
 import {visualValue} from './automation-reports.mjs';
+import {traceEditor} from './trace-editor.mjs';
 
 // Page immutable worker output in place. No export grant, full-table clone or solver rerun.
 export async function presentResult({job,page,mode,options={},at,seek,clock,guard,chartData,dismiss:onDismiss,arrange}){
@@ -12,7 +13,8 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
   const [dismiss,prev,next]=box.querySelectorAll('button');
   const q=s=>box.querySelector(s),chart=q('canvas'),select=q('select'),table=q('table');
   let offset=0,closed=false,serial=0,viewer,mapCanvas,mapStatus,paintMap,jump,manual=false;
-  let mounted,drawId=0,visible=false,frame,sleep,title;
+  let mounted,styles,drawId=0,visible=false,frame,sleep,title;
+  const pageStyles=new Map();
   let chartWidth=Math.max(280,Math.min(553,innerWidth-64)),chartHeight=chartData?Math.min(335,Math.max(245,innerHeight*.46)):265;
   const figure=q('figure');
   const resize=()=>{
@@ -41,7 +43,7 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
   };
   const close=()=>{
     closed=true;observer.disconnect();clearTimeout(sleep);cancelAnimationFrame(frame);
-    mounted?.dispose();mounted=null;viewer?.destroy();viewer=null;box.remove();
+    styles?.dispose();mounted?.dispose();mounted=null;viewer?.destroy();viewer=null;box.remove();
   };
   if(chartData&&mode==='plot')q('nav').hidden=true;
   if(options.map){
@@ -107,6 +109,8 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
         const plot=await mountChart(chart,chartWidth,chartHeight,chartData,()=>!closed&&id===serial,seek);
         if(!plot||closed||id!==serial){plot?.dispose();return}
         mounted=plot;resize();
+        styles=traceEditor(q('header'),{before:expand,read:()=>chartData.chart,paint:plot.restyle,
+          commit:chart=>{chartData.chart=chart}});
         const m=chartData.metadata,kind=m.type==='boxplot'?'Box and whisker':m.type;
         const summary=kind[0].toUpperCase()+kind.slice(1)+' · All '+m.rows.toLocaleString()+' rows'+(m.missing?' · '+m.missing+' missing or excluded':'')+
           (m.outliers!=null?' · '+m.outliers+(m.outliers===1?' outlier':' outliers'):'')+(m.excluded?.some(Boolean)?' · '+m.excluded.reduce((a,b)=>a+b,0)+' outside range':'');
@@ -118,6 +122,7 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
       }
       const renderId=++drawId;
       chart.onclick=null;
+      styles?.dispose();styles=null;
       mounted?.dispose();mounted=null;
       if(mode==='table'){q('p').textContent=fields.length+' fields';return}
       if(!choices.length&&!options.series&&!options.column){q('p').textContent='No numeric column on this page.';return}
@@ -126,6 +131,7 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
         view.column=select.value;delete view.series;
         if(manual)delete view.styles;
       }
+      for(const id of view.series??[view.column])if(pageStyles.has(id))view.styles={...view.styles,[id]:pageStyles.get(id)};
       let plot;
       try{
         plot=await mountPlot(chart,chartWidth,chartHeight,source,view,()=>!closed&&id===serial&&renderId===drawId);
@@ -137,6 +143,14 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
       mounted=plot;resize();
       chart.hidden=false;q('div').hidden=mode==='plot';
       const {low,high,x,px,start:lo,end:hi,series}=plot;
+      if(plot.restyle){
+        const original=()=>({type:'line',series:series.map(({field,color,weight,stroke,outlineColor,outlineWidth})=>({
+          field:field.id,name:caption(field),color,weight,stroke,outlineColor,outlineWidth,...pageStyles.get(field.id)
+        }))});
+        const stylesById=d=>Object.fromEntries(d.series.map(({field,name,...style})=>[field,style]));
+        styles=traceEditor(q('header'),{before:expand,studio:true,read:original,paint:d=>plot.restyle(stylesById(d)),
+          commit:d=>{for(const [id,style] of Object.entries(stylesById(d)))pageStyles.set(id,style)}});
+      }
       const valid=series.reduce((n,s)=>n+s.valid,0);
       q('p').textContent='Page range · '+Number(low.toPrecision(7))+' to '+Number(high.toPrecision(7))+' · '+valid+' samples';
       chart.setAttribute('aria-label',(x?caption(x):'Row')+' · '+series.map(s=>caption(s.field)).join(', ')+(time?' · click to seek':''));
@@ -187,7 +201,7 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
   };
   try{
     await load(options.offset??0);guard();at=null;
-    return {title,element:box,close(){expanded.disconnect();close()},sync:t=>paintMap?.(t),
+    return {title,element:box,chart:()=>chartData?.chart,close(){expanded.disconnect();close()},sync:t=>paintMap?.(t),
       visible(on){
         const content=box.closest('.sd-content');
         expanded.disconnect();

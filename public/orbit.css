@@ -121,6 +121,21 @@ html:has(.orbit-view:not([hidden])) { overflow: hidden; }
   position: absolute; top: -10px; left: -10px; width: 20px; height: 20px; pointer-events: none;
   border-radius: 50%; border: 1.5px solid #fff1c8; box-shadow: 0 0 8px #ffbd5aab, inset 0 0 6px #000a;
 }
+#ride-target:not([hidden]) {
+  position:absolute; z-index:6; top:max(78px,11vh,calc(env(safe-area-inset-top) + 62px));
+  left:50%; transform:translateX(-50%); display:flex; align-items:center;
+  width:max-content; max-width:calc(100% - 26px); padding:4px 4px 4px 14px;
+  color:#f5f1e7; background:#061224f2; border:1px solid #a4c6e055; border-radius:8px;
+  box-shadow:0 8px 28px #01061270; font:11px/1.5 var(--mono); pointer-events:auto;
+}
+.studio-open #ride-target:not([hidden]) { top:12px; }
+#ride-target div { min-width:0; margin-right:12px; }
+#ride-target strong { display:block; max-width:36ch; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; font-size:12px; }
+#ride-target-info { display:block; color:#b9cee5; overflow-wrap:anywhere; }
+#ride-target button { color:var(--gold); flex:none; min-height:44px; padding:0 10px; white-space:nowrap; border:none; font:inherit; touch-action:manipulation; }
+#ride-target button:hover { background:#adc8de1a; }
+#ride-target button:disabled { opacity:.6; }
+#ride-target #ride-target-close { color:#d2e2f4; font-size:20px; width:42px; }
 #globe-tools {
   display: grid; grid-template-columns: 1fr 1fr; position: absolute; top: 48%;
   transform: translateY(-50%); right: 4vw; gap: 1px; overflow: hidden; border-radius: 6px;

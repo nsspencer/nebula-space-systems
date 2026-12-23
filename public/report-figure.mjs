@@ -106,10 +106,12 @@ export async function renderFigure(source,view={},progress=()=>{},budgetBytes=32
     const c=columns.get(id),style=view.columns?.[id]??{};
     if(!numeric(c)||c===x)throw invalid('Choose a numeric Y column different from X. Check '+id+'.','series['+i+']');
     const stroke=style.stroke??'auto',color=style.color??colors[i%colors.length],weight=style.weight??1.5;
+    const outlineColor=style.outlineColor??'#071323',outlineWidth=style.outlineWidth??0;
     if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!Number.isFinite(weight)||weight<.5||weight>6||
+        typeof outlineColor!=='string'||!/^#[0-9a-f]{6}$/i.test(outlineColor)||!Number.isFinite(outlineWidth)||outlineWidth<0||outlineWidth>12||
         !strokes.includes(stroke))
       throw invalid('Check line color, stroke and line width on '+id+'.','columns.'+id);
-    return {c,color,weight,stroke:stroke==='auto'&&c.interpolation==='hold'?'step':stroke,scale:style.scale,range:range()};
+    return {c,color,weight,outlineWidth,outlineColor,stroke:stroke==='auto'&&c.interpolation==='hold'?'step':stroke,scale:style.scale,range:range()};
   });
   const joined=!!view.overlay&&new Set(series.map(s=>s.c.unit)).size===1;
   const xr=range(),all=range();
@@ -168,10 +170,14 @@ export async function renderFigure(source,view={},progress=()=>{},budgetBytes=32
   }
   text((left+right)/2,h-43,axis,14,'#b7cce0','middle');
   const flush=s=>{
-    const {n,weight,color,stroke}=s;
+    const {n,stroke}=s;
     const clip=' clip-path="url(#lane'+n+')"';
-    if(s.d)emit('<path'+clip+' fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+weight+'"'+(stroke==='dash'?' stroke-dasharray="6 5"':'')+' d="'+s.d+'"/>');
-    if(s.markers)emit('<path'+clip+' stroke="'+color+'" stroke-width="'+(weight+2)+'" stroke-linecap="round" d="'+s.markers+'"/>');
+    function draw(color,weight){
+      if(s.d)emit('<path'+clip+' fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+weight+'"'+(stroke==='dash'?' stroke-dasharray="6 5"':'')+' d="'+s.d+'"/>');
+      if(s.markers)emit('<path'+clip+' stroke="'+color+'" stroke-width="'+(weight+2)+'" stroke-linecap="round" d="'+s.markers+'"/>');
+    }
+    if(s.outlineWidth)draw(s.outlineColor,s.weight+s.outlineWidth*2);
+    draw(s.color,s.weight);
     s.d=s.markers='';
   };
   const end=s=>{

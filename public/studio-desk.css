@@ -1,4 +1,21 @@
 /* The Studio workspace uses the same palette and type as the globe. */
+.trace-editor{position:fixed;inset:0 16px 0 auto;margin:auto 0;width:min(316px,calc(100vw - 32px));box-sizing:border-box;padding:16px;max-height:94dvh;overflow:auto;color:#d9edff;background:#0b1c2e;border:1px solid #62839e;border-radius:12px;box-shadow:0 12px 50px #0008;font:12px/1.4 system-ui;color-scheme:dark}
+.trace-editor.left{inset:0 auto 0 16px}
+.trace-editor::backdrop{background:#0001}
+.trace-editor :is(header,footer,label,section>div){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trace-editor header{font-size:16px;color:#ffddab;margin-bottom:12px}
+.trace-editor :is(button,select,input){color:#e7f4ff;border:1px solid #45647d;background:#102940;padding:5px 8px;border-radius:5px;min-width:0;font:inherit;box-sizing:border-box}
+.trace-editor :is(button,select,input[type=color]){cursor:pointer}
+.trace-editor button:hover{border-color:#a3dddd}
+.trace-editor>select{width:100%;margin-bottom:9px}
+.trace-editor label{margin:7px 0}
+.trace-editor label :is(select,input){width:47%}
+.trace-editor input[type=color]{height:28px;padding:1px 4px}
+.trace-editor section>div{flex-wrap:wrap;justify-content:start}
+.trace-editor output{display:block;color:#ffb59e}
+.trace-editor footer{margin-top:13px;border-top:1px solid #364a62;padding-top:12px}
+.trace-editor footer button:first-child{margin-right:auto}
+.trace-editor footer button:last-child{color:#092333;background:#8defdc;font-weight:600}
 #studio .sd-pane {position:fixed;inset:auto;top:clamp(58px,9vh,108px);left:max(10px,calc(50vw - 240px));width:min(480px,96vw);max-width:98vw;max-height:calc(100dvh - 80px);min-height:190px;display:flex;flex-direction:column;resize:both;overflow:hidden;background:#091726;border-color:#92bfd650;box-shadow:0 25px 88px #0009}
 #studio .sd-pane.wide {width:min(790px,96vw);left:max(2vw,calc(50vw - 395px));top:60px}
 #studio .sd-pane.docked {left:auto;top:56px;right:8px;height:calc(100dvh - 125px);width:min(475px,96vw)}

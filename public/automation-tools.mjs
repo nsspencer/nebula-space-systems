@@ -13,7 +13,7 @@ import {workflowInput} from './workflow-schema.mjs';
 import {transformSchema} from './report-transform-schema.mjs';
 import {contract} from './automation-contracts.mjs';
 import {renderFields,liveViewFields} from './agent-camera.mjs';
-import {plotSchema} from './plot-schema.mjs';
+import {plotSchema,traceOutline} from './plot-schema.mjs';
 import {reportMapSchema} from './report-map.mjs';
 import {anchors,panelActions,validRect} from './panel-layout.mjs';
 import {queryFields,validationFields} from './automation-query.mjs';
@@ -24,12 +24,16 @@ const object={type:'object'};
 const job=string('Session job ID from the preceding operation. Look up available jobs with of_status.');
 const revision=string('Current scenario revision returned by of_status. Required to change the scenario.');
 const pagination={offset:int(0,'Zero-based start. Default 0.'),count:int(1,'Requested page size. Default 50. Follow next until null.')};
+const previewRows=int(1,'Return this many first rows with metadata and quality in preview when complete. Continue with of_results at preview.next.');
+const timeoutMs={type:'integer',minimum:0,maximum:2147483647,description:'Wait up to this many milliseconds. On timeout use of_wait with the returned job ID.'};
 const utc={type:'integer',description:'UTC milliseconds since 1970-01-01.'};
 const tools=[...artifactTools(),campaignTool(),rfTool(),tradesTool(),comparisonTool(),satelliteCatalogTool(),engineeringTool(),estimateTool(),lunarTool()];
 function tool(name,scope,description,properties={},required=[]){
   tools.push({name,scope,description:'['+scope+'] '+description,inputSchema:{type:'object',properties,required,additionalProperties:false}});
 }
-tool('of_status','read','Start here. Session grants, local scenario, revision, jobs and workflow. All operations use version 1.');
+tool('of_status','read','Start with compact:true for scenario, revision, grants, jobs, selection and visible windows in one read. Omit for workflow guidance and full job details.',{
+  compact:{type:'boolean',description:'Small context snapshot. Use of_live for layers, camera and event history.'}
+});
 tool('of_live','read','Read Studio mode, operator selection, clock, camera, layers, windows including hidden panels, and activity since an optional sequence. Use windows[].id and actions with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
 tool('of_view','write','Present results when the operator follows you. Use objectId or typed jobId for report/table/plot/dashboard or coverage. Use chart for a complete job plot (see of_catalog section charts), or flat series for one page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
   ...liveViewFields,
@@ -41,7 +45,7 @@ tool('of_view','write','Present results when the operator follows you. Use objec
 export const tabActions=[...panelActions,'compare','single','close','rename'];
 tool('of_windows','write','Arrange the live workspace when Follow is enabled. Read of_live.windows for exact IDs, actions and state. Activate a view. Hide, show, minimize, restore, expand, reduce, dock, float, move or reset a panel, editor or result group. Reset without an ID resets UI panels only. Result tabs also support compare, single, move by index, close and session-only rename, and require run. Editors cannot be closed remotely. Use of_view to add results.',{
   action:enumeration('list',...tabActions),
-  id:string('Full window ID (including prefix) from of_live. Optional filter for list. Omit to reset all UI panels.'),
+  id:string('Full window ID from of_live. List with a session plot ID returns its current chart including user styles. Reuse with of_view placement replace or of_stream figure.chart. Omit to reset all UI panels.'),
   otherId:string('Second tab ID for compare.'),
   index:int(0,'New zero-based tab position for move.'),
   title:{...string('Session tab title for rename.'),maxLength:120},
@@ -63,8 +67,8 @@ tool('of_session','write','Set the operator-visible objective and assumptions fo
   revision,objective:{type:'string'},assumptions:{type:'array',items:string('Explicit engineering assumption')}
 },['revision']);
 tool('of_workflow','read','Validate or run a data-only workflow. Define reusable functions and map, filter or reduce arrays with expressions. Each step requires the same grants as a direct tool call. Use status, result and checkpoint with the returned id.',workflowInput.properties,workflowInput.required);
-tool('of_wait','run','Wait for a job with optional MCP progress. Returns the latest job status at timeout. Cancelling the wait leaves the job running.',{
-  job,timeoutMs:{type:'integer',minimum:0,maximum:2147483647,description:'Milliseconds per wait. Default 15000. Repeat while running.'}
+tool('of_wait','run','Wait up to 15 seconds by default, with progress. Set previewRows to read the first results in this call. Cancelling the wait leaves the job running.',{
+  job,timeoutMs,previewRows
 },['job']);
 tool('of_catalog','read','Search schemas, executable examples, Workbench operations, live objects and study axes. Query text matches identifiers and labels.',{
   section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure','charts','layers','guides'),
@@ -100,7 +104,8 @@ tool('of_reports','read','Manage Studio report styles and frozen evidence in the
   report:string('Report ID'),id:string('Style or snapshot ID'),name:string('New name'),bindings:object
 },['action']);
 tool('of_history','write','Undo or redo one committed batch. A stale revision is never overwritten.',{revision,direction:enumeration('undo','redo')},['revision','direction']);
-tool('of_run','run','Freeze the current inputs and run a report, grid, calculation, position, access or explanation in a browser worker. Read progress with of_job. Read pages with of_results.',{
+tool('of_run','run','Run a report, grid, calculation, position, access or explanation. Prefer previewRows:5 to run, wait up to 15 seconds and read in one call. Without previewRows or timeoutMs returns immediately. Continue running jobs with of_wait.',{
+  previewRows,timeoutMs,
   request:{type:'object',properties:{id:string('Object ID'),mode:enumeration('at','explain','run','intervals','routes'),time:utc,stepSeconds:{type:'number',minimum:.1,maximum:86400}},required:['id'],additionalProperties:false},
   fresh:{type:'boolean',description:'Skip reuse of an identical finished result.'},blockSize:int(1,'Report rows per worker batch. Default 2048.')
 },['request']);
@@ -177,7 +182,7 @@ const figureSchema={
     overlay:{type:'boolean'},series:{type:'array',items:{type:'string'},minItems:1,uniqueItems:true},
     limits:{type:'array',items:{type:'number'},minItems:2,maxItems:2},
     columns:{type:'object',additionalProperties:{type:'object',properties:{
-      color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},stroke:{enum:['auto','line','points','step','dash','both']},
+      color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},stroke:{enum:['auto','line','points','step','dash','both']},...traceOutline,
       weight:{type:'number',minimum:0.5,maximum:6},scale:{type:'array',items:{type:'number'},minItems:2,maxItems:2}
     }}}
   }

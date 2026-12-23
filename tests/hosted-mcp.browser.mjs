@@ -193,14 +193,18 @@ try{
       const {exerciseAgent}=await import('./agent-acceptance.mjs');
       await exerciseAgent(run,page);
     }
-    await run('of_status');
+    const compact=await run('of_status',{compact:true});
+    assert.ok(Array.isArray(compact.visible));
     await run('of_new',{revision,...scenario,name:'Launch review'});
     await run('of_commands',{revision,mode:'preview',document});
     await run('of_commands',{revision,mode:'commit',document});
-    const job=(await run('of_run',{request:{id:'angles'}})).id;
-    for(let i=0;i<80&&(await run('of_job',{job})).state==='running';i++)await sleep(100);
+    const quick=await run('of_run',{request:{id:'angles'},previewRows:5});
+    const job=quick.id;
+    assert.equal(quick.state,'complete');
     const data=await run('of_results',{job,count:5});
     assert.equal(data.total,361);
+    assert.deepEqual(quick.preview.rows,data.rows);
+    assert.equal(quick.preview.next,5);
     if(missions){
       const recipe=JSON.parse(await readFile(join(home,'skills',skill,'references/tracking.json'),'utf8'));
       await run('of_workflow',{mode:'validate',document:recipe});

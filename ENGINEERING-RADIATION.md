@@ -1,6 +1,8 @@
 # Radiation dose in mission engineering
 
-[Open Meridian](http://127.0.0.1:4173/?studio=integrated) · [Saved AE9/AP9 fluence](RADIATION-IRENE.md) · [Device effects](RADIATION-EFFECTS.md) · [Transfer tests](tests/engineering-radiation.test.mjs)
+[Open Meridian](https://www.nebulaspacesystems.com/?studio=integrated) · [Walker and low orbit validation](validation/radiation-walker.md) · [Saved AE9/AP9 fluence](RADIATION-IRENE.md) · [Device effects](RADIATION-EFFECTS.md) · [Transfer tests](tests/engineering-radiation.test.mjs)
+
+Check the sampling warnings before transferring a result. Missing magnetic coordinates block transfer. A valid magnetic shell outside the trapped particle tables is counted separately for each species. These cutoffs omit unknown exposure and limit the interpretation of an annualized rate to modeled contributions. Check `outsideBothSeconds`, `electronOutsideSamples` and `protonOutsideSamples` in the evidence.
 
 1. Choose one spacecraft. Under **Mission → Exposure**, select a model, aluminum depth and geometry. The default `worst` pairs historical AE8 MAX electrons with AP8 MIN protons. It provides a screening case without a statistical confidence level. The full sphere represents isotropic shielding around silicon.
 2. Set an offset from the Studio scenario start and an exposure duration in seconds. Zero duration uses the remaining scenario. Select **Calculate dose**. The browser worker samples the selected Studio trajectory, separately from the engineering rehearsal. Publish any additional achieved maneuvers into a trajectory first if they need to affect exposure.

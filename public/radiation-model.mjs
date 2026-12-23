@@ -60,12 +60,19 @@ async function fly(record,c,interval,lib,progress,env,historyLimit){
   const status={},history=[];
   let ePeak=0,pPeak=0;
   const bins=rate?Math.max(1,Math.ceil((interval.end-interval.start)/Math.round(c.step*1000)/historyLimit)):0;
-  let count=0,peak=null,bin,minimum=Infinity,maximum=-Infinity,noField=0;
+  let count=0,peak=null,bin,minimum=Infinity,maximum=-Infinity;
+  const coverage={noField:0,outsideBoth:0,outsideBothSeconds:0,eOutside:0,pOutside:0,eMissing:0,pMissing:0};
   for await(const q of radiationTrack(record,interval.start,interval.end,c.step,lib,c.engine,status)){
     const f=sample(q.latitude,q.longitude,q.altitude,c.model,scratch);
     ePeak=Math.max(ePeak,f.eAbove1??0);
     pPeak=Math.max(pPeak,f.pAbove50??0);
-    if(f.eL==null&&f.pL==null)noField++;
+    const eShell=f.eShell??f.eL??null,pShell=f.pShell??f.pL??null;
+    if(eShell==null)coverage.eMissing++;else if(f.eL==null)coverage.eOutside++;
+    if(pShell==null)coverage.pMissing++;else if(f.pL==null)coverage.pOutside++;
+    if(eShell==null||pShell==null)coverage.noField++;
+    else if(f.eL==null&&f.pL==null){
+      coverage.outsideBoth++;coverage.outsideBothSeconds+=q.dt;
+    }
     minimum=Math.min(minimum,q.altitude);maximum=Math.max(maximum,q.altitude);
     for(let j=0;j<ne;j++)e[j]+=f.electron[j]*q.dt;
     for(let j=0;j<np;j++)p[j]+=f.proton[j]*q.dt;
@@ -81,14 +88,24 @@ async function fly(record,c,interval,lib,progress,env,historyLimit){
     }
     if(d.total>bin.peak){
       Object.assign(bin,{peak:d.total,time:q.time,latitude:q.latitude,longitude:q.longitude,
-        altitude:q.altitude,eL:f.eL??null,pL:f.pL??null});
+        altitude:q.altitude,eL:f.eL??null,pL:f.pL??null,eShell,pShell,
+        electron:d.electron,brems:d.brems,proton:d.proton});
+    }
+    // The largest proton rate need not coincide with the largest total.
+    // Allocate additional locations only for grouped histories.
+    if(bins>1){
+      const peaks=bin.peaks??={};
+      for(const k of ['electron','brems','proton']){
+        if(!peaks[k]||d[k]>peaks[k].peak)peaks[k]={peak:d[k],time:q.time,latitude:q.latitude,longitude:q.longitude,
+          altitude:q.altitude,eL:f.eL??null,pL:f.pL??null,eShell,pShell};
+      }
     }
     bin.end=q.end;bin.dt+=q.dt;bin.raw+=d.total*q.dt;
     if(++count%128===0)await progress(count/status.count);
   }
   const scale=a=>Array.from(a,n=>n*interval.scale);
   const spectra={electron:{energy:electronMeV,fluence:scale(e)},proton:{energy:protonMeV,fluence:scale(p)}};
-  return {spectra,history,peak,stats:{...status,bins,minimum,maximum,noField,ePeak,pPeak}};
+  return {spectra,history,peak,stats:{...status,bins,minimum,maximum,...coverage,ePeak,pPeak}};
 }
 
 // Standalone calls evaluate the incident environment without constructing
@@ -111,11 +128,15 @@ export async function incidentEnvironment(project,record,raw,lib,progress=()=>{}
     if(/pctile|percentile/i.test(c.source))warnings.push('An energy-by-energy fluence percentile does not imply the same percentile of dose.');
   }else{
     flight=await fly(record,c,interval,lib,progress,env??await loadEnvironment(),historyLimit);
-    if(interval.seconds<86400)warnings.push('Less than a day sampled. Short arcs can miss the South Atlantic Anomaly or radiation belt crossings.');
+    if(interval.seconds<86400)warnings.push('Less than a day sampled. Short arcs can miss radiation belt crossings.');
     if(c.life&&Math.abs(interval.scale-1)>1e-6)warnings.push('Trapped fluence scaled by '+Number(interval.scale.toPrecision(5))+' from this arc. Check longer spans, orbit evolution and both solar phases.');
     if(c.step>60)warnings.push('Coarse sampling can miss peaks. Use the half-step check.');
     if(flight.stats.fallback)warnings.push('WASM unavailable. Used JavaScript SGP4. '+flight.stats.fallback);
-    if(flight.stats.noField)warnings.push(flight.stats.noField+' samples lack both field coordinates. The legacy models contribute zero there.');
+    const {noField,eOutside,pOutside,outsideBoth,outsideBothSeconds}=flight.stats;
+    if(noField)warnings.push(noField+' samples lack one or both magnetic coordinates. The affected contributions are unknown and omitted.');
+    if(eOutside||pOutside)warnings.push('Magnetic coordinates outside the model tables · AE8 (L 1.2–12) '+eOutside+
+      ' samples · AP8 (L 1–11) '+pOutside+' · both '+outsideBoth+' ('+(100*outsideBothSeconds/interval.seconds).toFixed(2)+
+      '% of the arc). Affected contributions are omitted. A model cutoff does not establish zero exposure.');
     if(flight.stats.bins>1)warnings.push('History groups up to '+flight.stats.bins+' samples. Locations show the highest rate in each bin. The integral uses every sample.');
     if(flight.stats.engine.includes('SGP4')&&Math.max(Math.abs(interval.start-record[2]),Math.abs(interval.end-record[2]))>7*86400000)
       warnings.push('SGP4 is sampled more than seven days from the element epoch. Check element validity.');

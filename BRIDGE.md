@@ -14,7 +14,7 @@ Use the **Codex extension** in a local VS Code window and open [Connect AI for V
 2. Paste its full path in **Saved bridge**. On Windows, File Explorer's **Copy as path** works. Verify the suggested executable points to your installed VS Code application. On Windows choose `Code.exe`, on macOS the app's `Contents/MacOS/Electron`, and on Linux the actual Code binary. The helper generates the configuration in the page. It never reads your files.
 3. Choose **Copy configuration**. In the Codex extension open **Settings → Open config.toml**, or edit `~/.codex/config.toml` under your user account. Append the generated block, replacing any existing `[mcp_servers.nebula]` block. VS Code's Copilot `.vscode/mcp.json` is a separate configuration. Save, run **Developer: Reload Window** from the Command Palette and start a fresh local Codex chat.
 4. Choose **Copy pairing prompt** or ask Codex to call `orbital_pairing`. Verify the origin is exactly `https://www.nebulaspacesystems.com`, enter the returned port and one-time code in the tab, choose permissions and click **Connect locally**. Allow local network access if prompted. **Collaborate Live** shows edits in the open scenario. Use **Observe** to start read-only.
-5. Ask Codex to call `of_status` and `of_live` and confirm the mission title, revision and permissions. Keep the tab and chat open. Disconnect in Studio to revoke access. Use a fresh code when pairing again. To remove the integration delete the Nebula block in Codex settings and reload the window.
+5. Ask Codex to call `of_status` with `{"compact":true}` and confirm the mission title, revision and permissions. Keep the tab and chat open. Disconnect in Studio to revoke access. Use a fresh code when pairing again. To remove the integration delete the Nebula block in Codex settings and reload the window.
 
 If the server is missing, check for duplicate config entries, wrong paths or a managed MCP restriction. If an editor window opens instead of the bridge, your build may disable [Electron's Node mode](https://www.electronjs.org/docs/latest/api/environment-variables#electron_run_as_node). Enter `node` or its full executable path with Node.js 22.18+ installed, copy the updated block and reload. See [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=ide).
 
@@ -88,6 +88,8 @@ With read, write and run, use the following sequence. Each row is a tool and its
 | `of_run` | `{"request":{"id":"usable","mode":"at","time":1797292830000}}` |
 | `of_job` | `{"job":"JOB_ID","action":"status"}` |
 | `of_results` | `{"job":"JOB_ID","offset":0,"count":1}` |
+
+For a faster read, include `"previewRows":5` beside `request` in `of_run`. It waits for completion for up to 15 seconds and returns the job with a first page in `preview`. Set `timeoutMs` for a different wait. A running job still has an ID. Use `of_wait` with that ID and `previewRows` to continue, then page with `of_results` at `preview.next` until null. Without either option `of_run` still returns immediately. Cancelling a wait on an existing job leaves that job running. For routine context use `of_status` with `compact:true`. Ask for `of_live` with `since` only when you need additional view details or changes.
 
 Use the following JSON object for `DOCUMENT`. Use the job identifier from `of_run` in place of `JOB_ID`, then wait for the complete state. The result should be 80 W at the time halfway between the two samples.
 

@@ -13,7 +13,7 @@ import {project as skyXY} from './astro.mjs';
 import {locationAt,geodeticWGS84,movingStation} from './geography.mjs';
 import {meanSiderealRotation,solarIllumination,sunVector} from './forces.mjs';
 import {discFraction} from './component-math.mjs';
-import { orbitalSnapshot } from './orbit-catalog.mjs';
+import { orbitalSnapshot, mapHistorySampler } from './orbit-catalog.mjs';
 
 // A north-up, equidistant sky chart. Keep cached vertices in unit radii
 // so a pane resize or capture scales them without changing the look angles.
@@ -119,10 +119,83 @@ export function skyGuide(sky,from,to){
 }
 
 const ROTATION = 7.292115e-5;
-// Tangents use the same instantaneous ECEF state as each driven head. No
-// previous-frame positions, extra propagation, or history buffers on seeks.
+const MAP_SEGMENTS = 64;
+// Studio overlays and comparison panes use their own trajectory resolver.
+// Cache geographic points by that resolver, object and absolute epoch. Do not
+// depend on previous rendered frames: pausing, scrubbing and seeks must agree.
+const overlayHistory = new WeakMap();
+export function invalidateMapTrails(sample) {
+  overlayHistory.delete(sample);
+}
+function mapOverlayTrail(c,map,k,settings,pose,pt,style,time,id,sample) {
+  const {trailSeconds,trailPixels,trailOpacity,trailFade} = settings;
+  if (!Number.isFinite(pose.longitude) || !Number.isFinite(pose.latitude)) return;
+  let cache = overlayHistory.get(sample);
+  if (!cache) overlayHistory.set(sample, cache = {points:new Map(),bytes:0});
+  const slots = 1 + Math.min(MAP_SEGMENTS, Math.max(6,Math.ceil(trailSeconds/25)));
+  const step = 1000 * trailSeconds / (slots-1);
+  // A small circular array per object avoids creating a string per point, or
+  // evicting the entire previous frame on every draw of a dense comparison.
+  let points = cache.points.get(id);
+  if ((!points || points.length < 3*slots) && cache.bytes + 24*slots <= 8*1024*1024) {
+    cache.bytes -= points?.byteLength ?? 0;
+    points = new Float64Array(3*slots).fill(NaN);
+    cache.bytes += points.byteLength;
+    cache.points.set(id,points);
+  }
+  const latest = Math.ceil(time/step)-1, scale = map.width/360;
+  const left = (map.w-map.width)/2, right = left+map.width;
+  let x = pt.x, y = pt.y, lastLon = pose.longitude, lastLat = pose.latitude, age = 0, length = 0;
+  const sections = [];
+  for (let i=0; i<slots && age<trailSeconds; i++) {
+    const epoch = (latest-i)*step;
+    const index = 3*(((latest-i)%slots+slots)%slots);
+    let longitude,latitude;
+    if (points?.[index]===epoch) {
+      longitude=points[index+1];latitude=points[index+2];
+    } else {
+      const p = sample(id,epoch);
+      longitude=p?.longitude;latitude=p?.latitude;
+      if (points && index < points.length) {
+        points[index]=epoch;points[index+1]=longitude;points[index+2]=latitude;
+      }
+    }
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) break;
+    const lon = longitude-lastLon;
+    const dx = scale*(lon-360*Math.round(lon/360)), dy = scale*(lastLat-latitude);
+    const next = (time-epoch)/1000, distance = Math.hypot(dx,dy);
+    if (Math.abs(dx) > .35*map.width || next<=age) break;
+    const u = Math.min(1,(trailSeconds-age)/(next-age),(k*trailPixels-length)/Math.max(distance,1e-12));
+    if (distance>.001) sections.push({x,y,dx:dx*u,dy:dy*u,age});
+    length += distance*u;
+    age += (next-age)*u;
+    if (u<1) break;
+    x += dx; y += dy;
+    if (x<left) x+=map.width;
+    if (x>right) x-=map.width;
+    lastLon = longitude;lastLat = latitude;
+  }
+  if (length < .5*k || !sections.length) return;
+  c.save();
+  c.beginPath();c.rect(left,map.top,map.width,map.width/2);c.clip();
+  c.lineWidth=k*1.25;c.strokeStyle=style.color;
+  for (const s of sections) {
+    c.globalAlpha=(style.opacity??1)*trailOpacity/100*(1-s.age/age)**trailFade;
+    c.beginPath();
+    c.moveTo(s.x,s.y);c.lineTo(s.x+s.dx,s.y+s.dy);
+    const wrap=s.x+s.dx<left?map.width:s.x+s.dx>right?-map.width:0;
+    if (wrap) {
+      c.moveTo(s.x+wrap,s.y);c.lineTo(s.x+s.dx+wrap,s.y+s.dy);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+// Perspective and sky tangents use the same ECEF state as each driven head.
 export function markerTrails(display,map,camera,w,h,inertial=false,k=1,sky){
-  const {trailSeconds,trailPixels,trailFade,trailOpacity}={...visualDefaults,...display};
+  const settings={...visualDefaults,...display};
+  const {trailSeconds,trailPixels,trailFade,trailOpacity}=settings;
   if(!(trailSeconds>0&&trailPixels>0&&trailOpacity>0&&k>0)||!map&&!camera&&!sky)return;
   const m=map||sky?null:new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
   const spin=inertial?ROTATION:0;
@@ -162,9 +235,11 @@ export function markerTrails(display,map,camera,w,h,inertial=false,k=1,sky){
   // Reuse one unit-length fade per common color in this frame. A bounded
   // palette avoids retaining an entry per spacecraft for continuous ramps.
   const fades=new Map();
-  function draw(c,pose,pt,style){
+  function draw(c,pose,pt,style,time,id,sample){
+    if(style.opacity===0||style.visible===false)return;
+    if(map&&sample)return mapOverlayTrail(c,map,k,settings,pose,pt,style,time,id,sample);
     const delta=offset(pose);
-    if(!delta||style.opacity===0||style.visible===false)return;
+    if(!delta)return;
     const {x,y}=pt;
     c.save();
     c.lineWidth=k*1.25;c.globalAlpha=(style.opacity??1)*trailOpacity/100;
@@ -466,6 +541,7 @@ export function pickGlobe(snapshot, seconds, band, camera, width, height, x, y, 
 export function createGlobeObjects(scene, satellite) {
   const live = globeLayer(scene);
   let project, records, markers, rect, customMarkers, styles, sampledAt, scratch;
+  let sampleHistory, sampledDuration;
   function mount() {
     customMarkers = project.mapLayer(rect);
     customMarkers.visible = false;
@@ -476,6 +552,7 @@ export function createGlobeObjects(scene, satellite) {
     setCustomRecords(rows, markerStyles) {
       styles = markerStyles;
       records = prepareCatalog(rows.filter(row => row[16]), satellite);
+      sampleHistory = mapHistorySampler();
       scratch = {heads:new Float32Array(records.size * 7), ids:new Uint32Array(records.size)};
       sampledAt = undefined;
       if (records.size && !project) {
@@ -488,15 +565,19 @@ export function createGlobeObjects(scene, satellite) {
     clear() { live.clear(); project?.clear(); sampledAt=undefined; },
     set(data) {live.set(data, styles);},
     visitHeads(visit,subset) {project?.visitHeads(visit,subset);live.visitHeads(visit,subset);},
-    update(time, ...display) {
-      const count = live.update(time, ...display);
+    update(time,width,height,radius,band,trails,inertial,focus,display=visualDefaults,flat=false) {
+      const count = live.update(time,width,height,radius,band,trails,inertial,focus,display,flat);
       if (!records?.size) return count;
-      if (time !== sampledAt) {
+      const duration = flat && trails && display.trailOpacity > 0 && display.trailPixels > 0 ? display.trailSeconds : 0;
+      if (time !== sampledAt || sampledDuration !== duration) {
         const data = orbitalSnapshot(records, time, null, { globe: true }, false, satellite, scratch);
+        data.mapHistory = sampleHistory(data, records, duration,
+          t => orbitalSnapshot(records, t, null, {globe:true}, false, satellite));
         project.set(data, styles, records);
         sampledAt = time;
+        sampledDuration = duration;
       }
-      const extra = project.update(time, ...display);
+      const extra = project.update(time,width,height,radius,band,trails,inertial,focus,display,flat);
       if (customMarkers) customMarkers.visible = extra > 0;
       return (count ?? 0) + extra;
     },
@@ -511,8 +592,23 @@ export function createGlobeObjects(scene, satellite) {
   };
 }
 
-// One instanced quad per object carries both the pinpoint and its fading
-// velocity trail. No per-object scene nodes or CPU work on camera turns.
+// A flat marker shares the globe's instance buffers, plus a bounded strip of
+// sampled ground-track segments. Signed indices allow splitting at the visible
+// chart seam even in a panned view. The globe keeps its original single quad.
+function mapStrip() {
+  const geometry = new THREE.InstancedBufferGeometry();
+  const vertices = [], indices = [];
+  for (let i=0; i<=2*MAP_SEGMENTS; i++) {
+    const z = i%2 ? (i+1)/2 : -i/2, k = i*4;
+    vertices.push(0,-1,z, 1,-1,z, 1,1,z, 0,1,z);
+    indices.push(k,k+1,k+2,k,k+2,k+3);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.setDrawRange(0,6);
+  return geometry;
+}
+
 function globeLayer(scene, custom = false) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.instanceCount = 0;
@@ -553,6 +649,45 @@ function globeLayer(scene, custom = false) {
       uniform vec2 viewport;
       #ifdef WORLD_MAP
         uniform vec3 mapRect;
+        uniform sampler2D priorStates;
+        uniform vec4 historyTimes; // first age, cadence, elapsed, playback interval
+        uniform int knotCount;
+        uniform float segments;
+        vec2 mapPixel(vec3 p) {
+          float r2 = max(1.e-12, dot(p.xz,p.xz)), z = p.y;
+          for (int i = 0; i < 2; ++i) z = p.y + 0.00669438 * z * inversesqrt(r2 + 0.99330562 * z * z);
+          vec2 center = mapRect.xy + mapRect.z * vec2(0.5, 0.25);
+          vec2 pt = center + (mapRect.z / (2. * PI)) * vec2(atan(-p.z,p.x), -atan(z,sqrt(r2)));
+          pt.x += mapRect.z * floor(0.5 + (viewport.x * 0.5 - pt.x) / mapRect.z);
+          return pt;
+        }
+        vec4 readKnot(int k, int channel) {
+          if (k < 0) return vec4(channel == 0 ? anchor : velocity, 1.);
+          int index = (gl_InstanceID * knotCount + k) * 2 + channel;
+          return texelFetch(priorStates, ivec2(index % 1024, index / 1024), 0);
+        }
+        // Cubic Hermite in Earth-fixed XYZ, never interpolated longitude.
+        // As the head advances, the newest part of the trail lies inside the
+        // same live/playback interval and must use the same head polynomial.
+        vec4 pastState(float age, vec3 head) {
+          if (age <= 0.) return vec4(head, 1.);
+          float at = historyTimes.z - age;
+          float dt = historyTimes.w;
+          vec3 p0 = anchor, v0 = velocity, p1 = endpoint, v1 = endVelocity;
+          if (at < 0.) {
+            float d = -at;
+            int k = max(0, int(ceil((d - historyTimes.x) / historyTimes.y)));
+            if (k >= knotCount) return vec4(0.);
+            vec4 earlier = readKnot(k, 0);
+            if (earlier.w < 0.5) return vec4(0.);
+            p0 = earlier.xyz; v0 = readKnot(k,1).xyz;
+            p1 = readKnot(k-1,0).xyz; v1 = readKnot(k-1,1).xyz;
+            at = historyTimes.x + float(k)*historyTimes.y - d;
+            dt = k == 0 ? historyTimes.x : historyTimes.y;
+          } else if (dt <= 0.) return vec4(anchor + at * velocity, 1.);
+          float t = clamp(at/dt,0.,1.), s = 1.-t;
+          return vec4(s*s*((1.+2.*t)*p0 + dt*t*v0) + t*t*((1.+2.*s)*p1 - dt*s*v1), 1.);
+        }
       #endif
       varying vec2 offset;
       varying vec3 tint;
@@ -575,14 +710,12 @@ function globeLayer(scene, custom = false) {
         apparent += spin * vec3(head.z, 0., -head.x);
         #ifdef WORLD_MAP
           float r2 = max(1.e-12, dot(head.xz,head.xz)), r = sqrt(r2);
-          float z = head.y;
-          for (int i = 0; i < 2; ++i) z = head.y + 0.00669438 * z * inversesqrt(r2 + 0.99330562 * z * z);
           float scale = mapRect.z / (2. * PI);
-          vec2 center = mapRect.xy + mapRect.z * vec2(0.5, 0.25);
-          vec2 pixel = center + scale * vec2(atan(-head.z,head.x), -atan(z,r));
-          pixel.x += mapRect.z * floor(0.5 + (viewport.x * 0.5 - pixel.x) / mapRect.z);
-          gl_Position = vec4((2. * pixel / viewport - 1.) * vec2(1., -1.), 0., 1.);
-          // Angular derivatives remain local through a date-line crossing.
+          if (position.z == 0.) {
+            vec2 pixel = mapPixel(head);
+            gl_Position = vec4((2. * pixel / viewport - 1.) * vec2(1., -1.), 0., 1.);
+          }
+          // Use angular speed only to estimate the duration for the pixel cap.
           vec2 speed = scale * vec2((head.z * apparent.x - head.x * apparent.z) / r2,
             (r * apparent.y - head.y * dot(head.xz,apparent.xz) / r) / dot(head,head));
         #else
@@ -606,8 +739,41 @@ function globeLayer(scene, custom = false) {
           intensity = 1.;
         }
         size *= tailStyle.w;
+        #ifdef WORLD_MAP
+        span = 0.;
+        if (position.z != 0.) {
+          gl_Position = vec4(2.,2.,2.,1.);
+          float duration = min(trail, tailStyle.x / max(1.e-6,rate));
+          vec2 phase = vec2(abs(position.z)-1.,abs(position.z)) / segments;
+          vec4 a = pastState(phase.x*duration,head);
+          vec4 b = pastState(phase.y*duration,head);
+          if (a.w < .5 || b.w < .5) return;
+          vec2 start = mapPixel(a.xyz), stop = mapPixel(b.xyz);
+          float wrap = floor(0.5 + (start.x - stop.x) / mapRect.z);
+          if (position.z < 0. && wrap == 0.) return;
+          stop.x += wrap * mapRect.z;
+          vec2 delta = stop-start;
+          float dist = length(delta);
+          if (dist < .001 || abs(delta.x) > .35 * mapRect.z) return;
+          float u = position.x;
+          if (wrap != 0.) {
+            float cut = clamp((.5 * (viewport.x + wrap * mapRect.z) - start.x) / delta.x,0.,1.);
+            if (position.z < 0.) {
+              start.x -= wrap * mapRect.z;
+              u = mix(cut,1.,u);
+            } else u *= cut;
+          }
+          vec2 pt = start + u*delta + vec2(delta.y,-delta.x)*(position.y/dist);
+          gl_Position = vec4((2. * pt / viewport - 1.) * vec2(1., -1.), 0., 1.);
+          span = -1.;
+          offset = vec2(mix(phase.x,phase.y,u),position.y);
+        } else {
+        #endif
         offset = vec2(mix(-span - size, size, position.x), position.y * size);
         gl_Position.xy += 2. * (unit * offset.x + vec2(-unit.y,unit.x) * offset.y) * gl_Position.w / viewport;
+        #ifdef WORLD_MAP
+        }
+        #endif
         tint = low ? vec3(0.39,0.87,1.) : groupId == 2. ? vec3(1.,0.77,0.39)
           : groupId == 3. ? vec3(0.81,0.64,1.) : groupId == 4. ? vec3(1.,0.45,0.33) : vec3(0.79);
         if (orbitClass.w > 0. && groupId >= 1. && groupId <= 4.) tint = orbitClass.rgb;
@@ -642,6 +808,12 @@ function globeLayer(scene, custom = false) {
         float decay = max(0., 1. + offset.x / max(0.001, span));
         float tail = offset.x < 0. && span > 0. ? (1. - smoothstep(0., 0.95, abs(offset.y))) * pow(decay,tailStyle.z) : 0.;
         float alpha = max(head, tailStyle.y * tail);
+        #ifdef WORLD_MAP
+        if (span < 0.) {
+          alpha = tailStyle.y * (1. - smoothstep(0.,.95,abs(offset.y))) * pow(max(0.,1.-offset.x),tailStyle.z);
+          ink = tint;
+        }
+        #endif
         if (alpha < 0.008) discard;
         #include <logdepthbuf_fragment>
         gl_FragColor = vec4(ink, alpha * intensity);
@@ -654,6 +826,36 @@ function globeLayer(scene, custom = false) {
   layer.visible = false;
   scene.add(layer);
   let buffer, endpoint, snapshot, elapsed, tintedIds, lastStyles, lastRecords, headSlots;
+  let strip;
+  const mapUniforms = {
+    priorStates:{value:null}, historyTimes:{value:new THREE.Vector4()},
+    knotCount:{value:0}, segments:{value:0},
+  };
+  function syncStrip() {
+    if (!strip) return;
+    strip.instanceCount = geometry.instanceCount;
+    if (strip.getAttribute('anchor') !== geometry.getAttribute('anchor')) {
+      strip.dispose();
+      for (const [name,attr] of Object.entries(geometry.attributes)) if (name !== 'position') strip.setAttribute(name,attr);
+    }
+  }
+  function syncHistory(data) {
+    let texture = mapUniforms.priorStates.value;
+    if (texture && texture.image.data.length !== data?.states.length) {
+      texture.dispose();
+      texture = mapUniforms.priorStates.value = null;
+    }
+    if (!data) {
+      strip?.setDrawRange(0,6);
+      return;
+    }
+    if (texture?.image.data === data.states) return;
+    if (!texture) {
+      texture = new THREE.DataTexture(data.states, 1024, data.states.length/4096, THREE.RGBAFormat, THREE.FloatType);
+      mapUniforms.priorStates.value = texture;
+    } else texture.image.data = data.states;
+    texture.needsUpdate = true;
+  }
   const selected = { id: undefined, index: -1, position: uniforms.focusPosition.value, only: false };
   // A worker interval can be late, or belong to the time before a seek.
   // Replace just the selected instance in place, keeping the same filters,
@@ -714,6 +916,8 @@ function globeLayer(scene, custom = false) {
   return {
     clear() {
       snapshot=null;layer.visible=false;geometry.instanceCount=0;
+      syncStrip();
+      syncHistory();
       // Style rows can own pooled DOM captions from a previous scenario.
       headSlots=tintedIds=lastStyles=lastRecords=recordStyles=undefined;
       lastMask=null;
@@ -752,6 +956,8 @@ function globeLayer(scene, custom = false) {
       buffer.addUpdateRange(0, data.heads.length);
       buffer.needsUpdate = true;
       geometry.instanceCount = data.ids.length;
+      syncStrip();
+      if (strip) syncHistory(data.mapHistory);
     },
     // Dense labels share the rendered states, interpolation and filters.
     // Avoid propagating a second catalog on the main thread.
@@ -783,7 +989,7 @@ function globeLayer(scene, custom = false) {
         for(let i=0;i<ids.length;i++)if(!subset||subset.has(ids[i]))emit(i);
       }
     },
-    update(time, width, height, radius, band, trails, inertial, focus,display=visualDefaults) {
+    update(time, width, height, radius, band, trails, inertial, focus,display=visualDefaults,flat=false) {
       if (!snapshot) return null;
       if(!custom&&(lastOverrides!==display.objects||lastRules!==display.fleetStyles||lastFleets!==display.fleets||lastFilter!==display.fleetFilter)){
         lastOverrides=display.objects;
@@ -808,6 +1014,23 @@ function globeLayer(scene, custom = false) {
       uniforms.focusOnly.value = selected.only;
       layer.visible = valid || selected.only;
       geometry.instanceCount = layer.visible ? snapshot.ids.length : 0;
+      if (strip) {
+        strip.instanceCount = geometry.instanceCount;
+        const history = flat && !selected.only && trails && display.trailSeconds > 0 &&
+          display.trailPixels > 0 && display.trailOpacity > 0 && snapshot.mapHistory;
+        let segments = 0;
+        if (history) {
+          mapUniforms.historyTimes.value.set(history.first, history.step, elapsed, snapshot.span || 0);
+          mapUniforms.knotCount.value = history.count;
+          // More vertices are useful only when the trail has room to bend.
+          // Keep large catalogs from multiplying tiny tails into millions of
+          // sub-pixel line segments just because a long duration was entered.
+          segments = Math.min(MAP_SEGMENTS,Math.max(3,Math.ceil(display.trailPixels / 5)),
+            Math.max(3,Math.ceil(display.trailSeconds / 25)),Math.max(4,Math.floor(600000/snapshot.ids.length)));
+        }
+        mapUniforms.segments.value = segments;
+        strip.setDrawRange(0,6 + 12 * segments);
+      }
       globeWeights(elapsed, snapshot.span, uniforms.coefficients.value, uniforms.derivative.value);
       uniforms.viewport.value.set(width, height);
       if(lastCatalog!==display.catalog){
@@ -836,8 +1059,11 @@ function globeLayer(scene, custom = false) {
     mapLayer(rect) {
       const projection = material.clone();
       projection.defines.WORLD_MAP = 1;
-      projection.uniforms = { ...uniforms, mapRect: rect };
-      const markers = new THREE.Mesh(geometry, projection);
+      projection.uniforms = { ...uniforms, ...mapUniforms, mapRect: rect };
+      strip ??= mapStrip();
+      syncStrip();
+      syncHistory(snapshot?.mapHistory);
+      const markers = new THREE.Mesh(strip, projection);
       markers.frustumCulled = false;
       markers.renderOrder = layer.renderOrder;
       return markers;
@@ -940,6 +1166,52 @@ export function createOrbitObjects(scene, pixelRatio) {
   const tails = add(THREE.LineSegments, {}, 4);
   let epoch = NaN;
   let keys,dirty=false,styled=false,lastDisplay,styles,only,bands;
+  let markerScale=1, trackedIndex=-1;
+  const point = new THREE.Vector3();
+
+  // Use the last drawn buffers and shader time, including during a seek.
+  // A tap scans the visible layer. Tracking reuses an index until the next
+  // catalog frame changes the ordering. Neither operation propagates orbits.
+  function projectHead(i,camera,width,height) {
+    const {position,rideStyle}=heads.geometry.attributes;
+    const size=rideStyle.array[i*4+3];
+    if (!size) return null;
+    const a=position.data.array, j=i*7, t=uniforms.seconds.value;
+    point.set(a[j]+a[j+3]*t,a[j+1]+a[j+4]*t,a[j+2]+a[j+5]*t);
+    const range=point.distanceTo(camera.position);
+    if (range<=.00004 || earthBlocks(camera.position,point)) return null;
+    point.project(camera);
+    if (!(Math.abs(point.x)<=1 && Math.abs(point.y)<=1 && Math.abs(point.z)<=1)) return null;
+    const brightness=.18+.78*Math.exp(-range*2.7);
+    const diameter=(size>0?size:-size*(1.6+2.6*brightness))*markerScale;
+    return {x:(1+point.x)*width/2,y:(1-point.y)*height/2,radius:diameter/2};
+  }
+
+  function pick(camera,width,height,x,y,radius,occluded) {
+    if (!heads.visible || !keys) return null;
+    let best=Infinity, hit=null;
+    for(let i=0;i<heads.geometry.drawRange.count;i++){
+      const mark=projectHead(i,camera,width,height);
+      if(!mark)continue;
+      const d=(mark.x-x)**2+(mark.y-y)**2;
+      if(d>=best||d>Math.max(radius,mark.radius)**2||occluded?.(mark.x,mark.y))continue;
+      best=d;
+      trackedIndex=i;
+      hit=String(keys[i*3]);
+    }
+    return hit;
+  }
+
+  function project(camera,width,height,id) {
+    if (!heads.visible || !keys) return null;
+    const key=Number(id);
+    if (keys[trackedIndex*3]!==key) {
+      trackedIndex=0;
+      while(trackedIndex<keys.length/3 && keys[trackedIndex*3]!==key)trackedIndex++;
+      if (trackedIndex>=keys.length/3) return null;
+    }
+    return projectHead(trackedIndex,camera,width,height);
+  }
   function updateStyles(display){
     if(lastDisplay!==display){
       lastDisplay=display;
@@ -1000,6 +1272,7 @@ export function createOrbitObjects(scene, pixelRatio) {
 
   return {
     enabled: true,
+    pick,project,
     clear() {
       epoch = NaN;
       heads.visible = tails.visible = false;
@@ -1018,7 +1291,8 @@ export function createOrbitObjects(scene, pixelRatio) {
       tails.visible = heads.visible && showTails && tails.geometry.drawRange.count > 0;
       uniforms.sunDirection.value.copy(sun);
       uniforms.seconds.value = heads.visible ? seconds : 0;
-      uniforms.pixelRatio.value = ratio*(display?.markerScale??1);
+      markerScale=display?.markerScale??1;
+      uniforms.pixelRatio.value = ratio*markerScale;
       uniforms.tailExponent.value=display?.trailFade??3;
       uniforms.tailAlpha.value=(display?.trailOpacity??24)/100;
     },

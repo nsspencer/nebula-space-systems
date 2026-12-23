@@ -16,6 +16,46 @@ const source={table,total:4,chunks:[chunkFor(rows.slice(0,2),0),chunkFor(rows.sl
 const series=[{field:'value'}];
 const make=chart=>chartModel(source,{series,...chart});
 
+test('per-trace edits add matching outlines without changing points or stacking twice',async()=>{
+  const style={field:'value',color:'#22ccff',weight:3,outlineColor:'#102030',outlineWidth:2,fillOpacity:.44};
+  const chart={type:'area',stacked:true,series:[style,{field:'value',name:'Second'}]};
+  const model=await make(chart);
+  const [trace,second,under,transparent]=chartOptions(model,600,340,true).series;
+  assert.equal(under.data,trace.data);
+  assert.equal(under.lineStyle.width,7);
+  assert.equal(under.lineStyle.color,style.outlineColor);
+  assert.equal(under.areaStyle,undefined);
+  assert.equal(under.silent,true);
+  assert.equal(under.name,trace.name);
+  assert.equal(transparent.lineStyle.opacity,0);
+  assert.equal(trace.areaStyle.opacity,.44);
+  assert.equal(trace.stack,second.stack);
+  assert.notEqual(trace.stack,under.stack);
+  assert.equal(under.stack,transparent.stack);
+  for(const change of [{outlineWidth:-1},{outlineWidth:13},{outlineColor:'red'},{fillOpacity:2},{outlierColor:'url(#a)'}]){
+    assert.throws(()=>checkArguments(definition('of_view'),{jobId:'bench',window:'plot',
+      chart:{type:'line',series:[{...style,...change}]}}));
+  }
+});
+test('marker, bar, histogram and boxplot border styles carry through to export options',async()=>{
+  const style={field:'value',color:'#123456',outlineColor:'#ff3344',outlineWidth:2,fillOpacity:1};
+  for(const type of ['bar','histogram','scatter','boxplot','heatmap','pie','donut']){
+    const chart={type,series:[style],...(['bar','pie','donut'].includes(type)?{x:'site',aggregate:'sum'}:{}),
+      ...(type==='heatmap'?{x:'site',y:'n'}:{})};
+    const model=await make(chart);
+    const trace=chartOptions(model,600,340,false).series[0];
+    const item=type==='boxplot'?trace.data[0].itemStyle:trace.itemStyle;
+    assert.equal(item.borderWidth,2,type);
+    assert.equal(item.borderColor,style.outlineColor,type);
+    if(type==='boxplot')assert.equal(item.color,'#123456ff');
+  }
+  const hist=await make({type:'histogram',bins:[0,20,60],series:[style]});
+  const rect=chartOptions(hist,600,340).series[0].renderItem({coordSys:{x:0,y:0,width:40,height:60}},
+    {coord:a=>a,value:i=>[0,20,1][i],visual:k=>k==='color'?style.color:1});
+  assert.equal(rect.style.stroke,style.outlineColor);
+  assert.equal(rect.style.lineWidth,2);
+});
+
 test('all discoverable plot examples work as actual design inputs, live charts, images and SVG',async()=>{
   for(const {source,example:{chart}} of plotExamples()){
     const {dataset,id}=source.sources[0];

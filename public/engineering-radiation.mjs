@@ -88,6 +88,8 @@ function summarize(input,result){
     startUtc:external?null:new Date(interval.start).toISOString(),endUtc:external?null:new Date(interval.end).toISOString(),
     durationS:external?years*YEAR:interval.seconds,lifeYears:external?years:null,
     stepS:external?null:Math.round(c.stepS*1000)/1000,samples:r.stats.count,missingFieldSamples:r.stats.noField??null,
+    outsideBothSamples:r.stats.outsideBoth??null,outsideBothSeconds:r.stats.outsideBothSeconds??null,
+    electronOutsideSamples:r.stats.eOutside??null,protonOutsideSamples:r.stats.pOutside??null,
     minAltitudeKm:r.stats.minimum??null,maxAltitudeKm:r.stats.maximum??null,
     electronKrad:f.electron/1000,protonKrad:f.proton/1000,bremsKrad:f.brems/1000,
     arcKrad:f.total/1000,doseKradPerYear,annualization,

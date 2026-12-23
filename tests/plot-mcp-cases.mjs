@@ -120,6 +120,31 @@ export async function plotCases(invoke,page,out){
       assert.ok(Math.abs(sum-100)<1e-6,'Expected percentage frequencies, got '+sum);
     }
     if(type==='pie'||type==='donut')assert.equal(trace.values.length,4);
+    // Edit the already-mounted plot using only the human controls. MCP should
+    // see the applied style, never a draft, or another window's changes.
+    const trigger=page.locator('.ai-result').getByRole('button',{name:'Trace style'});
+    const editor=page.getByRole('dialog',{name:'Trace style'});
+    await trigger.click();
+    if(type==='line'){
+      await editor.getByLabel('Width (px)',{exact:true}).fill('4');
+      await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+      await trigger.click();
+      assert.equal(await editor.getByLabel('Width (px)',{exact:true}).inputValue(),'1.8');
+      await editor.getByLabel('Width (px)',{exact:true}).fill('3.5');
+    }
+    await editor.getByLabel('Outline (px)').fill('2');
+    await editor.getByLabel('Outline color').fill('#ec71cb');
+    await editor.getByRole('button',{name:'Apply'}).click();
+    assert.equal(await editor.count(),0,'Could not apply trace style on '+type);
+    const changed=(await run('of_windows',{action:'list',id:reply.tabId})).windows[0].chart;
+    assert.equal(changed.series[0].outlineWidth,2);
+    assert.equal(changed.series[0].outlineColor,'#ec71cb');
+    if(type==='line'){
+      assert.equal(changed.series[0].weight,3.5);assert.deepEqual(changed.series[1],chart.series[1]);
+      const svg=await complete('of_stream',{mode:'start',job:jobId,format:'svg',figure:{chart:changed}});
+      assert.match((await download(svg,'plot-mcp-styled.svg')).toString(),/stroke="#ec71cb"/i);
+    }
+    assert.deepEqual((await live.evaluate(traces))[0].values,series[0].values,type+' lost data on edit');
     charts.push(type);
     const previous=await live.elementHandle();
     await run('of_view',{window:'dismiss'});

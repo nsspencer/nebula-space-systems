@@ -915,7 +915,7 @@ export function comparison(ctx,positions,appearance,compileTracks,field,geometry
           const pixel=projected(pose,spot);
           if(!pixel)continue;
           if(anchors?.has(id))anchors.set(id,pixel);
-          if(!n.point)trails?.draw(c,pose,pixel,style);
+          if(!n.point)trails?.draw(c,pose,pixel,style,time,id,ctx.camera?.markerPose);
           p.objects.push({id,x:pixel.x,y:pixel.y,style});
         }
         if(local)c.restore();

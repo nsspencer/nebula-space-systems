@@ -424,10 +424,72 @@ export function bracketGlobe(first, last) {
     }
     first.ids[count] = first.ids[i];
     first.heads.copyWithin(7 * count, 7 * i, 7 * i + 7);
+    if (first.mapHistory && count !== i) {
+      const { states, count: knots } = first.mapHistory;
+      const stride = knots * 8;
+      states.copyWithin(count * stride, i * stride, (i + 1) * stride);
+    }
     end.set(last.heads.subarray(j * 7, j * 7 + 7), count * 7);
     count++;
   }
   return { ...first, span, heads: first.heads.subarray(0, count * 7), ids: first.ids.subarray(0, count), end: end.subarray(0, count * 7) };
+}
+
+// Use fixed epochs so that clock ticks, pans and worker lookahead reuse the
+// same propagated states. One history cache belongs to one catalog/overlay.
+// Each satellite owns consecutive (position + valid, velocity) RGBA texels.
+// Coarsen sampling for very long tails or dense catalogs instead of retaining
+// unbounded playback history. No texture or propagation cost off the map.
+export function mapHistorySampler() {
+  const epochs = new Map();
+  let previous;
+  return (frame, catalog, duration, sampleAt) => {
+    const n = frame.ids.length;
+    if (!n || !(duration > 0) || !Number.isFinite(duration)) {
+      epochs.clear();
+      previous = undefined;
+      return;
+    }
+    const capacity = Math.max(2, Math.min(96, Math.floor(8 * 1024 * 1024 / (32 * catalog.size))));
+    const step = Math.max(n < 512 ? 30 : 120, Math.ceil(duration / (capacity - 1)));
+    const newest = Math.floor((frame.time - 1000) / (1000 * step)) * (1000 * step);
+    const first = (frame.time - newest) / 1000;
+    const count = 1 + Math.max(0, Math.ceil((duration - first) / step));
+    // Custom markers are updated every frame with reused scratch arrays.
+    // A transferred worker texture, by contrast, has a detached backing store.
+    if (previous?.states.byteLength && previous.newest === newest && previous.step === step &&
+        previous.count === count && previous.ids.length === n && frame.ids.every((id,i)=>id===previous.ids[i])) {
+      return {first, step, count, states:previous.states};
+    }
+    const times = Array.from({length:count}, (_,i)=>newest-i*step*1000);
+    for (const t of epochs.keys()) if (!times.includes(t)) epochs.delete(t);
+    const states = new Float32Array(Math.ceil(n * count * 2 / 1024) * 4096);
+    for (let j = 0; j < count; j++) {
+      const t = times[j];
+      if (!epochs.has(t)) epochs.set(t, sampleAt(t));
+      const {ids, heads} = epochs.get(t);
+      let lookup;
+      for (let i = 0; i < n; i++) {
+        const dst = (i * count + j) * 8;
+        if (j && !states[dst - 5]) continue; // Never bridge a finite arc's gap.
+        let src = i;
+        if (ids[i] !== frame.ids[i]) {
+          if (!lookup) {
+            lookup = new Map();
+            for (let k = 0; k < ids.length; k++) lookup.set(ids[k], k);
+          }
+          src = lookup.get(frame.ids[i]);
+          if (src === undefined) continue;
+        }
+        src *= 7;
+        states[dst] = heads[src]; states[dst+1] = heads[src+1]; states[dst+2] = heads[src+2];
+        states[dst+3] = 1;
+        states[dst+4] = heads[src+3]; states[dst+5] = heads[src+4]; states[dst+6] = heads[src+5];
+      }
+    }
+    previous = {newest, step, count, states, ids:frame.ids.slice()};
+    return {first, step, count, states};
+  };
 }
 
 export function searchGlobe(catalog, input, limit = 10, pinned = []) {

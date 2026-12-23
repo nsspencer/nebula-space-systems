@@ -138,7 +138,7 @@ function belt(table,axis,min,max,threshold){
   const peakIndex=energies.indexOf(threshold);
   if(threshold!=null&&peakIndex<0)throw Error('Missing integral flux energy node.');
   const evaluate=({L,ratio},out)=>{
-    if(L<min||L>max){out.fill(0);if(peakIndex>=0)evaluate.above=0;return null;}
+    if(!Number.isFinite(L)||!Number.isFinite(ratio)||L<min||L>max){out.fill(0);if(peakIndex>=0)evaluate.above=0;return null;}
     const l=Math.floor(L*lScale),b=Math.floor((ratio-1)*bScale);
     for(let i=0;i<rows.length;i++)logs[i]=level(rows[i],l,b)/fScale;
     if(peakIndex>=0)evaluate.above=logs[peakIndex]>0?10**logs[peakIndex]:0;
@@ -190,8 +190,13 @@ export function beltSampler(bytes,{electronAxis=electronMeV,protonAxis=protonMeV
       throw Error('Use separate '+ne+'-channel and '+np+'-channel buffers for electrons and protons.');
     const jc=field(lat,lon,h,false);
     const e=solar==='min'?emin:emax,p=solar==='max'?pmax:pmin;
+    // field() reuses one scratch pair. Save the actual shell before GSFC
+    // overwrites it. eL/pL retain their original in-model-only contract.
+    out.eShell=Number.isFinite(jc.L)&&Number.isFinite(jc.ratio)?jc.L:null;
     out.eL=e(jc,out.electron);
-    out.pL=p(solar==='max'?field(lat,lon,h,true):jc,out.proton);
+    const pc=solar==='max'?field(lat,lon,h,true):jc;
+    out.pShell=Number.isFinite(pc.L)&&Number.isFinite(pc.ratio)?pc.L:null;
+    out.pL=p(pc,out.proton);
     if(peakFlux){out.eAbove1=e.above;out.pAbove50=p.above;}
     return out;
   };

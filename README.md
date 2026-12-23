@@ -61,7 +61,7 @@ Open **Window** to switch between Earth views, tools and reports. Search **Tabs*
 
 ![A power time series beside a box-and-whisker plot by operating mode, with the same high reading visible in both panels](docs/agent-platform/window-comparison.png)
 
-For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
+For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open the preview URL printed by the terminal or [visit the public website](https://www.nebulaspacesystems.com/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
 
 The [Cloudflare Pages pipeline](hosting/PIPELINE.md) serves the app as static files. Optional scheduled GitHub Actions use private D1 state to refresh orbital and environmental data on a second Pages site. Visitors never query D1. Follow the [public release review](hosting/PUBLIC-RELEASE.md) before enabling publishing on a new installation.
 
@@ -74,28 +74,28 @@ npm ci
 npm start
 ```
 
-Open [Nebula Space Systems](http://127.0.0.1:4173/) or [Studio](http://127.0.0.1:4173/?mode=analysis). See the [GUI and scripting guide](COHESION-GUIDE.md) and [home network instructions](#view-it-on-your-home-network).
+Open [Nebula Space Systems](https://www.nebulaspacesystems.com/) or [Studio](https://www.nebulaspacesystems.com/?mode=analysis). See the [GUI and scripting guide](COHESION-GUIDE.md) and [home network instructions](#view-it-on-your-home-network).
 
 The repository includes selected example missions, data and regression fixtures. Live catalog refreshes, weather and higher-resolution imagery use external services. Generated reports, local credentials, caches and personal settings stay outside Git. Historical links into `output/` refer to local release evidence and may be unavailable on a fresh clone. Run `npm run fixtures` to copy bundled samples into missing output paths without replacing existing files. The unit test command does this automatically.
 
-**Start with a mission** · [Interactive results and release checks](output/Automation/Review.html) · [Five runnable examples and API reference](output/Automation/Workflow-starter.zip) · [Machine-readable index](output/Automation/reference/index.json)
+**Start with a mission** · [Open Aurora](https://www.nebulaspacesystems.com/?studio=aurora) · [Workflow examples](examples/) · [Machine-readable inventory](examples/bundled/Automation/inventory/inventory.json)
 
 [Run a browser workflow](BROWSER-WORKFLOWS.md) · [Replay two missions](AGENT-REPLAY.md) · [Browser automation and agent guide](AUTOMATION.md) · [Automation roadmap and evidence](AUTOMATION-ROADMAP.md) · [Studio scripting](SCRIPT-EDITOR.md) · [Local MCP connection](BRIDGE.md)
 
-**17 December release review** · [Open the review](output/Release/Orbital-Field-Review.html) · [30-item checklist](output/Release/Acceptance.md) · [Implementation ledger](ROADMAP.md) · [STK comparison and remaining gaps](STK-GAPS.md)
+**Release review** · [Checks](RELEASE-CHECKS.md) · [Implementation ledger](ROADMAP.md) · [STK comparison and remaining gaps](STK-GAPS.md)
 
-Start with the [live globe](http://127.0.0.1:4173/) or an [empty analysis workspace](http://127.0.0.1:4173/?mode=analysis). Launch Studio from the live viewer to pin a specific catalog revision. For a design study, set your scenario epoch and time span, insert assets and stations, define quantities and constraints, and select the reports or maps that answer your question.
+Start with the [live globe](https://www.nebulaspacesystems.com/) or an [empty analysis workspace](https://www.nebulaspacesystems.com/?mode=analysis). Launch Studio from the live viewer to pin a specific catalog revision. For a design study, set your scenario epoch and time span, insert assets and stations, define quantities and constraints, and select the reports or maps that answer your question.
 
 - [Build a constellation](CONSTELLATIONS.md) · [Plot an open study](RESULT-PROVIDERS.md#open-study-results) · [Preview long sequences](MISSION-SEQUENCE.md#long-sequences) · [Resume a timing study](COMPUTE.md#pnt-checkpoints) · [Compare designs](LAB-TRADES.md) · [Target a rendezvous](MISSION-TARGETING.md) · [Investigate scheduling](SCHEDULING.md)
 - [Use linked windows](SEPARATE-WINDOWS.md) · [Pin live data](LIVE-CAPTURE.md) · [Move or recover a project](PORTABLE-PROJECTS.md) · [Extend the Workbench](EXTENSIONS.md) · [Scripting](ANALYSIS-API.md)
-- [Flight and solver accuracy](MODEL-ACCURACY.md) · [GMAT replay](GMAT-CHECKS.md) · [MMS-1](output/HEO-check/README.md) · [BeiDou GEO](output/GEO-check/README.md) · [Station tracking](TRACKING-LAGEOS.md) · [Annual orbit comparison](output/Annual-resolution/Orbit-forecasts.html) · [Prior tracking calibration](output/Flight-followup/README.md) · [Tracking gaps](output/GEO-followup/C62.html)
-- [Missions built through the GUI](MISSION-MATRIX.md) · [Desktop benchmark](output/Device-checks/README.md) · [Run a device check](http://127.0.0.1:4173/?studio=device-test) · [Client and server responsibilities](output/Release/Client-side.md) · [Release checks](RELEASE-CHECKS.md)
+- [Flight and solver accuracy](MODEL-ACCURACY.md) · [GMAT replay](GMAT-CHECKS.md) · [Seven-day forecasts](validation/FORECAST.md) · [Station tracking](TRACKING-LAGEOS.md) · [Spacecraft and unresolved errors](validation/FORECAST.md#spacecraft-and-unresolved-errors)
+- [Missions built through the GUI](MISSION-MATRIX.md) · [Navigation benchmark](RELEASE-CHECKS.md#navigation-benchmark) · [Run a device check](https://www.nebulaspacesystems.com/?studio=device-test) · [Browser and server responsibilities](hosting/STATIC.md) · [Release checks](RELEASE-CHECKS.md)
 
 ## Example projects and reference material
 
 [Start here · What Nebula Space Systems does, how it works and where its predictions fall short](PROJECT-GUIDE.md) · [Engineering checklist](STUDIO-ENGINEERING-CHECKLIST.md)
 
-[Studio guide](http://127.0.0.1:4173/?studio=aurora&tool=guide) · [Quantity explorer](http://127.0.0.1:4173/?studio=aurora&tool=explore) · [Spacecraft systems](http://127.0.0.1:4173/?studio=systems) · [Benchmarks](http://127.0.0.1:4173/?studio=aurora&tool=compute) · [Validation](http://127.0.0.1:4173/?studio=aurora&tool=validation)
+[Studio guide](https://www.nebulaspacesystems.com/?studio=aurora&tool=guide) · [Quantity explorer](https://www.nebulaspacesystems.com/?studio=aurora&tool=explore) · [Spacecraft systems](https://www.nebulaspacesystems.com/?studio=systems) · [Benchmarks](https://www.nebulaspacesystems.com/?studio=aurora&tool=compute) · [Validation](https://www.nebulaspacesystems.com/?studio=aurora&tool=validation)
 
 [Spacecraft](#spacecraft-systems) · [Navigation](#navigation-and-timing) · [Radiation](#radiation-and-shielding) · [RF](#radio-frequency-analysis) · [Earth observation](#earth-observation) · [Live sky](#live-sky)
 
@@ -116,7 +116,7 @@ Meridian misses a delivery requirement even though its battery stays above 69%. 
   </tr>
 </table>
 
-[Meridian flight](http://127.0.0.1:4173/?studio=meridian-flight) · [Shared stations](http://127.0.0.1:4173/?studio=meridian-network) · [Reference](http://127.0.0.1:4173/?studio=integrated) · [Mission engineering guide](MISSION-ENGINEERING.md) · [Twelve-phase checklist](MERIDIAN-SYSTEMS.md)
+[Meridian flight](https://www.nebulaspacesystems.com/?studio=meridian-flight) · [Shared stations](https://www.nebulaspacesystems.com/?studio=meridian-network) · [Reference](https://www.nebulaspacesystems.com/?studio=integrated) · [Mission engineering guide](MISSION-ENGINEERING.md) · [Twelve-phase checklist](MERIDIAN-SYSTEMS.md)
 
 ### Navigation and timing
 
@@ -133,9 +133,9 @@ Meridian misses a delivery requirement even though its battery stays above 69%. 
   </tr>
 </table>
 
-[Meridian GNSS antenna trade](http://127.0.0.1:4173/?studio=meridian) · [11 installations and independent validation](MERIDIAN.md) · [Mount and receiver settings](PNT-HARDWARE.md) · [Attitude and antenna motion](PNT-POSE.md)
+[Meridian GNSS antenna trade](https://www.nebulaspacesystems.com/?studio=meridian) · [11 installations and independent validation](MERIDIAN.md) · [Mount and receiver settings](PNT-HARDWARE.md) · [Attitude and antenna motion](PNT-POSE.md)
 
-[Navigation and timing · open the Meridian studies](http://127.0.0.1:4173/?studio=pnt) · [PNT design guide and worked examples](PNT.md) · [Clock stability](PNT-CLOCK.md) · [GNSS](PNT-GNSS.md) · [Time transfer](PNT-TRANSFER.md)
+[Navigation and timing · open the Meridian studies](https://www.nebulaspacesystems.com/?studio=pnt) · [PNT design guide and worked examples](PNT.md) · [Clock stability](PNT-CLOCK.md) · [GNSS](PNT-GNSS.md) · [Time transfer](PNT-TRANSFER.md)
 
 ### Radiation and shielding
 
@@ -156,7 +156,7 @@ For the 550 km broadband case, the example estimates **3.237 krad(Si)** behind *
 
 [Device effects and assumptions](RADIATION-EFFECTS.md) · [AE9/AP9 reference workflow](RADIATION-IRENE.md)
 
-[Radiation environment · open the seven-orbit study](http://127.0.0.1:4173/?studio=radiation) · [150-day reference study](http://127.0.0.1:4173/?studio=polar-reference) · [Shielding, lifetime and numerical benchmarks](output/Radiation/README.md) · [AE9/AP9 exchange](RADIATION-EPHEMERIS.md)
+[Radiation environment · open the seven-orbit study](https://www.nebulaspacesystems.com/?studio=radiation) · [150-day reference study](https://www.nebulaspacesystems.com/?studio=polar-reference) · [Walker and low orbit dose comparison](validation/radiation-walker.md) · [Shielding benchmarks](validation/radiation-transport.md) · [Dose and design life](ENGINEERING-RADIATION.md) · [AE9/AP9 exchange](RADIATION-EPHEMERIS.md)
 
 ### Radio frequency analysis
 
@@ -173,15 +173,15 @@ For the 550 km broadband case, the example estimates **3.237 krad(Si)** behind *
   </tr>
 </table>
 
-[Explore Kestrel and adjust the lock requirement](http://127.0.0.1:4173/kestrel/index.html) · [Run the paired study](http://127.0.0.1:4173/?studio=kestrel&result=channels) · [Kestrel scenario and results](output/Kestrel/README.md) · [Export settings](STUDIO-EXPORT.md) · [RF export guide](RF-EXPORT.md)
+[Explore Kestrel and adjust the lock requirement](https://www.nebulaspacesystems.com/kestrel/index.html) · [Run the paired study](https://www.nebulaspacesystems.com/?studio=kestrel&result=channels) · [Kestrel scenario](examples/bundled/Kestrel/Kestrel.json) · [Export settings](STUDIO-EXPORT.md) · [RF export guide](RF-EXPORT.md)
 
-[Open Sable shared receiver](http://127.0.0.1:4173/?studio=sable-system) · [Seven RF workflows and checks](RF-SYSTEM.md) · [Receiver scheduling, observations and uncertainty](RF-OPERATIONS.md)
+[Open Sable shared receiver](https://www.nebulaspacesystems.com/?studio=sable-system) · [Seven RF workflows and checks](RF-SYSTEM.md) · [Receiver scheduling, observations and uncertainty](RF-OPERATIONS.md)
 
-[Explore Sable validation against Orekit](http://127.0.0.1:4173/sable-validation/index.html) · [Methods, error limits and reproduction](output/Sable-validation/README.md)
+[Explore Sable validation against Orekit](https://www.nebulaspacesystems.com/sable-validation/index.html) · [Validation data](examples/bundled/Sable-validation/)
 
-[Open Sable RF survey](http://127.0.0.1:4173/?studio=sable) · [Compare the 3 × 4 array](http://127.0.0.1:4173/?studio=sable-selected) · [Survey guide and results](output/Sable/README.md)
+[Open Sable RF survey](https://www.nebulaspacesystems.com/?studio=sable) · [Compare the 3 × 4 array](https://www.nebulaspacesystems.com/?studio=sable-selected) · [Survey scenarios](examples/bundled/Sable/)
 
-[Open the Aster RF laboratory](http://127.0.0.1:4173/?studio=aster-rf) · [Build a link and compare antenna designs](RF-LAB.md) · [Independent RF comparison](validation/RF.md)
+[Open the Aster RF laboratory](https://www.nebulaspacesystems.com/?studio=aster-rf) · [Build a link and compare antenna designs](RF-LAB.md) · [Independent RF comparison](validation/RF.md)
 
 ### Earth observation
 
@@ -200,17 +200,17 @@ Tidewatch’s daylight imaging study reaches **105 of 120 grid cells** in the Ch
   </tr>
 </table>
 
-[Open the Tidewatch fleet study](http://127.0.0.1:4173/?studio=tidewatch-fleet-study) · [Compare six designs](UNIFIED-STUDY.md) · [Roadmap acceptance results and remaining gaps](STK-PARITY-STATUS.md)
+[Open the Tidewatch fleet study](https://www.nebulaspacesystems.com/?studio=tidewatch-fleet-study) · [Compare six designs](UNIFIED-STUDY.md) · [Roadmap acceptance results and remaining gaps](STK-PARITY-STATUS.md)
 
-[Tidewatch Advanced](http://127.0.0.1:4173/?studio=tidewatch-advanced) · [Interactive Orekit comparison](http://127.0.0.1:4173/tidewatch-validation.html) · [Methods, assumptions and replay](validation/TIDEWATCH.md)
+[Tidewatch Advanced](https://www.nebulaspacesystems.com/?studio=tidewatch-advanced) · [Interactive Orekit comparison](https://www.nebulaspacesystems.com/tidewatch-validation.html) · [Methods, assumptions and replay](validation/TIDEWATCH.md)
 
-[Open Tidewatch on the home network](http://127.0.0.1:4173/?studio=tidewatch-selected) or [follow the mission walkthrough](TIDEWATCH.md). Inspect the two burns, camera, daylight coverage and station access, then rerun the 15-case design study in your browser.
+[Open Tidewatch on the home network](https://www.nebulaspacesystems.com/?studio=tidewatch-selected) or [follow the mission walkthrough](TIDEWATCH.md). Inspect the two burns, camera, daylight coverage and station access, then rerun the 15-case design study in your browser.
 
 ### Live sky
 
-[Live explorer](http://127.0.0.1:4173/) opens the 3D globe with the updating catalog and weather. Use **2D Map**, **Sky**, **Find**, **Sites** or **Access** for quick exploration. **Analysis** opens the [scenario workspace](http://127.0.0.1:4173/?mode=analysis). Each project has an independent epoch, clock, set of objects, viewer windows and results. See the [mission analysis roadmap](MISSION-ROADMAP.md) for assumptions and validation goals.
+[Live explorer](https://www.nebulaspacesystems.com/) opens the 3D globe with the updating catalog and weather. Use **2D Map**, **Sky**, **Find**, **Sites** or **Access** for quick exploration. **Analysis** opens the [scenario workspace](https://www.nebulaspacesystems.com/?mode=analysis). Each project has an independent epoch, clock, set of objects, viewer windows and results. See the [mission analysis roadmap](MISSION-ROADMAP.md) for assumptions and validation goals.
 
-The [local sky atlas](http://127.0.0.1:4173/?view=sky) projects the objects above your geometric horizon onto a compass. The rim is 0° of elevation and the center is the zenith. Gold marks objects receiving some sunlight. Blue marks objects in full Earth shadow. The tracked objects include payloads, rocket bodies and debris. Sunlight and geometric elevation alone do not predict naked-eye visibility.
+The [local sky atlas](https://www.nebulaspacesystems.com/?view=sky) projects the objects above your geometric horizon onto a compass. The rim is 0° of elevation and the center is the zenith. Gold marks objects receiving some sunlight. Blue marks objects in full Earth shadow. The tracked objects include payloads, rocket bodies and debris. Sunlight and geometric elevation alone do not predict naked-eye visibility.
 
 **Above Greenwich** · The sky chart shows 992 satellites above the geometric horizon at this instant. The trails show apparent motion. Use the sunlight filter to narrow the selection.
 
@@ -221,7 +221,7 @@ The gold Sun and silver-blue Moon markers use topocentric positions for the sele
 ## Open the display
 
 - On Windows, double-click [Launch Nebula Space Systems.cmd](<Launch Nebula Space Systems.cmd>) with Node.js 22 or later installed. The launcher opens the display and keeps the local server running in a terminal.
-- From a terminal, run `npm ci` if dependencies are missing, then `npm start` and open [Nebula Space Systems](http://127.0.0.1:4173). Close the terminal to stop the server.
+- From a terminal, run `npm ci` if dependencies are missing, then `npm start` and open the local URL it prints. Close the terminal to stop the server.
 - A fresh clone starts at Greenwich. Choose **Sky** to pick a location or enter coordinates. The browser stores this choice locally. To change the server default, copy `observer.example.json` to `observer.json`, edit the copy and restart the server. This file is ignored by Git. Everyone using that server can read the configured location.
 - Select a mark or open **Above horizon** to find an object by name or NORAD ID. Use **Wall mode** for fullscreen, **Sunlit** to filter, and **Time-lapse** for 24× playback. Move the pointer to reveal the controls in wall mode.
 - **Trails** show up to 90 seconds of recent motion. The tail is brightest at the satellite and fades as it recedes. Faster apparent motion covers more of the plot in the same time.
@@ -255,7 +255,7 @@ Compare six ground contact windows with solar array output and battery charge on
 
 [![Aurora ocean survey with station elevation, access above five degrees, solar generation and battery charge plotted together](docs/screenshots/aurora-power-and-contact.jpg)](docs/screenshots/aurora-power-and-contact.jpg)
 
-[Open the builder with Aurora](http://127.0.0.1:4173/?studio=aurora&builder=1) to try the tools with synthetic objects. Open the [optional Aurora demo](http://127.0.0.1:4173/?studio=aurora) to explore an existing analysis. Click an event to move the scene to that time. Select **Dependencies** to see where the displayed results come from. Open **Parameter study → Battery sizing → Run study** to compare twelve simulated designs. The [Studio guide](STUDIO.md) covers object editing, charts, spatial analysis, automation, and the model limits.
+[Open the builder with Aurora](https://www.nebulaspacesystems.com/?studio=aurora&builder=1) to try the tools with synthetic objects. Open the [optional Aurora demo](https://www.nebulaspacesystems.com/?studio=aurora) to explore an existing analysis. Click an event to move the scene to that time. Select **Dependencies** to see where the displayed results come from. Open **Parameter study → Battery sizing → Run study** to compare twelve simulated designs. The [Studio guide](STUDIO.md) covers object editing, charts, spatial analysis, automation, and the model limits.
 
 ### Scripts and trade studies
 
@@ -336,18 +336,18 @@ Scenarios and reports stay in IndexedDB on this browser and origin. A LAN addres
 
 ## Analyze a satellite
 
-Open [ISS analysis](http://127.0.0.1:4173/?view=earth&sat=25544&analysis=1) for an example using this browser’s current observer.
+Open [ISS analysis](https://www.nebulaspacesystems.com/?view=earth&sat=25544&analysis=1) for an example using this browser’s current observer.
 
 1. Select a dot or choose **Find**. Open **Analysis** and select the target or minimum elevation. You can also open **Analysis** first and choose **Try the ISS**.
 2. **Access** lists passes and the maximum gap. **Lighting** lists full sunlight, partial shadow and eclipse. A live calculation starts at scene time and spans 24 hours. Use **Recalculate** to start a fresh window. Scenarios use their saved UTC window, clipped to the available orbit.
 3. Select a start time to pause at peak elevation or the midpoint of a lighting interval. Choose **Live** to return to the present. Weather always comes from the current imagery feed or its displayed fallback.
 4. **View on map** draws the approximate spherical coverage limit for the selected elevation mask. Choose **CSV** in either tab to download its intervals. The access CSV contains target coordinates. The geometric estimates omit terrain, refraction, instrument limits and weather.
 
-On the [2D map](http://127.0.0.1:4173/?view=map), drag to pan, scroll or pinch to zoom, and use **Layers** to control satellites, clouds, lightning and daylight. The map uses the Earth-fixed frame. **Fit track** shows the full ground track. Choose **3D Globe** to return to the globe.
+On the [2D map](https://www.nebulaspacesystems.com/?view=map), drag to pan, scroll or pinch to zoom, and use **Layers** to control satellites, clouds, lightning and daylight. The map uses the Earth-fixed frame. **Fit track** shows the full ground track. Choose **3D Globe** to return to the globe.
 
 ## Instantaneous footprint and signals
 
-Select a satellite on the globe or 2D map and choose **Footprint**. Try the [ISS at 2,200 MHz](http://127.0.0.1:4173/?view=earth&sat=25544&footprint=doppler&mhz=2200). This is an example carrier. Enter any desired frequency in **Carrier · MHz**. Choose **Outline** for the boundary alone, or click a receiver reading to plot **One-way delay**, **Doppler factor** or **Doppler shift** on Earth and over time. Blue shows approaching motion on the Doppler maps and red shows receding motion.
+Select a satellite on the globe or 2D map and choose **Footprint**. Try the [ISS at 2,200 MHz](https://www.nebulaspacesystems.com/?view=earth&sat=25544&footprint=doppler&mhz=2200). This is an example carrier. Enter any desired frequency in **Carrier · MHz**. Choose **Outline** for the boundary alone, or click a receiver reading to plot **One-way delay**, **Doppler factor** or **Doppler shift** on Earth and over time. Blue shows approaching motion on the Doppler maps and red shows receding motion.
 
 **Min elevation** sets the local horizon mask. **Nadir half-cone** limits the field of view around the direction to Earth's center. **Follow** keeps the footprint centered through timeline jumps. Dragging the map or globe releases it. Choose the receiver button to change the live observer. Drag the chart to pause and seek, then use **Live** to return to the present. The highlighted intervals indicate coverage. Dim sections show the geometry outside the footprint.
 
@@ -370,7 +370,7 @@ Select a satellite on the globe or 2D map and choose **Footprint**. Try the [ISS
 
 Use **Layers** in Live or **View settings** in Studio to adjust motion trails, selected paths, map layers and on-screen values. See [Viewer graphics](VIEWER-GRAPHICS.md) for Workbench readouts, visibility conditions, scripting and the next visualization priorities.
 
-Choose **3D Globe** on the sky chart or during a flight, or open [the Earth viewer](http://127.0.0.1:4173/?view=earth). Drag or use the arrow keys to rotate around Earth. Pinch, scroll, or use **+** and **−** to zoom. **Wide view** frames the geosynchronous belt. **R** restores the initial camera, **H** hides the instruments and **Sky** opens the location picker for the sky chart.
+Choose **3D Globe** on the sky chart or during a flight, or open [the Earth viewer](https://www.nebulaspacesystems.com/?view=earth). Drag or use the arrow keys to rotate around Earth. Pinch, scroll, or use **+** and **−** to zoom. **Wide view** frames the geosynchronous belt. **R** restores the initial camera, **H** hides the instruments and **Sky** opens the location picker for the sky chart.
 
 **All** includes every successfully propagated catalog object, including rocket bodies and debris, regardless of your local horizon or sky filters. The count includes objects hidden behind Earth and outside the frame. Select a color in the legend to isolate low Earth (LEO), medium Earth (MEO), geosynchronous (GEO) or high and elliptical (HEO) orbits. The globe uses the same live catalog, SGP4 worker, weather, lighting and 24× clock as the ride-along.
 
@@ -380,7 +380,7 @@ Tap a point or use **Find** (/) to locate an object by name or NORAD ID. **Cente
 
 The selected speed, path and short trails follow the camera frame. Blue shows the past and gold shows the future at orbital altitude. In ECI the path spans half a period on either side of the satellite. In ECEF it spans one period on either side so you can see successive passes. Each sample uses Earth's orientation at its own timestamp. A geostationary satellite's ECEF trace may fit entirely inside the selection ring. The globe exaggerates point sizes for visibility. Fading trails approximate up to 32 seconds of motion, with a screen-length limit when zoomed in.
 
-Try the [ISS in ECI](http://127.0.0.1:4173/?view=earth&sat=25544&frame=eci&rate=360) or [GOES 19 in ECEF](http://127.0.0.1:4173/?view=earth&sat=60133&frame=ecef&rate=360), then switch frames. At **360×**, one simulated hour passes every ten seconds. Switching to **24×** keeps the simulated time. Leaving the globe at 360× automatically slows playback to 24×. **Live** returns to the present. Accelerating the orbit clock does not forecast weather.
+Try the [ISS in ECI](https://www.nebulaspacesystems.com/?view=earth&sat=25544&frame=eci&rate=360) or [GOES 19 in ECEF](https://www.nebulaspacesystems.com/?view=earth&sat=60133&frame=ecef&rate=360), then switch frames. At **360×**, one simulated hour passes every ten seconds. Switching to **24×** keeps the simulated time. Leaving the globe at 360× automatically slows playback to 24×. **Live** returns to the present. Accelerating the orbit clock does not forecast weather.
 
 At 24× and 360× the globe calculates upcoming positions in advance. If the device runs out of buffered positions, the simulation holds at the latest calculated time. The camera controls stay active and motion resumes from that same instant when the next positions arrive.
 
@@ -399,9 +399,9 @@ At 24× and 360× the globe calculates upcoming positions in advance. If the dev
   </tr>
 </table>
 
-Open [the launch site layer](http://127.0.0.1:4173/?view=earth&sites=1) or choose **Sites** in either world view. **Sky here** uses the chosen site as your observer. A diamond marks one site, a circle with a number opens a group of nearby sites. The **Launch sites** directory searches locations worldwide, including the far side of Earth. Filter by type and the year of the last recorded attempt. Close the directory to keep the filters, or use **Show all** to reset them.
+Open [the launch site layer](https://www.nebulaspacesystems.com/?view=earth&sites=1) or choose **Sites** in either world view. **Sky here** uses the chosen site as your observer. A diamond marks one site, a circle with a number opens a group of nearby sites. The **Launch sites** directory searches locations worldwide, including the far side of Earth. Filter by type and the year of the last recorded attempt. Close the directory to keep the filters, or use **Show all** to reset them.
 
-Choose a marker or directory entry to descend from orbit in ECEF. At the closest globe zoom, continuing to zoom toward a centered marker also starts the descent. Drag to orbit the location, drag up to lower the camera, and pinch or scroll to change distance. **Reset view** restores the arrival angle. **Back to orbit**, Escape or zooming all the way out returns to the globe. **Sites** hides the layer. For a direct link use the GeoJSON ID, as in [Kennedy Space Center](http://127.0.0.1:4173/?view=earth&site=kennedy).
+Choose a marker or directory entry to descend from orbit in ECEF. At the closest globe zoom, continuing to zoom toward a centered marker also starts the descent. Drag to orbit the location, drag up to lower the camera, and pinch or scroll to change distance. **Reset view** restores the arrival angle. **Back to orbit**, Escape or zooming all the way out returns to the globe. **Sites** hides the layer. For a direct link use the GeoJSON ID, as in [Kennedy Space Center](https://www.nebulaspacesystems.com/?view=earth&site=kennedy).
 
 The architecture has fixed dimensions in meters. The viewer places it at the approximate catalog point on the WGS84 ellipsoid. Near the ground, procedural surface detail, trees and lighting illustrate the setting. These are artistic reconstructions. **GLB ↓** downloads the architecture without the surrounding landscape.
 
@@ -411,7 +411,7 @@ Run `node build-spaceports.mjs --refresh` to fetch the two public GCAT tables an
 
 ## Fly alongside a satellite
 
-Select an object on the chart or in **Above horizon**, then choose **Fly alongside**. The camera zooms into the selected mark, picks up the spacecraft in Three.js, and tilts down toward Earth. **Above horizon** also offers direct flights to the [ISS](http://127.0.0.1:4173/?fly=25544), [Hubble](http://127.0.0.1:4173/?fly=20580), [GRAB-1](http://127.0.0.1:4173/?fly=46) and [Tiangong](http://127.0.0.1:4173/?fly=48274) anywhere in their orbits. A shortcut leaves your sky filters and selection intact. The ride-along requires WebGL 2.
+Select an object on the chart or in **Above horizon**, then choose **Fly alongside**. The camera zooms into the selected mark, picks up the spacecraft in Three.js, and tilts down toward Earth. **Above horizon** also offers direct flights to the [ISS](https://www.nebulaspacesystems.com/?fly=25544), [Hubble](https://www.nebulaspacesystems.com/?fly=20580), [GRAB-1](https://www.nebulaspacesystems.com/?fly=46) and [Tiangong](https://www.nebulaspacesystems.com/?fly=48274) anywhere in their orbits. A shortcut leaves your sky filters and selection intact. The ride-along requires WebGL 2.
 
 Drag or use the arrow keys to orbit the spacecraft. Scroll or pinch to zoom. Manual control pauses the chase camera. Both the globe and spacecraft allow complete turns over either pole. Dragging always follows the screen axes, so you can continue sideways even from directly overhead. Press **R** or tap the circular arrow to clear your adjustments and resume any enabled motion. The upper-left arrow returns to the view where the ride began. **Sky** opens the chart for a location of your choice. The other objects in the catalog remain visible wherever they appear in the frame, with fading 90-second trails when **Trails** is enabled. Use **24× time-lapse** to speed up the pass.
 
@@ -428,7 +428,7 @@ Drag or use the arrow keys to orbit the spacecraft. Scroll or pinch to zoom. Man
   </tr>
 </table>
 
-Select **Map** or press **M** during a flight to open the [live ground track](http://127.0.0.1:4173/?fly=25544&map=1). The white dot marks the point on Earth directly below the satellite. The green diamond marks your observing location. A solid blue line traces the recent path and a dashed gold line shows the forecast. Both use SGP4 and the current orbital elements for about half an orbit in each direction, up to 12 hours each way. The map follows the flight clock, including at 24×.
+Select **Map** or press **M** during a flight to open the [live ground track](https://www.nebulaspacesystems.com/?fly=25544&map=1). The white dot marks the point on Earth directly below the satellite. The green diamond marks your observing location. A solid blue line traces the recent path and a dashed gold line shows the forecast. Both use SGP4 and the current orbital elements for about half an orbit in each direction, up to 12 hours each way. The map follows the flight clock, including at 24×.
 
 **Follow** zooms in four times and tracks the satellite. Select it again to see the whole world. On larger screens, the diagonal arrows enlarge the map. **Escape** closes the map first, then returns you to the originating view on a second press.
 
@@ -440,13 +440,13 @@ Press **H** or select the frame icon at the upper right to hide the instruments,
 
 ### Lighting and camera
 
-[Open the sky chart’s location from above](http://127.0.0.1:4173/?view=earth&frame=ecef&clouds=local). At night, thin cloud softens city lights. Under a dense deck the street pattern disappears and a broad, faint glow can remain, as seen in [VIIRS nighttime imagery](https://cimss.ssec.wisc.edu/satellite-blog/archives/10823). The viewer estimates how much direct light gets through using the infrared cloud field along the camera’s line of sight. The diffuse component samples nearby cities over a wider area as the cloud thickens. The 2D map uses the overhead estimate when both Clouds and Day/night are on.
+[Open the sky chart’s location from above](https://www.nebulaspacesystems.com/?view=earth&frame=ecef&clouds=local). At night, thin cloud softens city lights. Under a dense deck the street pattern disappears and a broad, faint glow can remain, as seen in [VIIRS nighttime imagery](https://cimss.ssec.wisc.edu/satellite-blog/archives/10823). The viewer estimates how much direct light gets through using the infrared cloud field along the camera’s line of sight. The diffuse component samples nearby cities over a wider area as the cloud thickens. The 2D map uses the overhead estimate when both Clouds and Day/night are on.
 
 The infrared image does not measure visible optical depth. A warm, low overcast can look like the ground, and a high, cold cloud can be thinner than it appears here. The weather panel shows observation times. Motion estimates move existing clouds between scans but cannot detect a new rain shower.
 
 The unlabeled Moon follows the simulation clock in 3D Earth and satellite flight. Its distance, orientation and phase change with time and viewpoint. The color and relief maps come from [NASA’s CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/). The renderer uses the relief map for shading when you get close.
 
-Open [Earth and Moon together](http://127.0.0.1:4173/?view=earth&frame=eci&moon=1) or [look back at Earth from beyond the Moon](http://127.0.0.1:4173/?view=earth&frame=eci&moon=close). These links set the starting camera position and leave the orbit controls free. The Moon stays at its true scale, so it looks small from low Earth orbit.
+Open [Earth and Moon together](https://www.nebulaspacesystems.com/?view=earth&frame=eci&moon=1) or [look back at Earth from beyond the Moon](https://www.nebulaspacesystems.com/?view=earth&frame=eci&moon=close). These links set the starting camera position and leave the orbit controls free. The Moon stays at its true scale, so it looks small from low Earth orbit.
 
 In satellite flight and 3D Earth, the ground mesh uses [NOAA NCEI ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model) surface elevation at one arc minute, about 1.85 km north to south. Heights are quantized to 32 m with no vertical exaggeration. Water and depressions below sea level are clamped to sea level. The Sun lights the slopes, and low-angle lighting checks four uphill distances for approximate ridge shadows. The terrain fades out during the final descent to the separate launch-site models.
 
@@ -568,13 +568,13 @@ The browser builds a 674 KiB lookup texture once per Earth renderer. It stores t
 
 **Cloud depth** uses three samples through the moving weather field, centered about 3.2, 7 and 10.8 km above the ellipsoid. At an oblique angle each sample sees a different part of the cloud. The upper part of a dense system can obscure the lower part. The renderer fades to a single sample when the separation would be too small to see, near the extreme horizon or when frame times rise. Regional imagery and fine detail are evaluated once per ray. Cloud heights and optical thickness are estimates derived from the coverage image. The 2D map continues to show the horizontal coverage.
 
-**Cloud shadows** are on by default in 3D Earth, satellite flight and the close-up launch sites. Open the weather readout to toggle them or choose [Find cloud shadows](http://127.0.0.1:4173/?view=earth&clouds=shadows) to frame a sunlit cloud edge. The renderer traces sunlight through the same moving cloud volume, attenuates the direct beam and ocean glint, and keeps skylight and night lights separate. The Sun’s apparent size softens the shadow edges. Local site models and vegetation share a small shadow texture generated from the same weather.
+**Cloud shadows** are on by default in 3D Earth, satellite flight and the close-up launch sites. Open the weather readout to toggle them or choose [Find cloud shadows](https://www.nebulaspacesystems.com/?view=earth&clouds=shadows) to frame a sunlit cloud edge. The renderer traces sunlight through the same moving cloud volume, attenuates the direct beam and ocean glint, and keeps skylight and night lights separate. The Sun’s apparent size softens the shadow edges. Local site models and vegetation share a small shadow texture generated from the same weather.
 
 The Sun’s calculated position sets the moving day–night boundary. The terrain uses NASA Blue Marble with close-range Sentinel-2 imagery from EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016, CC BY 4.0). Black Marble provides night lights. Fine imagery loads on demand and is cached locally. Natural Earth supplies borders and Solar System Scope supplies the water mask. [EOxCloudless](https://cloudless.eox.at/) · [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) · [Solar System Scope](https://cloud.solarsystemscope.com/textures/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 The globe and ground-track map share timestamped observations. The browser combines GOES East, GOES West and Himawari thermal infrared tiles from [NASA GIBS](https://worldview.earthdata.nasa.gov/?l=GOES-East_ABI_Band13_Clean_Infrared) with modified [EUMETSAT Meteosat](https://view.eumetsat.int/) infrared imagery and cloud classifications over Europe, Africa and the Indian Ocean. Daytime imagery adds local detail. The server checks for new scans about every five minutes while flights are open. The host decodes and compresses sensor inputs. Each viewing device builds a 7,200 × 3,600 texture or a smaller one appropriate for its graphics hardware. A fresh set of five regional scans took about 15 MB compressed in a local test. Matching previous frames can add a similar amount on first load. Browsers reuse immutable scan URLs. Each regional scan must pass time and image checks before it replaces the previous one.
 
-Select the **cloud readout** on the globe or in flight to see the UTC observation time per region. **Estimate now** advances cloud positions from those times at real speed. At 24× or 360× this becomes **Follow time-lapse**. The clouds, their shadows and the ground-track map follow the simulation speed. In **3D Earth**, **Find moving clouds** switches the camera to ECEF and zooms in on a sunlit cloud system with measured motion. [Try it at 360×](http://127.0.0.1:4173/?view=earth&frame=ecef&rate=360&clouds=1).
+Select the **cloud readout** on the globe or in flight to see the UTC observation time per region. **Estimate now** advances cloud positions from those times at real speed. At 24× or 360× this becomes **Follow time-lapse**. The clouds, their shadows and the ground-track map follow the simulation speed. In **3D Earth**, **Find moving clouds** switches the camera to ECEF and zooms in on a sunlit cloud system with measured motion. [Try it at 360×](https://www.nebulaspacesystems.com/?view=earth&frame=ecef&rate=360&clouds=1).
 
 **Simulated drift** shows motion inferred from the latest scans. Clouds and shadows follow the same measured flow in steps of up to one simulated hour. Each three-hour pass blends into the next over its final 20 simulated minutes. This illustrates transport and cannot predict cloud formation, dissipation or future weather. Calm areas and regions without reliable motion estimates can stay nearly still. **Live** restores the current estimate. Scan ages and lightning always use real time. **Latest scans** shows the original positions. **Loop scan → now** independently compresses each region's estimated drift into 18 seconds and holds the result for two seconds.
 

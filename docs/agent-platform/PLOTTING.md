@@ -81,6 +81,14 @@ Use `aggregate` for repeated categories or matrix coordinates. Choices are `mean
 
 Adjust `title`, `xLabel`, `yLabel`, `legend`, `grid`, `labels`, `tooltip`, `zoom`, `palette`, `limits`, `xLimits` and linear or logarithmic scales where appropriate. Per-series styles include name, hex color, weight, dash, opacity and markers. Cartesian series can override their type. Use `axis:"right"`, `rightLabel` and `rightLimits` for a second unit on a vertical plot. Convert mixed units on a shared axis before graphing. Logarithmic inputs must be positive.
 
+### Edit a plotted trace
+
+Choose **Trace style…** on a plot, pick a trace and watch the live preview. **Apply** keeps changes in that tab. **Cancel** restores its previous appearance. In Report Designer, use **Save template** or **Export script** to reuse styles. **Plot SVG** uses the applied styles across the full dataset.
+
+Set `outlineColor` and `outlineWidth` (0–12 pixels) per series. Lines get an underlying stroke. Markers, bars, bins, boxes, heatmap cells and pie slices get borders. Use `fillOpacity` for areas and boxes, `outlierColor` for boxplot outliers, and `palette` for heatmaps and pie slices.
+
+An agent can retrieve a session chart with `of_windows({action:"list",id:tabId})`. Copy `windows[0].chart` into `of_stream` as `figure.chart` for SVG or into a plot view in `of_render` for PNG. To change that chart, edit an entry in its `series` and call `of_view` with the same `jobId`, `window:"plot"`, `placement:"replace"`, `tabId` and the updated `chart`. Keep the returned tab ID. Other plots from the same result retain their own styles.
+
 The interface takes validated JSON. It exposes these chart families and named controls, without arbitrary JavaScript, remote resources or raw ECharts callbacks. Memory estimates include rows, bins and rendering buffers. An oversized plot fails with guidance to adjust the scratch budget or prepare a smaller dataset explicitly. No rows are silently sampled to meet the budget.
 
 ## Verification

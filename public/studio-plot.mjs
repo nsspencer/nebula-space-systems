@@ -3,7 +3,7 @@ import {getCompute,labWorker} from './compute-settings.mjs';
 import {gridLayer,vectorLayer} from './studio-layer.mjs';
 import {reportCSV,reportRows} from './lab-engine.mjs';
 import {operations} from './component-catalog.mjs';
-import {mountAnalysisChart,mountPassTable,displaySeries,displayNumber,mountGroups,groupRows,reportPager,pageLanes,channelInfo,excludedSample,reportPainter} from './studio-chart.mjs';
+import {mountAnalysisChart,mountPassTable,displaySeries,displayNumber,mountGroups,groupRows,reportPager,pageLanes,channelInfo,excludedSample,reportPainter,styleControls,paintStroke,paintDot,seriesKey} from './studio-chart.mjs';
 import {csvTable} from './figures.mjs';
 import {sampleIndex,cursorIndex} from './studio-time.mjs';
 import {reduceSpace} from './studio-spatial.mjs';
@@ -106,12 +106,12 @@ export function download(text,file,type='text/plain') {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
-function traces(host,result,seek,graph,inspect) {
+function traces(host,result,seek,graph,inspect,state) {
   const {times,start,end}=result;
   const track=add(host,'div');
   track.className='st-traces';
   const axis=add(track,'header');
-  add(axis,'span','UTC');
+  const labelCell=add(axis,'span','UTC ');
   const ticks=add(axis,'div');
   for(let i=0;i<=8;i++) {
     const stamp=iso(start+(end-start)*i/8);
@@ -135,10 +135,11 @@ function traces(host,result,seek,graph,inspect) {
       for(const v of values) if(Number.isFinite(v)) {min=Math.min(min,v);max=Math.max(max,v);sum+=v;count++;}
       const row=add(track,'div');
       const label=add(row,'label');
-      const color=palette[lanes.length%palette.length];
+      const style={name,id:s.id,axis:c,unit:s.unit,color:palette[lanes.length%palette.length],weight:1.35,
+        ...state.traceStyles?.[seriesKey({id:s.id,name,axis:c})]};
       const title=add(label,'strong',name);
       title.title=channelInfo(s);
-      title.style.color=color;
+      title.style.color=style.color;
       if(inspect&&s.id){
         title.dataset.sourceId=s.id;
         title.title+=' · Inspect source';
@@ -194,11 +195,13 @@ function traces(host,result,seek,graph,inspect) {
         e.preventDefault();e.stopPropagation();release();
         seek(times[Math.min(times.length-1,Math.max(0,i))]);
       };
-      lanes.push({canvas,marker,preview,reading,color,values,min,max,s,ratio,digits});
+      lanes.push({canvas,marker,preview,reading,style,title,values,min,max,s,ratio,digits});
     }
   }
   const hoverLabel=add(host,'span');hoverLabel.className='st-hover';
   const painter=reportPainter(track,paint);
+  const editable=lanes.filter(l=>!l.s.intervals);
+  const styles=editable.length?styleControls(labelCell,editable.map(l=>l.style),{},state,paint,editable.map(l=>l.title)):null;
   const cursorX=t=>'calc(var(--label) + (100% - var(--label)) * '+Math.max(0,Math.min(1,(t-start)/(end-start)))+')';
   function show(t) {
     current=t;
@@ -225,17 +228,18 @@ function traces(host,result,seek,graph,inspect) {
     let width=0,height=0;
     const passes=result.passes?.length?result.passes:[{first:0,after:times.length}];
     for(const lane of lanes){
-      const {canvas,s,values,min,max,color}=lane,w=canvas.clientWidth,h=canvas.clientHeight;
+      const {canvas,s,values,min,max,style}=lane,w=canvas.clientWidth,h=canvas.clientHeight;
       if(s.intervals||!w||!h)continue;
       lane.offset=height;
       const range=!Number.isFinite(min)?[0,1]:min===max?[min-1,max+1]:[min,max];
       curves.push({left:0,right:w,top:height+4,bottom:height+h-4,low:start,high:end,
         min:range[0],max:range[1],xs:times,passes,
-        series:[{values,color,weight:1.35,interpolation:s.interpolation}]});
+        series:[{values,...style,interpolation:s.interpolation}]});
       width=Math.max(width,w);height+=h;
     }
     const rendered=painter.draw(width,height,Math.min(2,devicePixelRatio),curves);
-    for(const {canvas,color,values,min,max,s,offset} of lanes) {
+    for(const {canvas,style,values,min,max,s,offset} of lanes) {
+      const {color,weight,stroke}=style;
       const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(2,devicePixelRatio);
       if(!w||!h) continue;
       canvas.dataset.renderer=rendered&&!s.intervals?'echarts':'canvas';
@@ -262,21 +266,28 @@ function traces(host,result,seek,graph,inspect) {
         continue;
       }
       ctx.beginPath();
-      let gap=true;
+      let gap=true,last;
+      ctx.lineWidth=weight;
+      if(stroke==='dash')ctx.setLineDash([5,4]);
       for(let i=0;i<times.length;i++) {
         const v=values[i];
         if(!Number.isFinite(v)) {gap=true;continue;}
         const y=min===max?h/2:4+(max-v)/(max-min)*(h-8);
-        if (gap) ctx.moveTo(x(times[i]),y);
-        else ctx.lineTo(x(times[i]),y);
+        if(stroke==='points'||stroke==='both')paintDot(ctx,style,x(times[i]),y,Math.max(3,weight+2));
+        if(gap||stroke==='points')ctx.moveTo(x(times[i]),y);
+        else{
+          if(stroke==='step'||(!stroke||stroke==='auto')&&s.interpolation==='hold')ctx.lineTo(x(times[i]),last);
+          ctx.lineTo(x(times[i]),y);
+        }
+        last=y;
         gap=false;
       }
-      ctx.lineWidth=1.35;ctx.stroke();
+      paintStroke(ctx,style);
     }
   }
   const resize=new ResizeObserver(paint);
   resize.observe(track);
-  return {sync:show,dispose(){resize.disconnect();cancelAnimationFrame(frame);painter.dispose();}};
+  return {sync:show,dispose(){styles?.dispose();resize.disconnect();cancelAnimationFrame(frame);painter.dispose();}};
 }
 function table(host,result,events,seek,graph,documentState) {
   const state=documentState[events?'events':'table']??={};
@@ -695,7 +706,7 @@ export function displayResult(container,{project,graph,result,seek,layer,earth,c
       }else if(mode==='Passes')panel=mountPassTable(body,result,seek);
       else if(mode==='Groups')panel=mountGroups(body,result,seek);
       else if(mode==='Plot'&&custom&&extendedPlot)panel=mountAnalysisChart(body,samples,item.chart??{},seek,zoomState);
-      else panel=mode==='Plot'?pageLanes(body,samples,null,(target,data)=>traces(target,data,seek,graph,inspect),
+      else panel=mode==='Plot'?pageLanes(body,samples,null,(target,data)=>traces(target,data,seek,graph,inspect,zoomState),
         result.series.some(s=>s.type==='vector')?24:32):table(body,result,mode==='Events',seek,graph,zoomState);
       onView?.(mode.toLowerCase());
       panel?.sync?.(cursor);

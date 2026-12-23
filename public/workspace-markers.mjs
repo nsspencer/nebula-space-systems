@@ -622,7 +622,7 @@ export function workspaceMarkers(host,overlay) {
       row.color=style.color;row.size=style.size;row.opacity=style.opacity??1;row.pt=pt;
       row.suffix=style.suffix??'';
       row.angle=style.angle;
-      trails?.draw(c,pose,pt,style);
+      trails?.draw(c,pose,pt,style,time,row.key,markerPose);
     }
     // Draw all heads over the trails, including at crossings.
     for(const row of dynamic){
@@ -743,7 +743,7 @@ export function workspaceMarkers(host,overlay) {
       }
       const pt=row.head?row.head.pt:(!point||inactive)?null:flat?world.project(point):row.xyz?scene.projectSatellite(row.xyz):scene.projectEarth(point);
       row.marker.hidden=!pt;
-      if(pt&&pose&&pathContext)trails?.draw(pathContext,pose,pt,style);
+      if(pt&&pose&&pathContext)trails?.draw(pathContext,pose,pt,style,time,row.id,markerPose);
       if(pt){
         row.marker.style.transform='translate('+pt.x+'px,'+pt.y+'px)';
         if(layout){
@@ -2022,7 +2022,7 @@ export function displayEditor(host,options={}){
     num(motion,'labelReach','Callout reach · px',{min:0});
     make(motion,'small','Crowded path labels can move to a nearby space with a leader line. Set reach to zero to disable leaders. Names without room are hidden.');
   }
-  const hint=make(motion,'small','Streaks use current velocity. Higher fade values shorten the bright section. Use Selected path for propagated motion.');
+  const hint=make(motion,'small','2D trails follow past ground positions. Globe trails show current velocity. Increase the screen limit for longer trails or the fade exponent for a shorter bright section.');
   const defaultHint=hint.textContent;
   num(orbit,'pastMinutes','Past · min',{required:false,placeholder:'Auto'});
   num(orbit,'futureMinutes','Future · min',{required:false,placeholder:'Auto'});

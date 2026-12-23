@@ -15,7 +15,7 @@ import {antennaFootprints,antennaInspector} from './rf-antenna-layer.mjs';
 import {antennaSettings} from './rf-paths.mjs';
 import {chainResults,serviceWindows,serviceAt,routeId,windowTimeline} from './chain-model.mjs';
 import {passIndex} from './studio-time.mjs';
-import {pathEventCache} from './orbit-objects.mjs';
+import {pathEventCache,invalidateMapTrails} from './orbit-objects.mjs';
 import {pathSolver,labWorker,getCompute} from './compute-settings.mjs';
 const rad=Math.PI/180;
 let nextTimeline=0;
@@ -498,6 +498,7 @@ export function cameras(ctx){
   }
   function changed(data){
     resetInspection();
+    invalidateMapTrails(markerPose);
     project=ctx.project;time=null;lastWeather=-Infinity;
     pathEvents?.dispose();
     pathEvents=pathEventCache(pathSolver(project),calculationDefaults(project).eventStep,message=>ctx.notice('Orbit event · '+message,true));
@@ -519,6 +520,7 @@ export function cameras(ctx){
       error:e=>{release();scenes.clear();ctx.say('Comparison view · '+e.message,true);}});
   }
   function clear(){
+    invalidateMapTrails(markerPose);
     pathEvents?.dispose();pathEvents=null;tracks={};
     resetInspection();ctx.flight()?.setStudioView(null);release();scenes.clear();books=[];project=null;age.textContent='';
     rows.clear();poses.clear();complete=false;evaluator=sampleMember=null;contours=new WeakMap();routes=new WeakMap();primitives=new WeakMap();

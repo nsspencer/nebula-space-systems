@@ -1,5 +1,6 @@
 // Static same-origin dependency. Loading the globe or opening a table doesn't
 // parse ECharts. Never pass a user-provided option object or formatter to it.
+import {lineOutline} from './trace-editor.mjs';
 let packagePromise;
 export function loadCharts(){
   return packagePromise??=import('/vendor/echarts/echarts.esm.min.js').then(charts=>{
@@ -56,7 +57,7 @@ export function plotOptions(data,points,view,w,h,interactive){
     return {name:label(name),type:scatter?'scatter':'line',data:points[i],
       connectNulls:false,clip:true,smooth:false,showSymbol:s.stroke==='both'||s.valid===1,
       symbol:'circle',symbolSize:scatter?6:5,step:s.stroke==='step'?'end':false,
-      itemStyle:{color:s.color},lineStyle:{color:s.color,width:s.weight,type:s.stroke==='dash'?'dashed':'solid'},
+      itemStyle:{color:s.color,borderWidth:s.outlineWidth??0,borderColor:s.outlineColor},lineStyle:{color:s.color,width:s.weight,type:s.stroke==='dash'?'dashed':'solid'},
       silent:!interactive,animation:false,emphasis:{disabled:!interactive},progressive:0};
   });
   const legendWidth=Math.max(58,Math.min(210,(w-38)/Math.min(numSeries,3)-33));
@@ -80,6 +81,6 @@ export function plotOptions(data,points,view,w,h,interactive){
     dataZoom:zoom?[{type:'inside',xAxisIndex:0,filterMode:'none',zoomOnMouseWheel:'ctrl',moveOnMouseMove:false},
       {type:'slider',xAxisIndex:0,height:15,bottom:7,filterMode:'none',showDataShadow:false,showDetail:false,
         backgroundColor:'#0c2034',borderColor:'#2d4659',fillerColor:'#5eded940',handleStyle:{color:'#91e7e8'}}]:[],
-    series:traces
+    series:traces.concat(traces.flatMap((t,i)=>t.type==='line'&&series[i].outlineWidth>0?[lineOutline(t,series[i])]:[]))
   };
 }

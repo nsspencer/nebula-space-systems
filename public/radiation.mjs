@@ -1,6 +1,6 @@
 import {budgetWorker} from './compute-settings.mjs';
 import {normalizeRadiation,defaults,modes,geometries,referenceGeometries,solarModes,check,radiationInterval,shieldPlan} from './radiation-settings.mjs';
-import {curves,paged,rowsFor,stamp,fmt,doseTrack,loadCoastlines} from './radiation-plots.mjs';
+import {curves,paged,rowsFor,stamp,fmt,doseTrack,loadCoastlines,trackPeak,rateComponents} from './radiation-plots.mjs';
 import {makeNode} from './studio-script.mjs';
 import {studyRun,publishChannel} from './run-manifest.mjs';
 import {newId} from './scenario-contract.mjs';
@@ -31,7 +31,7 @@ export function openRadiation(ctx,recovered){
   const raw={...defaults,offset:Math.max(0,start-p.start)/1000,duration:end<p.end?Math.max(0,end-start)/1000:0,...saved,
     ...(selected.length>1?{compare:selected.filter(id=>id!==first)}:{}),...recovered?.data?.settings};
   let job,result,draft,runIndex=0,disposed=false,binding=raw.binding;
-  let preferredCase,preferredPane=raw.reference.trim()?'reference':'shield',showComponents=false;
+  let preferredCase,preferredPane=raw.reference.trim()?'reference':'shield',showComponents=false,mapRate='total';
   const logByPane=new Map();
   const note=(s,warn=false)=>{w.notice.textContent=s;w.notice.classList.toggle('sd-warning',warn);};
   const guard=f=>async()=>{try{await f();}catch(e){note(e.message,true);}};
@@ -489,8 +489,12 @@ export function openRadiation(ctx,recovered){
           'Projected from '+daysLabel(q.interval.seconds/86400)+' · trapped exposure ×'+fmt(q.interval.scale)+' · no orbit evolution beyond that arc','rd-scope');
       }
       const bar=row(panel);
+      if(key==='map'){
+        const rate=select(bar,'Dose rate','mapRate',rateComponents,mapRate);
+        rate.onchange=()=>{mapRate=rate.value;render();};
+      }
       const data=key==='environment'?[['Species','MeV','Fluence / cm² / MeV','Reference','Difference','Difference %','Sampling'],
-        ...q.comparisons.map(r=>[r.species,r.energy,r.value,r.expected,r.residual,r.percent,r.method])]:rowsFor(q,key,runs,c);
+        ...q.comparisons.map(r=>[r.species,r.energy,r.value,r.expected,r.residual,r.percent,r.method])]:rowsFor(q,key,runs,c,mapRate);
       let graphic;
       const group=el(panel,'div');
       const opts=choice=>{graphic=curves(ctx,group,choice);};
@@ -503,7 +507,7 @@ export function openRadiation(ctx,recovered){
       function graph(){
         group.replaceChildren();graphic=null;
         const base={xTitle:'Al thickness · mm',yTitle:'TID · krad(Si)',logX:true,logY:logCheck.checked,mark:c.depth};
-        if(key==='map'){log.hidden=true;graphic=doseTrack(ctx,group,q);}
+        if(key==='map'){log.hidden=true;graphic=doseTrack(ctx,group,q,mapRate);}
         else if(key==='shield')opts({...base,lines:[attr('Total','total',.001),...(components.checked?[attr('Electrons','electron',.001),attr('Brems','brems',.001),
           attr('Trapped protons','proton',.001),attr('Solar','solar',.001)]:[]),
           {title:'Budget',dashed:true,points:q.curve.map(r=>[r.depth,c.limit/c.factor])}]});
@@ -534,17 +538,18 @@ export function openRadiation(ctx,recovered){
       }
       logCheck.onchange=()=>{logByPane.set(key,logCheck.checked);graph();};graph();
       const comparison=['trades','matrix'].includes(key),included=comparison?runs:[q],manifest=result.manifest;
-      const cases=included.map(r=>({record:r.id,name:r.name,model:r.model,environment:r.source,interval:r.interval,
-        pedigree:r.pedigree,warnings:r.warnings}));
+      const exportCases=included.map(r=>({record:r.id,name:r.name,model:r.model,environment:r.source,interval:r.interval,
+        pedigree:r.pedigree,sampling:r.stats,warnings:r.warnings}));
       const title=comparison?runs.length+' orbit and environment cases':q.name;
       btn(bar,'Export…',guard(()=>openExport({title:title+' · '+descriptions[key],filename:'radiation-'+(comparison?'comparison':q.id)+'-'+key,
         rows:data,visual:graphic,metadata:{run:{...manifest,state:g===ctx.graph?'current':'stale'},
-          settings:c,cases,scope:comparison?'All cases':'Selected case',
+          settings:c,cases:exportCases,scope:comparison?'All cases':'Selected case',...(key==='map'&&{rateComponent:mapRate}),
           selectedCase:{record:q.id,environment:q.source},environment:q.source,record:q.id,interval:q.interval,
           pedigree:q.pedigree,model:'IRBEM SHIELDOSE-2 response · Si · INUC 3',warnings:comparison?
             [...new Set(included.flatMap(r=>r.warnings))]:q.warnings}})));
       if(q.history.length){
-        btn(bar,'Go to peak',()=>ctx.seek(q.peak.time));
+        const top=key==='map'?trackPeak(q,mapRate):q.peak.rate>0?q.peak:null;
+        if(top)btn(bar,'Go to peak',()=>ctx.seek(top.time));
         btn(bar,'Publish history',guard(()=>commit(true))).title='Add frozen trapped-particle rate and accumulated dose to Workbench and open a report';
       }
       if(q.refined)hint(panel,'Half-step '+q.refined.step+' s · '+fmt(q.refined.total/1000)+' krad(Si) · change relative to fine result '+fmt(q.refined.percent)+'% · trapped only '+fmt(q.refined.trappedPercent)+'%.');
@@ -554,7 +559,12 @@ export function openRadiation(ctx,recovered){
       if(key==='effects')hint(panel,'At '+c.depth+' mm · DDD '+fmt(v.effects.ddd)+' MeV/g in '+c.material+' · P(≥1 event) '+fmt(v.effects.probability)+' for '+c.count+' devices. Missing device data is shown as —.');
       if(key==='sectors')hint(panel,'The weighted row combines solid angles. Peak and history actions use the uniform reference shield.');
       if(q.history.length)hint(panel,'Peak incident flux · electrons >1 MeV  '+fmt(q.stats.ePeak)+' · protons >50 MeV  '+fmt(q.stats.pPeak)+' cm⁻² s⁻¹ · independent of shielding');
-      if(q.history.length)hint(panel,fmt(q.stats.count)+' samples · Peak '+fmt(q.peak.rate*3600)+' rad(Si)/h · arc '+fmt(q.arcDose)+' rad(Si) · local fold difference '+fmt(q.foldError==null?null:100*q.foldError)+'%. History excludes solar events and lifetime scaling.');
+      if(key==='map'){
+        hint(panel,'Color shows the peak rate at spacecraft altitude in each time bin. Each component uses its own logarithmic scale. Gray slashes mark omitted samples. Dim dots mark modeled zero. Total includes available species only.');
+        if(q.stats.minimum>12000&&q.focus.electron>q.focus.proton)
+          hint(panel,'Electrons dominate this high orbit. Outer-belt exposure follows magnetic latitude across many longitudes. To see the South Atlantic Anomaly, compare trapped protons in low Earth orbit.');
+      }
+      if(q.history.length)hint(panel,fmt(q.stats.count)+' samples · Total peak '+fmt(q.peak.rate*3600)+' rad(Si)/h · arc '+fmt(q.arcDose)+' rad(Si) · local fold difference '+fmt(q.foldError==null?null:100*q.foldError)+'%. History excludes solar events and lifetime scaling.');
       if(q.warnings.length)el(panel,'p',q.warnings.join(' '),'rd-hint rd-warn');
       const inspectCase=r=>{
         const item=runs.findIndex(v=>v.id===r[19]&&v.source===r[1]);

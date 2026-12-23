@@ -1,7 +1,7 @@
 import * as satellite from '/assets/satellite.mjs';
 import * as astronomy from '/assets/astronomy.mjs';
 import { catalogFacets, celestialBodies, skyFrame, skyHistory } from './astro.mjs';
-import { catalogLayers, orbitalSnapshot, searchGlobe, catalogPage, matchFleets } from './orbit-catalog.mjs';
+import { catalogLayers, orbitalSnapshot, searchGlobe, catalogPage, matchFleets, mapHistorySampler } from './orbit-catalog.mjs';
 import { catalogPropagator } from './sgp4-batch.mjs';
 import { skyEncoder } from './sky-packet.mjs';
 import { catalogReader } from './catalog-delivery.mjs';
@@ -11,6 +11,7 @@ const loadRevision = catalogReader();
 let catalog = new Map(),overlayIds=new Set();
 const layers = catalogLayers(satellite);
 let history = skyHistory();
+let mapHistory = mapHistorySampler();
 let markerMask=null;
 let encodeSky = skyEncoder();
 const engine = catalogPropagator(satellite);
@@ -51,6 +52,7 @@ self.onmessage = async ({ data }) => {
       if(next!==catalog)engine.setCatalog(next);
       if(!feed)overlayIds=new Set(data.markerIds);
       catalog=next;
+      mapHistory = mapHistorySampler();
       history = skyHistory();
       encodeSky = skyEncoder();
       self.postMessage({ id: data.id, result: { ...layers.metadata, facets: catalogFacets(catalog), total: catalog.size, propagator: engine.mode } });
@@ -69,8 +71,14 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ id: data.id, result: layers.record(data.satelliteId, data.type === 'live-elements') });
     } else if (data.type === 'orbit-frame') {
       const time = Math.trunc(data.time);
-      const result = orbitalSnapshot(catalog, time, data.satelliteId, {...data.view,overlayIds}, data.trails, engine.at(time));
+      const view = {...data.view,overlayIds};
+      const result = orbitalSnapshot(catalog, time, data.satelliteId, view, data.trails, engine.at(time));
       const transfer = [result.heads.buffer, (result.ids ?? result.lines).buffer];
+      if (view.globe) {
+        result.mapHistory = mapHistory(result, catalog, view.mapTrailSeconds,
+          t => orbitalSnapshot(catalog, t, null, view, false, engine.at(t)));
+        if (result.mapHistory) transfer.push(result.mapHistory.states.buffer);
+      }
       if(result.rideKeys)transfer.push(result.rideKeys.buffer);
       self.postMessage({ id: data.id, result }, transfer);
     } else {

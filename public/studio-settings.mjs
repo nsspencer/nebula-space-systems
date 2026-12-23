@@ -1178,7 +1178,7 @@ export function graphicsManager(ctx,change,initialTarget,local){
   function layers(){
     const q=input(edit,'Find layer','layerSearch','','search',{required:false});
     const entries=el(edit,'div','','gm-layers');
-    const labels={trails:'Velocity trails',track:'Selected orbit',satellites:'Spacecraft',locations:'Ground objects',night:'Day and night',states:'State lines',grid:'Grid',labels:'Names',coasts:'Coastlines'};
+    const labels={trails:'Motion trails',track:'Selected orbit',satellites:'Spacecraft',locations:'Ground objects',night:'Day and night',states:'State lines',grid:'Grid',labels:'Names',coasts:'Coastlines'};
     for(const key of Object.keys(viewDefaults)){
       if(!supportsStudioLayer(view.camera.view,key))continue;
       const name=labels[key]??key[0].toUpperCase()+key.slice(1);

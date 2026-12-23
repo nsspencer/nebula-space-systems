@@ -240,6 +240,43 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     if(!job)throw problem('NO_JOB','No such session job.','job','Read jobs from of_status.');
     return job;
   }
+  // Completion wakes only this job's waiters. Keep callbacks out of saved
+  // job state and remove them on timeout, cancellation and disconnect.
+  const waiters=new WeakMap();
+  function untilChange(job,signal,ms){
+    signal.throwIfAborted();
+    if(job.state!=='running')return;
+    return new Promise(resolve=>{
+      let listeners=waiters.get(job);
+      if(!listeners)waiters.set(job,listeners=new Set());
+      const finish=()=>{
+        clearTimeout(timer);
+        listeners.delete(finish);
+        signal.removeEventListener('abort',finish);
+        resolve();
+      };
+      const timer=setTimeout(finish,ms);
+      listeners.add(finish);
+      signal.addEventListener('abort',finish,{once:true});
+    });
+  }
+  async function waitForJob(job,{timeoutMs=15000,previewRows},signal,onProgress){
+    const deadline=performance.now()+timeoutMs;
+    let last=-1;
+    while(job.state==='running'&&performance.now()<deadline){
+      signal.throwIfAborted();
+      if(job.progress>last){last=job.progress;onProgress?.({progress:last,total:1,message:job.stage??job.type})}
+      const remaining=deadline-performance.now();
+      await untilChange(job,signal,onProgress?Math.min(250,remaining):remaining);
+    }
+    signal.throwIfAborted();
+    let preview;
+    if(previewRows&&job.state==='complete'&&job.type!=='download'){
+      const {offset,total,next,rows,summary,quality}=await results(job,{count:previewRows});
+      preview={offset,total,next,rows,summary,...(quality&&{quality})};
+    }
+    return {...describe(job),...(preview&&{preview})};
+  }
   function createJob(type,source,input,task,estimate,fields={}){
     check('run');
     const job={type,project:source,revision,compute:compute(),id:newId(),state:'running',input,created:Date.now(),
@@ -258,6 +295,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
       job.chunks=[];
     }).finally(()=>{
       job.ended=Date.now();
+      waiters.get(job)?.forEach(wake=>wake());
       if(!closed)log(type+'.'+job.state,job.state==='complete'||job.state==='paused',job.error?.code,job.id);
     });
     return describe(job);
@@ -323,7 +361,12 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           checkRevision(a.revision??expected);
         }
         const windows=live.read().windows??[],target=windowTarget(a,windows);
-        if(a.action==='list')return {windows:a.id===undefined?windows:target?[target]:[]};
+        if(a.action==='list'){
+          // Keep ordinary state reads light. Only the owning session can read
+          // an individual tab's applied chart, never an unconfirmed preview.
+          const chart=target&&live.chart?.(target.id);
+          return {windows:a.id===undefined?windows:target?[chart?{...target,chart:structuredClone(chart)}:target]:[]};
+        }
         if(target?.group==='tab')check('run');
         if(target?.group==='view'){
           if(a.action!=='activate')throw problem('INVALID_ARGUMENT','Activate a named view, or use of_view to edit its camera.','action');
@@ -349,7 +392,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
               checkRevision(expected);
               if(paused||!live.follow())throw problem('VIEW_CONTROL','View control is paused.');
               onProgress?.({progress:job.progress,total:1,message:job.stage??job.type});
-              await new Promise(resolve=>setTimeout(resolve,120));
+              await untilChange(job,signal,120);
             }
             if(job.error)throw Object.assign(Error(job.error.message),job.error);
             completed(job.id);
@@ -375,11 +418,20 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           publish:next=>publish(next,expected,signal,{workspace:true,selected:a.objectId,view:a.window!=='coverage'})});
         return {window:a.window,...(job&&{jobId:job.id}),...(chartData&&{chart:chartData.metadata}),...shown};
       }
-      case 'of_status':return {version:1,grants:[...scopes],scenario:{...details(project),time:live?.read().time??project.time},jobs:[...jobs.values()].map(describe),
+      case 'of_status':{
+        if(a.compact){
+          const view=paused?null:live?.read();
+          return {version:1,grants:[...scopes],mode:live?.mode??'independent',paused,sequence,follow:!!live?.follow(),
+            scenario:{...details(project),time:view?.time??project.time},selected:view?.selected??null,
+            visible:(view?.windows??[]).filter(w=>w.visible).map(({id,title,active})=>({id,title,active})),
+            jobs:[...jobs.values()].map(j=>({id:j.id,type:j.type,state:j.state,revision:j.revision,progress:j.progress,current:current(j)}))};
+        }
+        return {version:1,grants:[...scopes],scenario:{...details(project),time:live?.read().time??project.time},jobs:[...jobs.values()].map(describe),
         mode:live?.mode??'independent',
         context:structuredClone(context),paused,workflows:flows?.list()??[],
         undo:back.length,redo:forward.length,methods:samplingMethods,
-        workflow:'Use of_catalog section guides for analysis recipes, layers, custom functions and plots. See examples, kinds, operations and tools for schemas. of_new accepts UTC milliseconds. Preview then commit of_commands at the same revision. Run of_run or of_study, poll of_job, page of_results. Use of_view to present and of_stream for files. Changes stay in this tab.'};
+        workflow:'Use of_catalog section guides for analysis recipes, layers, custom functions and plots. See examples, kinds, operations and tools for schemas. of_new accepts UTC milliseconds. Preview then commit of_commands at the same revision. Use of_run with previewRows:5 for one-call results, of_wait for running jobs and of_results for more rows. Use of_view to present and of_stream for files. Changes stay in this tab.'};
+      }
       case 'of_session':{
         checkRevision(a.revision);
         if(a.objective!==undefined)context.objective=a.objective;
@@ -387,17 +439,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         return structuredClone(context);
       }
       case 'of_workflow':return flows.execute(a,signal);
-      case 'of_wait':{
-        const job=lookup(a.job),deadline=performance.now()+(a.timeoutMs??15000);
-        let last=-1;
-        while(job.state==='running'&&performance.now()<deadline){
-          signal.throwIfAborted();
-          if(job.progress>last){last=job.progress;onProgress?.({progress:last,total:1,message:job.stage??job.type})}
-          await new Promise(resolve=>setTimeout(resolve,Math.min(250,deadline-performance.now())));
-        }
-        signal.throwIfAborted();
-        return describe(job);
-      }
+      case 'of_wait':return waitForJob(lookup(a.job),a,signal,onProgress);
       case 'of_catalog':return catalog(project,a);
       case 'of_new':{
         checkRevision(a.revision);
@@ -481,9 +523,10 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         }
         const key=runKey(source,a.request);
         const hit=key&&a.fresh!==true&&[...jobs.values()].find(j=>j.type==='run'&&j.state==='complete'&&j.key===key&&j.project.id===source.id&&JSON.stringify(j.compute)===JSON.stringify(compute()));
-        if(hit)return begin('run',source,a,()=>hit.output,undefined,{key,chunks:hit.chunks,reusedFrom:hit.id});
-        return begin('run',source,a,job=>worker({type:'run',project:source,request:a.request,blockSize:a.blockSize??2048},
+        const status=hit?begin('run',source,a,()=>hit.output,undefined,{key,chunks:hit.chunks,reusedFrom:hit.id}):
+          begin('run',source,a,job=>worker({type:'run',project:source,request:a.request,blockSize:a.blockSize??2048},
           job.controller.signal,data=>receive(job,data)),undefined,{key});
+        return a.timeoutMs!=null||a.previewRows?waitForJob(lookup(status.id),a,signal,onProgress):status;
       }
       case 'of_compute':{
         if(['estimate','mixed','table','oem'].includes(a.mode)){

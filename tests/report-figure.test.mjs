@@ -10,6 +10,15 @@ const rows=[[0,1,8,4],[1000,3,9,4],[2000,null,4,0],[3000,4,1,0]];
 function source(rows,split=2){
   return {table,total:rows.length,chunks:[chunkFor(rows.slice(0,split),0),chunkFor(rows.slice(split),split)]};
 }
+test('standard SVG preserves styles and rejects malformed border fields',async()=>{
+  const style={weight:2,outlineWidth:1.5,outlineColor:'#101234',stroke:'both'};
+  const run=await renderFigure(source(rows),{series:['x'],columns:{x:style}});
+  const doc=await run.artifact.blob.text();
+  assert.match(doc,/stroke="#101234" stroke-linejoin="round" stroke-width="5"/);
+  assert.match(doc,/stroke="#101234" stroke-width="7" stroke-linecap="round"/);
+  for(const bad of [{outlineWidth:13},{outlineColor:'bad"'}])
+    await assert.rejects(renderFigure(source(rows),{columns:{x:bad}}),{code:'INVALID_FIGURE'});
+});
 test('SVG escapes labels and preserves gaps, held steps, overlays, UTC and numeric axes',async()=>{
   const view={overlay:true,series:['x','y'],limits:[0,10],columns:{x:{stroke:'step'},y:{stroke:'dash'}}};
   const run=await renderFigure(source(rows),view);

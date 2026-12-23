@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { unzipSync, strFromU8 } from 'three/addons/libs/fflate.module.js';
 import { start } from '../server.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+guardGraphics(import.meta.url);
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -13,37 +15,51 @@ const executablePath = [
   process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
-const app = await start({ port: 0, offline: true, host: '127.0.0.1' });
+const app = await start({ port: 0, offline: true, host: '127.0.0.1',preloadCatalog:false });
 let browser;
 try {
-  browser = await chromium.launch({ executablePath, args: process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11'] : [] });
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', entry => {
-    if (entry.type() === 'error' && !entry.text().startsWith('Failed to load resource')) errors.push(entry.text().slice(0, 500));
-  });
-  // The synthetic catalog has its own version. Never mix in a server revision.
-  await page.route('**/api/updates', route => route.fulfill({ status: 204 }));
+  const errors=[];
+  let context,page;
+  async function openBrowser(storageState){
+    browser = await chromium.launch({ executablePath, args: process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11','--js-flags=--optimize-for-size'] : [] });
+    context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce',serviceWorkers:'block',storageState });
+    context.on('weberror', event => errors.push(event.error().message));
+    context.on('console', entry => {
+      if (entry.type() === 'error' && !entry.text().startsWith('Failed to load resource')) errors.push(entry.text().slice(0, 500));
+    });
+    // The synthetic catalog has its own version. Never mix in a server revision.
+    await context.route('**/api/updates', route => route.fulfill({ status: 204 }));
 
-  await page.route('**/api/catalog', route => route.fulfill({ json: {
-    elements: [['25544', 'ISS (TEST)', Date.now(), 15.5, 0.0001, 51.6, 50, 0, 70, 0, 0, 0]],
-    objects: {}, owners: {}, sources: [], offline: true, version: 1,
-  } }));
-  await page.route('**/api/config', route => route.fulfill({json:{observer:{label:'Home',latitude:38,longitude:-77}}}));
-  page.setDefaultTimeout(18000);
+    await context.route('**/api/catalog', route => route.fulfill({ json: {
+      elements: [['25544', 'ISS (TEST)', Date.now(), 15.5, 0.0001, 51.6, 50, 0, 70, 0, 0, 0]],
+      objects: {}, owners: {}, sources: [], offline: true, version: 1,
+    } }));
+    await context.route('**/api/config', route => route.fulfill({json:{observer:{label:'Home',latitude:38,longitude:-77}}}));
+    context.setDefaultTimeout(18000);
+    page=await context.newPage();
+  }
+  await openBrowser();
   const loc=s=>page.locator(s);
   const button=(parent,name)=>loc(parent).getByRole('button',{name,exact:true}).click();
   const path=process.env.ORBITAL_TEST_OUTPUT||'output/Radiation-pedigree';await mkdir(path,{recursive:true});
   const shot=async name=>{await page.waitForTimeout(220);await page.screenshot({path:join(path,name+'.jpg'),quality:94});};
-  const host='#sd-radiation',r=loc(host),press=name=>button(host,name),field=k=>r.locator('[name="'+k+'"]');
+  const host='#sd-radiation',press=name=>button(host,name),field=k=>r.locator('[name="'+k+'"]');
+  let r=loc(host);
+  async function reopen(url){
+    // Do not overlap GPU allocations from consecutive Earth scenes.
+    const saved=await context.storageState({indexedDB:true});
+    await browser.close();
+    await openBrowser(saved);
+    r=loc(host);
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+  }
   const tab=k=>r.locator('[data-tab="'+k+'"]').click();
   async function solved(){
     await r.locator('.rd-summary,.sd-notice.sd-warning').first().waitFor();
     if(!await r.locator('.rd-summary').count())throw Error(await r.locator('.sd-notice').innerText());
   }
   try{
-    await page.goto(app.url+'/?studio=radiation',{waitUntil:'domcontentloaded'});
+    await page.goto(app.url+'/?studio=radiation&earthMemory=compact',{waitUntil:'domcontentloaded'});
     await r.waitFor();await shot('inputs');
     await tab('methods');await shot('methods');await tab('mission');
     assert.equal(await r.locator('.rd-fleet input:checked').count(),6);
@@ -82,12 +98,17 @@ try {
     if(await loc('#se-close').isVisible())await loc('#se-close').click();
     await field('output').selectOption('matrix');
     assert.equal(await r.locator('.rd-scroll:visible tbody tr').count(),40);
-    await r.locator('.rd-scroll:visible tbody tr').nth(15).locator('button').click();
+    const second=(await field('case').locator('option').nth(1).textContent()).split(' · ').slice(0,2).join(' · ');
+    await r.locator('.rd-scroll:visible tbody').getByRole('button',{name:second,exact:true}).first().click();
     assert.equal(await field('case').inputValue(),'1');
     assert.equal(await field('output').inputValue(),'shield');
     await field('case').selectOption('0');
     await field('output').selectOption('map');
     await r.locator('canvas').waitFor();await shot('ground');
+    for(const [key,label] of [['proton','Protons'],['electron','Electrons'],['brems','Bremsstrahlung'],['total','Total trapped']]){
+      await field('mapRate').selectOption(key);
+      await r.getByRole('img',{name:label+' dose rate along the spacecraft ground track'}).waitFor();
+    }
     await field('output').selectOption('rate');await shot('history');
     const before=await loc('#st-time').inputValue();await press('Go to peak');
     assert.notEqual(await loc('#st-time').inputValue(),before);
@@ -144,7 +165,9 @@ try {
     await r.locator('summary').filter({hasText:'Environment & shielding'}).click();
     await shot('incident-comparison');
     await tab('shield');await field('depth').fill('4.42');await loc('#st-recovery').filter({hasText:'Draft saved'}).waitFor();
-    await page.reload({waitUntil:'domcontentloaded'});await loc('#st-drafts').click();
+    // Release the old WebGL scene before the next page loads. Recovery must
+    // work from saved browser data without the original document or worker.
+    await reopen(page.url());await loc('#st-drafts').click();
     await loc('.sr-continue').filter({hasText:/Radiation ·/}).first().click();
     assert.equal(await field('depth').inputValue(),'4.42');assert.equal(await field('model').inputValue(),'import');
     await tab('spectra');assert.equal(await field('electron').isEditable(),false);
@@ -157,7 +180,7 @@ try {
     const start=Date.UTC(2026,11,16);
     const example=createScenario({name:'Catalog replay',records:[['25544','ISS test',start,15.5,.0001,51.6,50,0,70,0,0,0]],
       selectedId:'25544',start,end:start+86400000,workspace:{}});
-    await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded'});
+    await reopen(app.url+'/?mode=analysis&earthMemory=compact');
     const [dialog]=await Promise.all([page.waitForEvent('filechooser'),loc('#st-import').click()]);
     await dialog.setFiles({name:'catalog.json',mimeType:'application/json',buffer:Buffer.from(exportScenario(example,{includePrivate:true}))});
     await loc('#st-list [data-key="sat:25544"]').click();await loc('#sd-radiation-open').click();
@@ -170,7 +193,7 @@ try {
     // Build and evaluate the nominal 150-day SMAP example through the UI.
     const {polarReference}=await import('../examples/radiation-trades.mjs');
     const study=polarReference(),polar=study.records[0];
-    await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded'});
+    await reopen(app.url+'/?mode=analysis&earthMemory=compact');
     const [importStudy]=await Promise.all([page.waitForEvent('filechooser'),loc('#st-import').click()]);
     await importStudy.setFiles({name:'polar.json',mimeType:'application/json',buffer:Buffer.from(exportScenario(study,{includePrivate:true}))});
     await loc('#st-list [data-key="sat:'+polar[0]+'"]').click();await loc('#sd-radiation-open').click();

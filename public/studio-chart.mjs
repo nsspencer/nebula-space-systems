@@ -1,5 +1,6 @@
 import {sampleIndex,passIndex,cursorIndex,summarizePass} from './studio-time.mjs';
 import {loadCharts,chartTheme} from './analysis-charts.mjs';
+import {traceEditor,lineOutline} from './trace-editor.mjs';
 
 const colors=chartTheme().color;
 const stamp=t=>new Date(t).toISOString().slice(0,-1).replace('T',' ');
@@ -90,6 +91,8 @@ export function displaySeries(result,settings){
       return {...s,axis,name:(options.label||s.name)+(axis==null?'':' '+'XYZ'[axis]),values,unit,type:axis==null?s.type:'scalar',
         notation:options.notation,missingText:settings.missingText,stroke:options.stroke,
         weight:options.weight>=.5&&options.weight<=6?+options.weight:1.5,
+        outlineWidth:options.outlineWidth>=0&&options.outlineWidth<=12?+options.outlineWidth:0,
+        outlineColor:/^#[a-f0-9]{6}$/i.test(options.outlineColor)?options.outlineColor:'#071323',
         scale:options.scale?.length===2&&options.scale[1]>options.scale[0]&&Number.isFinite(options.scale[1]-options.scale[0])?options.scale:null,
         digits:Number.isInteger(digits)&&digits>=0&&digits<=15?digits:7,color:/^#[a-f0-9]{6}$/i.test(options.color)?options.color:colors[i%colors.length]};
     });
@@ -224,11 +227,14 @@ export function reportChartOptions(lanes){
         const width=s.weight??1.5;
         if(line.length){
           line.pop(); // Only break between runs, never after the final run.
-          series.push({...common,type:'line',data:line,showSymbol:false,connectNulls:false,
-            step:hold?'end':false,lineStyle:{color,width,type:s.stroke==='dash'?'dashed':'solid'}});
+          const trace={...common,type:'line',data:line,showSymbol:false,connectNulls:false,
+            step:hold?'end':false,lineStyle:{color,width,type:s.stroke==='dash'?'dashed':'solid'}};
+          if(s.outlineWidth>0)series.push(lineOutline(trace,s));
+          series.push(trace);
         }
         if(dots.length)series.push({...common,type:'scatter',data:dots,symbol:'circle',
-          symbolSize:points||s.stroke==='both'?Math.max(3,width+2):2,large:dots.length>2000});
+          itemStyle:{...common.itemStyle,borderWidth:s.outlineWidth??0,borderColor:s.outlineColor},
+          symbolSize:points||s.stroke==='both'?Math.max(3,width+2):2,large:dots.length>2000&&!s.outlineWidth});
       }
     }
   }
@@ -367,7 +373,37 @@ export function overlayResults(inputs,{validateOnly=false}={}){
 // Separate lanes use a page of canvas pixels at a time. A shared X
 // channel remains available on every page. Match the complete report
 // order on CSV export, omitting only explicitly hidden series.
-const seriesKey=s=>JSON.stringify([s.sourceIndex,s.id??s.name,s.axis]);
+export const seriesKey=s=>JSON.stringify([s.sourceIndex,s.id??s.name,s.axis]);
+const styleOf=({color,stroke,weight,outlineWidth,outlineColor})=>({color,stroke,weight,outlineWidth,outlineColor});
+export function styleControls(legend,ys,settings,state,paint,labels=legend.querySelectorAll('span')){
+  const read=()=>({type:'line',series:ys.map(s=>({name:label(s),...styleOf(s)}))});
+  const apply=draft=>ys.forEach((s,i)=>{
+    const style=styleOf(draft.series[i]);
+    style.color??=colors[i%colors.length];
+    style.weight??=1.5;
+    Object.assign(s,style);labels[i].style.color=s.color;
+  });
+  return traceEditor(legend,{before:legend.firstChild,studio:true,byPass:settings.byPass,read,
+    paint:draft=>{apply(draft);paint()},
+    commit:()=>{
+      const saved=state.traceStyles??={};
+      for(const s of ys)saved[seriesKey(s)]=styleOf(s);
+      state.onStyle?.(ys.map(s=>({id:s.id,...styleOf(s)})));
+    }});
+}
+export function paintStroke(ctx,s){
+  if(s.outlineWidth>0){
+    ctx.save();ctx.lineWidth+=2*s.outlineWidth;ctx.strokeStyle=s.outlineColor??'#071323';ctx.stroke();ctx.restore();
+  }
+  ctx.stroke();
+}
+export function paintDot(ctx,s,x,y,size){
+  if(s.outlineWidth>0){
+    const r=size/2+s.outlineWidth;
+    ctx.save();ctx.fillStyle=s.outlineColor??'#071323';ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore();
+  }
+  ctx.fillRect(x-size/2,y-size/2,size,size);
+}
 export function pageLanes(host,result,x,draw,size=32,state={}){
   const ys=result.series.filter(s=>s!==x);
   if(ys.length<=size)return draw(host,result,new Set());
@@ -423,7 +459,8 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
     for(const s of ys)if(hidden.has(s))saved.add(seriesKey(s));else saved.delete(seriesKey(s));
     zoomState.hidden=[...saved];
   }
-  if(settings.display==='polar'&&horizontal)return polarChart(host,result,horizontal,ys,settings,seek,hidden,saveChannels);
+  if(zoomState.traceStyles)for(const s of ys)Object.assign(s,zoomState.traceStyles[seriesKey(s)]);
+  if(settings.display==='polar'&&horizontal)return polarChart(host,result,horizontal,ys,settings,seek,hidden,saveChannels,zoomState);
   if(settings.display==='live')return readouts(host,result);
   const strip=settings.display==='strip'&&!horizontal;
   const bars=settings.display==='bars'&&!horizontal&&ys.every(s=>s.intervals&&s.known);
@@ -438,6 +475,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
     if(s.id)key.dataset.sourceId=s.id;
     if(ys.length>1)seriesToggle(key,s,ys,hidden,()=>{saveChannels();over=null;layout();paint();});
   }
+  const styles=!bars&&ys.length?styleControls(legend,ys,settings,zoomState,paint):null;
   const reset=action(legend,'Fit',()=>{zoomState.bounds=null;over=null;paint();});
   const read=el(box,'output','','sd-readout');
   const field=el(box,'div','','sd-field');
@@ -587,7 +625,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
             if(strip&&(vx<low-stepMs||vx>high+stepMs))continue;
             if(points||s.stroke==='both'){
               const size=Math.max(3,ctx.lineWidth+2);
-              ctx.fillRect(x(vx)-size/2,y(v)-size/2,size,size);if(points)continue;
+              paintDot(ctx,s,x(vx),y(v),size);if(points)continue;
             }
             if(!connected){ctx.moveTo(x(vx),y(v));ctx.fillRect(x(vx)-1,y(v)-1,2,2);}
             else{
@@ -597,7 +635,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
             previous=v;
             connected=true;
           }
-          ctx.stroke();
+          paintStroke(ctx,s);
         }
         ctx.restore();
       }
@@ -713,7 +751,7 @@ export function mountAnalysisChart(host,result,settings,seek,zoomState,hidden=nu
     if(!zoomState.bounds&&!strip)return null;
     const [a,b]=zoomState.bounds??[geom?.low,geom?.high];
     return xs.flatMap((v,i)=>Number.isFinite(v)&&v>=a&&v<=b?[i]:[]);
-  },dispose(){observer.disconnect();painter.dispose();}};
+  },dispose(){styles?.dispose();observer.disconnect();painter.dispose();}};
 }
 function readouts(host,{times,passes,series}){
   const when=el(host,'p'),cards=el(host,'div','','sd-cards');
@@ -730,7 +768,7 @@ function readouts(host,{times,passes,series}){
     for(const [k,s] of series.entries())values[k].textContent=displayNumber(s.values[i],s,i);
   }};
 }
-function polarChart(host,result,angle,ys,settings,seek,hidden,saveChannels){
+function polarChart(host,result,angle,ys,settings,seek,hidden,saveChannels,zoomState){
   const {times,passes}=result;
   const box=el(host,'div','','sd-chart');
   const legend=el(box,'div','','sd-legend');
@@ -738,6 +776,7 @@ function polarChart(host,result,angle,ys,settings,seek,hidden,saveChannels){
     const key=el(legend,'span',label(s));key.style.color=s.color;
     if(ys.length>1)seriesToggle(key,s,ys,hidden,()=>{saveChannels();paint();});
   }
+  const styles=styleControls(legend,ys,settings,zoomState,paint);
   const read=el(box,'output','','sd-readout'),field=el(box,'div','','sd-field');
   const canvas=el(field,'canvas'),overlay=el(field,'canvas');
   const sky=ys.every(s=>s.unit==='°')&&!settings.limits;
@@ -787,11 +826,11 @@ function polarChart(host,result,angle,ys,settings,seek,hidden,saveChannels){
           const distance=r*(sky?max-v:v-min)/(max-min);
           const x=w/2+distance*Math.sin(bearing*factor),y=h/2-distance*Math.cos(bearing*factor);
           row[i]=[x,y];
-          if(!connected||s.stroke==='both'||s.stroke==='points')c.fillRect(x-1.5,y-1.5,3,3);
+          if(!connected||s.stroke==='both'||s.stroke==='points')paintDot(c,s,x,y,Math.max(3,c.lineWidth+2));
           if(connected&&s.stroke!=='points')c.lineTo(x,y);else c.moveTo(x,y);
           connected=true;
         }
-        c.stroke();
+        paintStroke(c,s);
       }
       return row;
     });show();
@@ -804,7 +843,7 @@ function polarChart(host,result,angle,ys,settings,seek,hidden,saveChannels){
     if(index!=null)seek(times[index]);
   };
   const observer=new ResizeObserver(paint);observer.observe(field);
-  return {sync(time){t=time;show(true);},get visibleSeries(){return result.series.filter(s=>!hidden.has(s));},dispose(){observer.disconnect();}};
+  return {sync(time){t=time;show(true);},get visibleSeries(){return result.series.filter(s=>!hidden.has(s));},dispose(){styles.dispose();observer.disconnect();}};
 }
 export function mountPassTable(host,result,seek){
   const {passes,times,series}=result,names=conciseLabels(series);

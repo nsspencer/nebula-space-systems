@@ -46,10 +46,10 @@ const calibration={
 export function guides(){
   return [
     {id:'mission',title:'Build, change and analyze a live mission',
-      steps:['Call of_status and of_live for grants, revision and clock. Inspect the current project with of_catalog section objects.',
+      steps:['Start with of_status compact:true for grants, revision, clock, selection and visible windows. Request of_live only for additional view details or changes since sequence. Inspect the project with of_catalog section objects.',
         'Find an executable document in section examples. For a new mission use of_new with its scenario and a current revision only when requested.',
         'For new calculations inspect operations, kinds, commands, units and extension with of_catalog. Use of_commands mode preview, then commit at the same revision. Re-read if stale.',
-        'Use of_run, of_coverage, of_study or the relevant specialist, then of_wait and of_results. Explain units and assumptions. Verify with of_validate and of_precision.']},
+        'Use of_run previewRows:5 for one-call results. For running jobs use of_wait with previewRows. Read more with of_results at preview.next. Explain units and assumptions. Verify with of_validate and of_precision.']},
     {id:'formulas',title:'Custom functions, conditional filtering, row mapping, reduction and a plottable output',
       steps:['Validate then start this synthetic example with of_workflow. Use mode status until complete. Mode result with step check returns 17. Step plot returns a job ID.',
         'For calibrated data, use of_view window plot with the final jobId, x seconds and series [watts]. For persistent quantities use of_publish with a UTC series or a single constant.',

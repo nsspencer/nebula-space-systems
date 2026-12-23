@@ -36,6 +36,9 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   const speed = get('orbit-speed-mode');
   const clean = get('orbit-clean');
   const reticle = get('globe-reticle');
+  const targetCard = get('ride-target'), targetName=get('ride-target-name');
+  const targetInfo = get('ride-target-info'), targetFly=get('ride-target-fly');
+  let rideTarget=null;
   const fly = get('globe-fly');
   const wide = get('globe-wide');
   const search = get('globe-search');
@@ -509,6 +512,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     if (search.matches(':popover-open')) search.hidePopover();
     if (sources.matches(':popover-open')) sources.hidePopover();
     if (value) {
+      dismissRideTarget();
       map.show(false);
       analysis.show(false);
       stopPicking();
@@ -720,6 +724,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       (settings.fit==='crop'?Math.max:Math.min)(width/w,height/h);
     const ratio=Math.max(1,factor,window.devicePixelRatio||1);
     presentationBudget(settings,Math.ceil(w*ratio),Math.ceil(h*ratio));
+    dismissRideTarget();
     controls.capturing=exporting=true;
     // Hold the map raster scale between movie frames while encoding.
     mapOutput=map?{factor,settings}:null;
@@ -779,6 +784,9 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
   function sampleCatalog(now, time, trails) {
     if ((!globe && !controls.instruments) || busy || now < retryAt) return;
+    const mapTrailSeconds = globe && isFlat() && trails && controls.layers?.satellites !== false && controls.display.trailPixels > 0 &&
+      controls.display.trailOpacity > 0 ? controls.display.trailSeconds : 0;
+    if (globe && requestedView && requestedView.mapTrailSeconds !== mapTrailSeconds) resetSampling(true);
     if (buffered) {
       // Fill ahead one worker job at a time. A delayed reply is still the
       // correct endpoint because its epoch belongs to the simulation clock.
@@ -788,6 +796,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     const view = scene.view();
     if (!view) return;
     if(!globe)view.trailSeconds=controls.display.trailSeconds;
+    else view.mapTrailSeconds=mapTrailSeconds;
     const turned = !globe && requestedView && view.forward.reduce((sum, value, i) => sum + value * requestedView.forward[i], 0) < 0.954;
     const moved = !globe && requestedView && Math.hypot(...view.position.map((value, i) => value - requestedView.position[i])) > 0.044;
     if (!buffered && requestedView && !turned && !moved && Math.abs(time - requestedTime) < 7200) return;
@@ -812,6 +821,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
 
   function finish() {
+    dismissRideTarget();
     scene.cancelModel();
     pendingSwap?.(false);pendingSwap=null;
     dissolve?.cancel();preload?.cancel();
@@ -971,6 +981,13 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
         if (pin.hidden === !!projected) pin.hidden = !projected;
         reticle.hidden = !state.mark;
         if (state.mark) reticle.style.transform = 'translate(' + state.mark.x + 'px,' + state.mark.y + 'px)';
+      } else if (rideTarget) {
+        const {id,bound}=rideTarget;
+        const position=bound&&studioView?.markerPose?.('sat:'+id,time)?.fixed;
+        const mark=bound?(position&&scene.projectSatellite(position)):scene.projectRide(id);
+        reticle.hidden=!mark;
+        if(mark)reticle.style.transform='translate('+mark.x+'px,'+mark.y+'px)';
+        if(rideTarget.record&&!rideTarget.loading)updateTargetStatus(time);
       }
       // Keep panel decisions on the same frame as their markers, including
       // single-millisecond seeks. Leave routine HUD statistics throttled.
@@ -1061,6 +1078,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
 
   function setMode(earth) {
+    dismissRideTarget();
     if (!earth) followFootprint(false);
     analysis.show(false);
     stopPicking();
@@ -1246,6 +1264,90 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if(document.body.classList.contains('studio-open'))document.dispatchEvent(new CustomEvent('studio-pick',{detail:record}));
     } catch (error) {
       if (version === selectionVersion) get('globe-hint').textContent = error.message;
+    }
+  }
+
+  // Preview a destination independently of the spacecraft being ridden.
+  // Its telemetry, model, ground track and return view remain authoritative
+  // until the new model and its trajectory are both ready.
+  function dismissRideTarget() {
+    if(!rideTarget)return;
+    rideTarget=null;
+    scene.cancelModel();
+    if(targetCard.contains(document.activeElement))canvas.focus({preventScroll:true});
+    targetCard.hidden=reticle.hidden=true;
+    reticle.style.borderColor='';
+  }
+
+  function updateTargetStatus(time) {
+    const {record}=rideTarget;
+    const ready=canRide(record,time);
+    if(ready===rideTarget.ready)return;
+    rideTarget.ready=ready;
+    targetFly.disabled=!ready;
+    const band=record[14]&&record[14]!=='unknown'?' · '+record[14]:'';
+    targetInfo.textContent=ready?identity(record)+band:'Outside orbital trajectory';
+    if(ready)scene.prefetchModel(record);
+  }
+
+  async function selectRideTarget(id,bound=false) {
+    if(globe||exporting||!controls.instruments||shell.dataset.phase!=='orbit')return;
+    dismissRideTarget();
+    if(!id||String(id)===String(satelliteId))return;
+    const target=rideTarget={id,bound};
+    targetCard.hidden=false;
+    targetName.textContent='Satellite '+id;
+    targetInfo.textContent='Reading trajectory…';
+    targetFly.disabled=true;
+    targetFly.textContent='Fly alongside ↗';
+    try {
+      const record=await loadRecord(id);
+      if(rideTarget!==target)return;
+      if(!record||String(record[0])!==String(id))throw Error('This satellite left the catalog.');
+      target.record=record;
+      targetName.textContent=record[1];
+      reticle.style.borderColor=record[16]?.color||'';
+      updateTargetStatus(timeNow());
+    } catch(error) {
+      if(rideTarget===target)targetInfo.textContent=error.message;
+    }
+  }
+
+  async function flyToRideTarget() {
+    const target=rideTarget,record=target?.record;
+    if(!record||targetFly.disabled||exporting||globe||shell.dataset.phase!=='orbit')return;
+    updateTargetStatus(timeNow());
+    if(!target.ready)return;
+    target.loading=targetFly.disabled=true;
+    targetFly.textContent='Loading…';
+    try {
+      const label=await scene.prepareModel(record,async()=>{
+        // Freeze the last complete source frame immediately before the swap.
+        // A canceled load, seek past the end of an ephemeris or changed
+        // selection must never replace the visible craft.
+        if(target!==rideTarget||!(await outgoingFrame())||target!==rideTarget)
+          throw new DOMException('Transfer canceled','AbortError');
+        if(!canRide(record,timeNow()))throw Error('Outside orbital trajectory');
+      });
+      if(target!==rideTarget)return;
+      const start=currentPose(),manual=controls.manual&&currentCamera();
+      openMapOnArrival=map.visible;
+      startRide(record,label);
+      if(manual){
+        applyCameraKey(manual);
+        controls.yaw=manual.yaw;
+        controls.pitch=manual.pitch;
+        reset.hidden=false;
+      }
+      transition('boarding',{start});
+      if(studioView)document.dispatchEvent(new CustomEvent('studio-pick',{detail:record}));
+    } catch(error) {
+      if(target!==rideTarget)return;
+      target.loading=false;
+      target.ready=undefined;
+      targetFly.textContent='Fly alongside ↗';
+      updateTargetStatus(timeNow());
+      if(error.name!=='AbortError')targetInfo.textContent=error.message;
     }
   }
 
@@ -1443,6 +1545,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
 
   function leaveRide(flat){
+    dismissRideTarget();
     if(!canRide(selectedRecord,timeNow()) || reducedMotion.matches){
       launchEarth(observer,null,flat);
       return;
@@ -1530,6 +1633,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     if(!view)editor.load(controls.display,!globe);
     lastUpdate=-Infinity;
     const layers = controls.layers = scenarioLayers ?? liveLayers[layerView()];
+    if(layers.satellites===false)dismissRideTarget();
     syncPins();
     scene.setViewLayers(layers);
     if (!controls.instruments) scene.setOverlays(false);
@@ -1837,6 +1941,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function returnToGround() {
     if (shell.hidden || shell.dataset.phase === 'returning') return;
+    dismissRideTarget();
     scene.cancelModel();preload?.cancel();
     selectionVersion++;
     map.show(false);
@@ -1868,6 +1973,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   flightButton(get('world-view'), () => switchWorld(true));
   flightButton(get('view-sky'), () => openLocation('sky'));
   flightButton(fly, rideSelected);
+  flightButton(targetFly,flyToRideTarget);
+  flightButton(get('ride-target-close'),dismissRideTarget);
   function jumpTo(time, play = false) {
     if (!selectedRecord || !Number.isFinite(time)) return;
     setPlaybackRate(play ? Math.abs(playbackRate())||24 : 0, time);
@@ -1937,6 +2044,14 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   flightButton(get('globe-live'), () => changeSpeed(1));
   flightButton(get('globe-fast'), () => changeSpeed(360));
   flightButton(get('orbit-custom-rate'),()=>editPlaybackRate(playbackRate(),n=>setPlaybackRate(n,n?timeNow():Math.round(timeNow())),{allowPause:true}));
+
+  // Consume Escape before Studio's inspector and the Live navigation keys.
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!rideTarget||document.querySelector('dialog[open], :popover-open'))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dismissRideTarget();
+  },true);
   document.addEventListener('keydown', event => {
     if (document.body.classList.contains('studio-open')) return;
     if (shell.hidden || document.querySelector('dialog[open], :popover-open')) return;
@@ -1976,7 +2091,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   canvas.addEventListener('pointerdown', event => {
     if (shell.dataset.phase !== 'orbit' || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (pointers.size >= 2) return;
-    tap = globe && !pointers.size ? { x: event.clientX, y: event.clientY } : null;
+    tap = !pointers.size ? { x: event.clientX, y: event.clientY } : null;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
   });
@@ -2021,6 +2136,11 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   });
   // A caption button can cover its own apsis above either Earth canvas.
   windowLayer.addEventListener('click',e=>{
+    const marker=e.target.closest('.workspace-markers button[data-id^="sat:"]');
+    if(!globe&&marker){
+      selectRideTarget(marker.dataset.id.slice(4),true);
+      return;
+    }
     if(!e.shiftKey||!e.target.closest('.workspace-markers button')||picking||!globe)return;
     const surface=isFlat()?get('world-map'):canvas;
     const bounds=surface.getBoundingClientRect();
@@ -2029,15 +2149,21 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     }
   },true);
   canvas.addEventListener('pointerup', event => {
-    if (globe && tap && controls.instruments && !controls.sites?.selected && pointers.has(event.pointerId)) {
+    if (tap && controls.instruments && !controls.sites?.selected && pointers.has(event.pointerId) &&
+        Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<=5) {
       const box = canvas.getBoundingClientRect();
       const x = event.clientX - box.left, y = event.clientY - box.top;
-      if (picking) {
+      const distance=event.pointerType==='touch'?18:10;
+      if (!globe) {
+        if(!exporting&&controls.layers?.satellites!==false){
+          const bound=markers.hitAt(x,y,distance);
+          selectRideTarget(bound?bound.slice(4):scene.pickRide(x,y,distance),!!bound);
+        }
+      } else if (picking) {
         const point = scene.pickEarth(x, y);
         if (point) completePick(point);
         else banner.querySelector('span').textContent = 'Choose a point on Earth’s surface';
       } else {
-        const distance=event.pointerType==='touch'?18:10;
         if(!(event.shiftKey&&pickEvent(canvas,x,y,distance))&&!markers.pick(x,y,distance)){
           const id=scene.pick(x,y,distance);
           if(id||!pickEvent(canvas,x,y,distance))selectGlobe(id);
@@ -2047,7 +2173,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     tap = null;
     pointers.delete(event.pointerId);
   });
-  canvas.addEventListener('lostpointercapture', event => pointers.delete(event.pointerId));
+  canvas.addEventListener('lostpointercapture', event => { if(pointers.delete(event.pointerId))tap=null; });
   windowLayer.addEventListener('wheel', event => {
     if (shell.dataset.phase !== 'orbit' || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
@@ -2237,6 +2363,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     },
     get active() { return !shell.hidden; },
     refreshCatalog() {
+      dismissRideTarget();
       if(!scenarioWindow()){
         editor.catalogUpdated();
         if(controls.display?.fleets?.some(g=>g.match))groups.sync(controls.display,layerView(),true);

@@ -7,11 +7,17 @@ const text={type:'string',minLength:1},label={...text,maxLength:120};
 const bool={type:'boolean'},color={type:'string',pattern:'^#[a-fA-F0-9]{6}$'};
 const num={type:'number'},positive={...num,exclusiveMinimum:0};
 const pair={type:'array',items:num,minItems:2,maxItems:2};
+export const traceOutline={
+  outlineColor:{...color,description:'Outline color for lines, markers, bars, boxes or cells.'},
+  outlineWidth:{...num,minimum:0,maximum:12,description:'Outline width in pixels. Zero disables the outline.'},
+};
 const series={type:'object',additionalProperties:false,required:['field'],properties:{
   field:{...text,description:'Numeric value column ID.'},name:label,color,
   type:{...choice(cartesian),description:'Override a Cartesian series, e.g. a line over bars.'},
   axis:choice(['left','right']),opacity:{...num,minimum:0,maximum:1},
   weight:{...positive,maximum:12},dash:choice(['solid','dashed','dotted']),
+  ...traceOutline,fillOpacity:{...num,minimum:0,maximum:1,description:'Area or box fill opacity relative to the trace opacity.'},
+  outlierColor:{...color,description:'Boxplot outlier marker color.'},
   symbol:choice(['circle','rect','triangle','diamond','roundRect','pin','arrow','none']),
   symbolSize:{...positive,maximum:100},sizeField:{...text,description:'Scatter bubble size column. Missing sizes are omitted.'},
   boxBounds:{type:'array',items:text,minItems:4,maxItems:4,
@@ -48,7 +54,9 @@ export function plotBudget(chart,total){
   const n=chart.series.length;
   const bins=Array.isArray(chart.bins)?chart.bins.length-1:chart.bins??1;
   // Account for decoded samples, series buffers, indices and retained chart objects.
+  const double=chart.series.filter(s=>['line','area','step','cdf'].includes(s.type??chart.type)&&(s.outlineWidth??0)>0).length;
   return 524288+total*n*(chart.type==='line'||chart.type==='area'||chart.type==='step'?512:1024)+
+    total*256*(chart.stacked&&double?n:double)+
     (chart.type==='histogram'?bins*n*1024:0);
 }
 export function withChart(view,saved,svg=false){
@@ -118,7 +126,7 @@ export function plotExamples(){
       bar:{x:'site',aggregate:'mean',series:paired},boxplot:{x:'site',whiskers:'tukey',outliers:true},
       histogram:{bins:5,normalize:'percent'},cdf:{},heatmap:{x:'site',y:'sample'},
       pie:{x:'site',aggregate:'sum'},donut:{x:'site',aggregate:'sum'},
-      scatter:{x:'sample',series:[{...base,symbol:'diamond',sizeField:'reference'}]}
+      scatter:{x:'sample',series:[{...base,symbol:'diamond',sizeField:'reference',outlineColor:'#112032',outlineWidth:1}]}
     }[type]??{series:paired};
     const chart={type,series,...extras};
     return {id:type,title:type==='boxplot'?'Box and whisker':type,source,example:{window:'plot',jobId:'JOB',chart}};

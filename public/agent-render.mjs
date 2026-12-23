@@ -7,6 +7,7 @@ import {renderPlan,chartSpec,tableSpec,tableCapacity,indexedColumns} from './age
 import {readChunks,visualValue,cellQuality} from './automation-reports.mjs';
 import {reportMapData} from './report-map.mjs';
 import {loadCharts,plotOptions} from './analysis-charts.mjs';
+import {repaintStyles} from './trace-editor.mjs';
 
 const deg=Math.PI/180,earth=6378.137;
 const wrap=x=>x-360*Math.floor((x+180)/360);
@@ -336,6 +337,11 @@ export async function mountPlot(canvas,w,h,source,view,active){
     instance.setOption(plotOptions(data,points,view,w,h,true));
     canvas.dataset.renderer='echarts';
     return {...data,px:x=>instance.convertToPixel({xAxisIndex:0},x),
+      restyle(styles){
+        const next={...data,...chartSpec(source.table,{...view,styles})};
+        next.series.forEach((s,i)=>s.valid=data.series[i].valid);
+        repaintStyles(instance,plotOptions(next,points,view,instance.getWidth(),instance.getHeight(),true));
+      },
       inside:(x,y)=>instance.containPixel({gridIndex:0},[x,y]),
       resize(width,height){instance.resize({width,height})},
       dispose(){instance.dispose();delete canvas.dataset.renderer}};
@@ -402,11 +408,19 @@ export async function drawPlot(ctx,w,h,source,view,project){
       }
       ctx.beginPath();ctx.moveTo(s.last.x,s.last.y);
       if(s.stroke==='step')ctx.lineTo(x,s.last.y);
-      ctx.lineTo(x,y);ctx.stroke();
+      ctx.lineTo(x,y);
+      if(s.outlineWidth){
+        ctx.save();ctx.strokeStyle=s.outlineColor;ctx.lineWidth+=2*s.outlineWidth;ctx.stroke();ctx.restore();
+      }
+      ctx.stroke();
     }
     if(!s.last)s.phase=0;
     if(!s.last||s.stroke==='points'||s.stroke==='both'){
       const r=s.stroke==='points'||s.stroke==='both'?s.weight/2+1:.7;
+      if(s.outlineWidth){
+        const d=r+s.outlineWidth;
+        ctx.save();ctx.fillStyle=s.outlineColor;ctx.fillRect(x-d,y-d,2*d,2*d);ctx.restore();
+      }
       ctx.fillRect(x-r,y-r,2*r,2*r);
     }
     s.last={x,y};

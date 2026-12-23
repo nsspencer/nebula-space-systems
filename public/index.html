@@ -114,11 +114,16 @@
 
   <section id="orbit-view" class="orbit-view" aria-labelledby="orbit-name" hidden>
     <div id="orbit-window" class="orbit-window">
-      <canvas id="orbit-canvas" tabindex="0" aria-label="Drag or use arrow keys to orbit the spacecraft. Pinch or scroll to zoom. Press R to reset."></canvas>
+      <canvas id="orbit-canvas" tabindex="0" aria-label="Drag or use arrow keys to orbit the spacecraft. Pinch or scroll to zoom. Tap another satellite to fly alongside it. Press R to reset."></canvas>
       <a class="land-credit" href="/credits.html" target="_blank" rel="noopener">EOxCloudless · cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0</a>
       <div class="orbit-vignette" aria-hidden="true"></div>
       <div id="target-pin" hidden aria-hidden="true"></div>
       <div id="globe-reticle" hidden aria-hidden="true"></div>
+      <div id="ride-target" role="group" aria-label="Selected satellite" hidden>
+        <div role="status" aria-atomic="true"><strong id="ride-target-name"></strong><span id="ride-target-info"></span></div>
+        <button id="ride-target-fly" type="button">Fly alongside ↗</button>
+        <button id="ride-target-close" type="button" aria-label="Dismiss selected satellite" title="Dismiss (Esc)">×</button>
+      </div>
       <div id="site-pins" hidden></div>
     </div>
     <div class="orbit-hud">
@@ -359,7 +364,7 @@
               <p>Auto uses 30 fps in live flight and up to 60 for camera moves, transitions and time-lapse.</p>
               <label class="orbit-setting">Moving chase camera <input type="checkbox" id="camera-motion" checked></label>
               <label class="orbit-setting">Temporal anti-aliasing <input type="checkbox" id="orbit-aa" checked></label>
-              <p>Drag or use the arrow keys to orbit. Pinch or scroll to zoom. Reset the view with R to resume the chase camera.</p>
+              <p>Drag or use the arrow keys to orbit. Pinch or scroll to zoom. Tap another satellite and choose Fly alongside to switch spacecraft. Press R to resume the chase camera.</p>
               <p id="orbit-weather-title">Earth environment</p>
               <div class="aurora-settings">
               <label class="orbit-setting">Auroras

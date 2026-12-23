@@ -4,6 +4,7 @@ import {displaySeries,mountAnalysisChart,pageLanes} from './studio-chart.mjs';
 import {download} from './studio-plot.mjs';
 import {getCompute} from './compute-settings.mjs';
 import {withChart} from './plot-schema.mjs';
+import {traceEditor} from './trace-editor.mjs';
 
 import {captureStudio,inputTable,portableInput} from './report-input.mjs';
 const designers=new WeakMap();
@@ -11,13 +12,13 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 // Keep the clock axis visible and the channels legible as the same report
 // moves between a large floating window, a dock and a phone viewport.
-function designerChart(host,report,settings,seek){
+function designerChart(host,report,settings,seek,onStyle){
   const horizontal=report.series.find(s=>s.id===settings.x);
   const channels=report.series.filter(s=>s!==horizontal);
   const sharedAxis=settings.overlay&&new Set(channels.map(s=>s.unit)).size===1&&
     !['bars','live'].includes(settings.display);
   const together=sharedAxis||settings.display==='polar'&&horizontal||settings.display==='live';
-  const state={};
+  const state={onStyle};
   let current,size,last=report.start;
   function fit(){
     if(!host.isConnected||!host.clientHeight)return;
@@ -88,8 +89,9 @@ export function openReportDesigner(ctx,initial){
     .sort((a,b)=>Number(b.type==='report')-Number(a.type==='report'));
   const first=available().find(n=>n.id===ctx.selected)??available()[0];
   let definition={sources:first?[{id:'main',request:{id:first.id}}]:[],spec:{version:1},view:{name:first?.name??'My report'}};
-  let session,active,chart,frozen,stop,seq=0,presentation=0,dirty=false,mode='Table',cursor=ctx.project.time;
+  let session,active,chart,frozen,runView,stop,seq=0,presentation=0,dirty=false,mode='Table',cursor=ctx.project.time;
   let saved={};
+  const styleInputs=new Map();
   try{saved=JSON.parse(localStorage.getItem(templateStore)??'{}')}catch{}
   const main=el(body,'div','','rd-main'),result=el(body,'div','','rd-results');
   const streamTools=line(main,'rd-download');streamTools.hidden=true;
@@ -165,6 +167,7 @@ export function openReportDesigner(ctx,initial){
     render();edited();
   }
   function render(){
+    styleInputs.clear();
     main.replaceChildren();
     const {sources,spec,view}=definition;
     const tools=line(main,'rd-tools');
@@ -302,7 +305,7 @@ export function openReportDesigner(ctx,initial){
     const output=spec.aggregates?.length?[...(spec.groupBy??[]).map(id=>({id,name:id})),...spec.aggregates.map(x=>({id:x.id,name:x.id,unit:fields.find(c=>c.id===x.column)?.unit}))]:fields;
     if(view.chart){
       const custom=line(main);
-      el(custom,'small','Custom '+(view.chart.type==='boxplot'?'box and whisker':view.chart.type)+' chart · Graph and Plot SVG use every result row. Change view.chart under “Edit or paste a script”.');
+      el(custom,'small','Custom '+(view.chart.type==='boxplot'?'box and whisker':view.chart.type)+' chart · Graph and Plot SVG use every result row. Use Trace style to adjust appearance or edit the script to change data.');
       action(custom,'Clear custom chart',()=>{delete view.chart;render();edited()}).title='Restore standard graph settings. Run the design again to update the graph.';
     }
     const display=el(main,'details','','rd-step');
@@ -351,19 +354,23 @@ export function openReportDesigner(ctx,initial){
       if(!Object.hasOwn(view.columns,key))view.columns={...view.columns,[key]:{}};
       const config=view.columns[key];
       const palette=['#70e1ed','#ffc889','#c9a6ff','#91e9bf','#f6a5bb','#a9caff'];
-      wire(set(row,'Line','color'+i,config.color??palette[traceNumber%palette.length],'color'),config,'color');
+      const inputs={color:wire(set(row,'Line','color'+i,config.color??palette[traceNumber%palette.length],'color'),config,'color')};
+      styleInputs.set(key,inputs);
       traceNumber++;
       const details=el(display,'details','','rd-axis');
       el(details,'summary','Line and axis · '+(pick.name??c.name??c.id));
       const custom=line(details);
-      wire(choose(custom,'Stroke','stroke'+i,{auto:'Automatic',line:'Line',points:'Points',both:'Line and points',step:'Step',dash:'Dashed'},config.stroke??'auto'),config,'stroke');
-      wire(set(custom,'Weight','weight'+i,config.weight??1.5,'number',{min:.5,max:6,step:.5}),config,'weight',n=>n.valueAsNumber);
+      inputs.stroke=wire(choose(custom,'Stroke','stroke'+i,{auto:'Automatic',line:'Line',points:'Points',both:'Line and points',step:'Step',dash:'Dashed'},config.stroke??'auto'),config,'stroke');
+      inputs.weight=wire(set(custom,'Weight','weight'+i,config.weight??1.5,'number',{min:.5,max:6,step:'any'}),config,'weight',n=>n.valueAsNumber);
+      inputs.outlineWidth=wire(set(custom,'Outline (px)','outlineWidth'+i,config.outlineWidth??0,'number',{min:0,max:12,step:'any'}),config,'outlineWidth',n=>n.valueAsNumber);
+      inputs.outlineColor=wire(set(custom,'Outline color','outlineColor'+i,config.outlineColor??'#071323','color'),config,'outlineColor');
       axisBounds(custom,'scale'+i+'_',config,'scale');
     });
     const advanced=el(main,'details','','rd-step');
     el(advanced,'summary','Edit or paste a script');
     const script=el(advanced,'textarea');script.spellcheck=false;script.setAttribute('aria-label','Report command');
-    advanced.ontoggle=()=>{if(advanced.open)script.value=pretty({name:'of_design',arguments:definition})};
+    advanced.ontoggle=()=>{if(advanced.open){delete script.dataset.editing;script.value=pretty({name:'of_design',arguments:definition})}};
+    script.oninput=()=>script.dataset.editing='true';
     action(advanced,'Apply script',()=>load(JSON.parse(script.value)));
     const actions=line(main,'rd-action');
     action(actions,'Run design',run,'accept').disabled=!sources.length;
@@ -384,7 +391,7 @@ export function openReportDesigner(ctx,initial){
     dispose();const id=seq;
     body.classList.remove('rd-focus');
     result.replaceChildren();result.classList.remove('rd-old');
-    frozen=structuredClone(definition);dirty=false;stop.disabled=false;
+    frozen=structuredClone(definition);runView=definition.view;dirty=false;stop.disabled=false;
     session=createAutomationSession({initial:ctx.snapshot(),grants:['read','run','export'],captures});
     try{
       let job=await call('of_design',frozen,id);
@@ -420,7 +427,9 @@ export function openReportDesigner(ctx,initial){
   async function exportAll(format,resume){
     if(stream&&!resume)throw Error('Finish or cancel the current export first.');
     const id=seq,owner=session;
-    let job=await call('of_stream',resume?{mode:'resume',job:resume}:{mode:'start',job:active.id,format},id);
+    const figure=frozen.view.chart?{chart:withChart(frozen.view,null,true).chart}:{columns:frozen.view.columns??{}};
+    let job=await call('of_stream',resume?{mode:'resume',job:resume}:{mode:'start',job:active.id,format,
+      ...(format==='svg'&&{figure})},id);
     const task=stream={job,format};
     if(resume)await call('of_job',{job:resume,action:'forget'},id);
     try{
@@ -498,6 +507,23 @@ export function openReportDesigner(ctx,initial){
     const area=el(result,'div','','rd-data');
     const caption=el(result,'small','Revision '+summary.revision+' · frozen at '+new Date(active.created).toISOString()+' · UTC');
     const seek=t=>{if(time&&Number.isFinite(t)&&t>=ctx.project.start&&t<=ctx.project.end)ctx.seek(t)};
+    function applyStyle(update){
+      update(frozen.view);
+      // Do not replace an unrelated draft the user loaded while inspecting
+      // the previous result. The frozen graph still exports with its edits.
+      if(runView!==definition.view||!!runView.chart!==!!frozen.view.chart){
+        message('Edited the previous graph only. Plot SVG includes the changes.');return;
+      }
+      update(runView);
+      for(const [id,inputs] of styleInputs){
+        const style=runView.columns?.[id];
+        if(style)for(const [key,node] of Object.entries(inputs))
+          node.value=style[key]??({stroke:'auto',outlineWidth:0,outlineColor:'#071323',weight:1.5}[key]??node.value);
+      }
+      const script=main.querySelector('[aria-label="Report command"]');
+      if(script?.closest('details').open&&!script.dataset.editing)script.value=pretty({name:'of_design',arguments:definition});
+      message('Trace styles applied · save the template or export the script to reuse them.');
+    }
     const numericColumns=columns.filter(c=>c.type==='number');
     const times=rows.map((r,i)=>time?r[time]:i);
     if(mode==='Map'&&total){
@@ -549,7 +575,9 @@ export function openReportDesigner(ctx,initial){
         const observer=new ResizeObserver(()=>{
           if(current()&&area.clientWidth&&area.clientHeight)mounted.resize(area.clientWidth,area.clientHeight);
         });
-        chart={dispose(){observer.disconnect();mounted.dispose()}};
+        const styles=traceEditor(tools,{before:tools.firstChild,read:()=>frozen.view.chart,paint:mounted.restyle,
+          commit:spec=>applyStyle(view=>{view.chart=structuredClone(spec)})});
+        chart={dispose(){styles.dispose();observer.disconnect();mounted.dispose()}};
         observer.observe(area);
         const meta=model.metadata;
         const summary='Graph uses all '+meta.rows.toLocaleString()+' rows'+
@@ -595,7 +623,16 @@ export function openReportDesigner(ctx,initial){
       const report={times:axes,start:axes[0],end:Math.max(axes[0]+1,axes.at(-1)),series,stepSeconds:stepSeconds||1,passes};
       report.series=displaySeries(report,settings).map((s,i)=>({...s,stroke:s.stroke??series[i].stroke}));
       graphArea();
-      chart=designerChart(area,report,settings,t=>seek(chronological?t:times[Math.round(t)]));
+      chart=designerChart(area,report,settings,t=>seek(chronological?t:times[Math.round(t)]),
+        styles=>applyStyle(view=>{
+          view.columns??={};
+          for(const {id,...style} of styles){
+            if(!Object.hasOwn(view.columns,id))view.columns={...view.columns,[id]:{}};
+            for(const [key,value] of Object.entries(style)){
+              if(value===undefined)delete view.columns[id][key];else view.columns[id][key]=value;
+            }
+          }
+        }));
       if(chronological)chart.sync(cursor);
       else chart={dispose:chart.dispose};
       caption.textContent+=' · Graph shows this page';

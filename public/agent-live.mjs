@@ -66,7 +66,7 @@ export function cameraSpec(p,a){
 export function bindLive({host,mode,follow,review,signal}){
   // Only own this connection's presentations. Project views and the user's
   // documents outlive a session. Shared jobs can drive several independent tabs.
-  const results=new Map();
+  const results=new Map(),charts=new Map();
   const read=()=>{
     const state=host.read();
     if(state.windows)state.windows=state.windows.map(w=>{
@@ -110,7 +110,7 @@ export function bindLive({host,mode,follow,review,signal}){
       bad(e.message);
     }
   }
-  return {mode,follow:active,read,refresh,windows,
+  return {mode,follow:active,read,refresh,windows,chart:id=>charts.get(id)?.(),
     subscribe:listener=>host.subscribe(listener),
     async apply(next,{previous,guard,signal,workspace,selected,view,history,report}){
       const current=host.snapshot(),replace=current&&current.id!==next.id;
@@ -191,9 +191,10 @@ export function bindLive({host,mode,follow,review,signal}){
             const prior=target();
             if(a.tabId&&!prior)throw failure('STALE','The target tab was closed during rendering.');
             const id=host.attachResult({id:'ai-'+newId(),title:shown.title,kind:a.window,element:shown.element,
-              sync:shown.sync,visible:shown.visible,dispose(){results.delete(tabId);shown.close()}});
+              sync:shown.sync,visible:shown.visible,dispose(){results.delete(tabId);charts.delete(tabId);shown.close()}});
             tabId='tab:'+id;
             results.set(tabId,job);
+            if(chartData)charts.set(tabId,shown.chart);
             if(a.placement==='compare')host.tabs({action:'compare',id,otherId:a.tabId.slice(4)});
             if(a.placement==='replace'){
               remove(a.tabId);

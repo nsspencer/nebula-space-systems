@@ -1,5 +1,5 @@
 import {reportMapSchema,resolveReportMap} from './report-map.mjs';
-import {plotSchema,validatePlot,withChart,plotBudget} from './plot-schema.mjs';
+import {plotSchema,validatePlot,withChart,plotBudget,traceOutline} from './plot-schema.mjs';
 
 const flag={type:'boolean'},text={type:'string',minLength:1};
 const size={type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER};
@@ -18,7 +18,7 @@ const chartFields={
   xLimits:{...bounds,description:'Fixed X limits [low, high]. UTC limits use Unix milliseconds.'},
   stroke,weight,color:{...color,description:'Color of the first series.'},
   styles:{type:'object',description:'Style overrides keyed by Y column ID.',additionalProperties:{
-    type:'object',additionalProperties:false,properties:{color,weight,stroke}}}
+    type:'object',additionalProperties:false,properties:{color,weight,stroke,...traceOutline}}}
 };
 const tableFields={
   fields:{...ids,description:'Ordered table column IDs.'},
@@ -81,6 +81,7 @@ export function chartSpec(table,v,path=''){
     if(!numeric(field)||field===x)invalid('Choose a numeric Y field different from X. Check '+id+'.',path+(v.column?'column':'series'),'NO_TABLE');
     const stroke=style.stroke??v.stroke??'auto';
     return {field,color:style.color??(i===0?v.color:null)??palette[i%palette.length],weight:style.weight??v.weight??1.6,
+      outlineColor:style.outlineColor??'#071323',outlineWidth:style.outlineWidth??0,
       stroke:stroke==='auto'?(field.interpolation==='hold'?'step':'line'):stroke};
   });
   if(new Set(series.map(s=>s.field.unit??'1')).size>1)invalid('Choose a common unit with of_transform or use separate panels.',path+'series');

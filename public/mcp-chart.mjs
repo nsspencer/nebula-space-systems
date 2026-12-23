@@ -4,6 +4,7 @@ import {readChunks,visualValue} from './automation-reports.mjs';
 import {validatePlot,badPlot,plotBudget} from './plot-schema.mjs';
 import {boxSummary,histogramGroups} from './plot-statistics.mjs';
 import {chartTheme,loadCharts} from './analysis-charts.mjs';
+import {standard,heatColors,lineOutline,repaintStyles} from './trace-editor.mjs';
 
 const safe=s=>String(s).replace(/[\x00-\x1f{}]/g,' ').slice(0,180);
 const fmt=v=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
@@ -91,7 +92,7 @@ export async function chartModel(source,c,{budgetBytes=32*1048576,progress}={}){
   if(rows!==total)badPlot('Incomplete chart source.');
   if(!valid)badPlot('No usable samples in the selected columns.','chart.series','NO_SAMPLES');
   const meta={type:t,series:c.series.map(s=>s.field),rows,valid,missing:rows*fields.length-valid,...(x&&{x:x.id})};
-  const model={chart:c,fields,x,y,metadata:meta,data,spans,categorical,labels:[...xMap.keys()],rowLabels:[...yMap.keys()]};
+  const model={chart:c,fields,x,y,metadata:meta,data,spans,categorical,budgetBytes,labels:[...xMap.keys()],rowLabels:[...yMap.keys()]};
   if(t==='histogram'){
     const {edges,values,counts,excluded}=histogramGroups(data,{...c,budgetBytes});
     if(!counts.some(Boolean))badPlot('No samples in the histogram range.','chart.range','NO_SAMPLES');
@@ -139,15 +140,16 @@ export async function prepareChart(source,chart,options){
   return {metadata:model.metadata,options:(w,h,interactive)=>chartOptions(model,w,h,interactive)};
 }
 
-const standard=['#70e1ed','#ffc889','#c9a6ff','#91e9bf','#f6a5bb','#a9caff'];
 const categoryAxis=labels=>({type:'category',data:labels.map(safe),boundaryGap:true});
 const magnitude=(low,high,v,max)=>high===low?max:Math.max(3,max*Math.sqrt((v-low)/(high-low)));
-function unevenBars(params,api){
+const border=(s,width=0,color='#071323')=>({borderWidth:s.outlineWidth??width,borderColor:s.outlineColor??color});
+function unevenBars(params,api,s){
   const p=api.coord([api.value(0),api.value(2)]),q=api.coord([api.value(1),0]);
   const rect=params.coordSys;
   const x=Math.max(p[0],rect.x),y=Math.max(p[1],rect.y);
   return {type:'rect',shape:{x,y,width:Math.max(0,Math.min(rect.x+rect.width,q[0])-x-1),
-    height:Math.max(0,Math.min(rect.y+rect.height,q[1])-y)},style:{fill:api.visual('color'),opacity:api.visual('opacity')??.8}};
+    height:Math.max(0,Math.min(rect.y+rect.height,q[1])-y)},style:{fill:api.visual('color'),opacity:api.visual('opacity')??.8,
+      stroke:s.outlineColor??'#071323',lineWidth:s.outlineWidth??0}};
 }
 export function chartOptions(m,w,h,interactive=false){
   const {chart:c,fields,data,x,y,labels,rowLabels}=m,t=c.type;
@@ -172,7 +174,7 @@ export function chartOptions(m,w,h,interactive=false){
     const slices=data[0].flatMap((value,i)=>value==null?[]:[{name:safe(labels[i]),value}]);
     options.series=[{name:display(0),type:'pie',data:slices,radius:[t==='donut'?'34%':0,small?'61%':'66%'],
       top,bottom:6,stillShowZeroSum:false,avoidLabelOverlap:true,minShowLabelAngle:6,
-      itemStyle:{borderColor:'#071323',borderWidth:1,opacity:c.series[0].opacity??1},
+      itemStyle:{...border(c.series[0],1),opacity:c.series[0].opacity??1},
       label:{show:c.labels??!small,color:'#d7eff8',formatter:p=>safe(p.name)+' '+p.percent+'%',fontSize:11},
       labelLine:{length:8,length2:6},silent:!interactive}];
     tooltip.formatter=p=>safe(p.name)+'   '+fmt(p.value)+unit(fields[0].field)+'   '+p.percent+'%';
@@ -199,9 +201,13 @@ export function chartOptions(m,w,h,interactive=false){
   if(box){
     xLabel=x?name(x):fields[0].bounds?'Row':'';
     const scatter=[],boxes=m.boxes.map((s,i)=>{
-      if(c.outliers!==false)for(const v of s.outliers)scatter.push(coord(i,v,flipped));
-      return {value:s.five,itemStyle:{color:color(s.k)+'50',borderColor:color(s.k),
-        borderWidth:c.series[s.k].weight??1.8,opacity:c.series[s.k].opacity??1}};
+      const style=c.series[s.k];
+      if(c.outliers!==false)for(const v of s.outliers)scatter.push({value:coord(i,v,flipped),
+        symbol:style.symbol??'circle',symbolSize:style.symbolSize??6,
+        itemStyle:{color:style.outlierColor??'#ffbc78',opacity:style.opacity??.95}});
+      const alpha=Math.round(255*(style.fillOpacity??80/255)).toString(16).padStart(2,'0');
+      return {value:s.five,itemStyle:{color:color(s.k)+alpha,
+        ...border(style,style.weight??1.8,color(s.k)),opacity:style.opacity??1}};
     });
     options.series.push({type:'boxplot',name:'Distribution',data:boxes,boxWidth:[2,48],layout:flipped?'vertical':'horizontal'});
     if(scatter.length)options.series.push({type:'scatter',name:'Outliers',data:scatter,symbolSize:c.series[0].symbolSize??6,
@@ -216,9 +222,9 @@ export function chartOptions(m,w,h,interactive=false){
     vertical={...axis,...category(rowLabels)};yLabel=caption(y);
     options.visualMap={show:!small,type:'continuous',min:m.extent[0],max:m.extent[1],dimension:2,orient:'horizontal',
       left:'center',bottom:4,itemWidth:9,itemHeight:Math.min(w*.42,190),calculable:false,
-      inRange:{color:c.palette??['#152c58','#156281','#19acaf','#83dfc4','#ffdc8d']},textStyle:{color:'#bcd6eb',fontSize:10},
+      inRange:{color:c.palette??heatColors},textStyle:{color:'#bcd6eb',fontSize:10},
       text:[fmt(m.extent[1])+unit(fields[0].field),fmt(m.extent[0])]};
-    options.series.push({type:'heatmap',name:display(0),data:data[0],progressive:0,itemStyle:{borderWidth:1,borderColor:'#071323'},
+    options.series.push({type:'heatmap',name:display(0),data:data[0],progressive:0,itemStyle:{...border(c.series[0],1),opacity:c.series[0].opacity??1},
       label:{show:c.labels??(data[0].length<40),color:'#fff',fontSize:11,textBorderColor:'#071323',textBorderWidth:2,formatter:p=>fmt(p.value[2])}});
     tooltip.formatter=p=>safe(labels[p.value[0]])+' / '+safe(rowLabels[p.value[1]])+'\n'+display(0)+'   '+fmt(p.value[2]);
   }else{
@@ -240,14 +246,14 @@ export function chartOptions(m,w,h,interactive=false){
     for(const [k,s] of c.series.entries()){
       const {kind,axis:side}=fields[k],scatter=kind==='scatter',bar=kind==='bar'||hist;
       const trace={name:display(k),type:bar?'bar':scatter?'scatter':'line',data:data[k],
-        itemStyle:{color:color(k),opacity:s.opacity??(scatter ? .86 : 1)},clip:true,progressive:0,
+        itemStyle:{color:color(k),...border(s),opacity:s.opacity??(scatter ? .86 : 1)},clip:true,progressive:0,
         label:{show:!!c.labels,color:'#d3e6f6',position:flipped?'right':'top',fontSize:10},
         yAxisIndex:side==='right'?1:0};
       if(c.stacked)trace.stack='total';
       if(bar){
         if(hist)Object.assign(trace,{barCategoryGap:'2%',barGap:'4%'});
         else trace.barMaxWidth=56;
-        if(uneven)Object.assign(trace,{type:'custom',renderItem:unevenBars,
+        if(uneven)Object.assign(trace,{type:'custom',renderItem:(p,api)=>unevenBars(p,api,s),
           data:data[k].map((v,i)=>[edges[i],edges[i+1],v]),encode:{x:[0,1],y:2},
           itemStyle:{color:color(k),opacity:s.opacity??(multi ? .52 : .96)}});
       }else{
@@ -258,11 +264,18 @@ export function chartOptions(m,w,h,interactive=false){
           trace.lineStyle={color:color(k),type:s.dash??'solid',width:s.weight??1.8,opacity:s.opacity??1};
           trace.showSymbol=s.symbol!==undefined?s.symbol!=='none':data[k].length<18&&!cdf;
           trace.smooth=s.smooth??false;trace.connectNulls=s.connectNulls??false;
-          if(kind==='area')trace.areaStyle={color:color(k),opacity:(s.opacity??1)*.28};
+          if(kind==='area')trace.areaStyle={color:color(k),opacity:(s.opacity??1)*(s.fillOpacity??.28)};
           if(kind==='step'||cdf)trace.step='end';
         }
       }
       options.series.push(trace);
+    }
+    // A separate stack keeps each outline at its foreground's cumulative height.
+    // Matching names bind the two strokes to one legend entry.
+    if(options.series.some((s,i)=>s.type==='line'&&c.series[i].outlineWidth>0)){
+      const strokes=options.series.flatMap((s,i)=>s.type==='line'&&(c.stacked||c.series[i].outlineWidth>0)
+        ?[lineOutline(s,c.series[i])]:[]);
+      options.series.push(...strokes);
     }
   }
   const right=hasSecond?{...axis,position:'right',min:c.rightLimits?.[0],max:c.rightLimits?.[1],splitLine:{show:false},
@@ -302,7 +315,11 @@ export async function mountChart(canvas,w,h,model,active,seek){
     if(timed)instance.on('click',p=>{
       if(Number.isFinite(p.value?.[0]))seek(p.value[0]);
     });
-    return {timed,resize(width,height){instance.resize({width,height})},dispose(){
+    return {timed,restyle(chart){
+      ensure(plotBudget(chart,model.metadata.rows),model.budgetBytes);
+      const opts=chartOptions({...model,chart},instance.getWidth(),instance.getHeight(),true);
+      repaintStyles(instance,opts);
+    },resize(width,height){instance.resize({width,height})},dispose(){
       instance.dispose();delete canvas.dataset.renderer;delete canvas.dataset.chartType;
     }};
   }catch(error){instance.dispose();throw error}
