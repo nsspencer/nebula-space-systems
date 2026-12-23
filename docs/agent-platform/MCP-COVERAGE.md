@@ -69,9 +69,26 @@ Wait for each download job, then call `of_stream` with `mode:"file"` and its dow
 
 ## Switching windows and comparing results
 
+The split-panel button, **Window → Panel layout** in Studio, and **Alt+Shift+L** open the panel manager. Select the name of a panel for nine docking positions, free placement or individual reset. **Arrange on screen** adds drag and resize handles over visible panels. Tab to a handle and press an arrow to move it, or Shift with an arrow for a larger step. Use **Done** or Escape to leave arrange mode. The browser remembers panel placements separately for compact and wide windows. Studio editor and result placements continue to use the workspace layout.
+
+An agent can arrange Live explorer panels while paired in Studio. The panel's `kind` lists the views it belongs to. For example, a change to `panel:navigation` takes effect when the user returns to Live. A panel can have `visible: false` because its view or tool is inactive. Showing it restores its layout without opening a new analysis or changing the active mission. Pairing, approval prompts and the recovery button remain under the operator's control.
+
 Open **Window** to jump to a saved Earth view, a result or an editor. **Tabs** searches the open results. Shift-click a second tab to compare it, or use **Tile** and choose by name. Drag tabs to reorder them. With a tab focused, use the arrow keys to switch, Alt+arrows to move and Delete to close. **Float** makes the result group movable inside Studio. **Fold** gives space back to the Earth viewer.
 
-Use `of_live` with read access to discover the current `windows`. With Live, Follow, write and run access, make these calls using real IDs from the response.
+Use `of_live` with read access to discover `windows`, including hidden panels. Each window lists its ID, group, display state and supported `actions`. With Collaborate Live, Follow and write access, call `of_windows` using the full ID including its prefix. Acting on a result tab also requires run access. Supply the current `revision` to reject actions if the scenario changes. To look up a single window, pass its ID to `list`. A closed window returns an empty list.
+
+| Example `of_windows` arguments | Behavior |
+| --- | --- |
+| `{"action":"minimize","id":"panel:objects"}` | Collapse the object tree. Use `restore` to reopen it. `fold` also minimizes. |
+| `{"action":"hide","id":"panel:inspector"}` | Hide the inspector. It remains discoverable. Use `show` to bring it back. |
+| `{"action":"dock","id":"panel:timeline","side":"bottom"}` | Anchor the timeline. Editors and results accept left, right, bottom or fill. Panels may also use top, center or a corner such as top-right. |
+| `{"action":"move","id":"panel:objects","rect":[0.1,0.2,0.3,0.6]}` | Float the tree at 10% from the left and 20% from the top, occupying 30% of the viewport width and 60% of its height. |
+| `{"action":"expand","id":"panel:objects"}` | Enlarge the panel. Use `reduce` to return to its previous size. |
+| `{"action":"reset","id":"panel:objects"}` | Restore one target's default layout. Omit the ID only when the operator requests a reset of all UI panels. The global reset excludes result tabs and editors. |
+
+For `move` and `float`, `rect` uses viewport fractions in the order `[x, y, width, height]`. Width and height must be positive and the entire rectangle must fit in the viewport. Studio may adjust it to keep controls reachable on smaller screens. Read the returned `windows` to verify the placement. For a tab, a rectangle positions the results group. Use `index` by itself to reorder tabs. Hiding or minimizing a result also affects the group.
+
+To compare results, use the IDs returned by `of_view` in place of A and B.
 
 | Tool | Example arguments | Result |
 | --- | --- | --- |

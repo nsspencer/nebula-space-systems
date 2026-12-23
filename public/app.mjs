@@ -1,4 +1,5 @@
 import { createTimeline } from './timeline.mjs';
+import { createPanelController } from './panel-controller.mjs';
 import { configureTiles } from './earth-tiles.mjs';
 import {staticSite,DISCONNECTED} from './site-mode.mjs';
 import {plotCSV} from './figures.mjs';
@@ -17,6 +18,7 @@ import {skyMarkerPlan,skyMarkerAllowed,skyMarkerColor,skyMarkerRadius} from './d
 import { colorLegend, DEFAULT_APPEARANCE, DEFAULT_FILTERS, isFiltered, matchesQuery, ORBITS, ownerName, SIZE_LEGENDS, TYPES, validAppearance } from './display.mjs';
 
 const el = id => document.getElementById(id);
+const interfacePanels = createPanelController();
 const canvas = el('sky');
 const art = createAtlas(canvas);
 const film = new URLSearchParams(location.search).has('film');
@@ -1476,7 +1478,7 @@ function initializeProjects() {
     try {
       const [,module] = await Promise.all([ensureProjects(),import('./studio.mjs')]);
       studio ??= module.createStudio({
-        projects, timeNow, setPlaybackRate, playbackRate, flight:()=>flight,
+        projects, timeNow, setPlaybackRate, playbackRate, flight:()=>flight,panels:interfacePanels,
         ensureViewer:async()=>{flight??=await loadFlight();},
       });
       await studio.open(example,agent);

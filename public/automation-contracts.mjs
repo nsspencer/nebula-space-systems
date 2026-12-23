@@ -6,7 +6,8 @@ const object=(properties,required=[])=>({type:'object',properties,required});
 const utc={type:'integer',description:'UTC milliseconds since Unix epoch'};
 const scenario=object({id:text,name:text,epoch:utc,start:utc,end:utc,time:utc,records:integer,locations:integer,calculations:integer},['id','name','start','end']);
 const problem=object({code:text,message:text,hint:text,path:text},['code','message']);
-const windows=list(object({id:text,group:{enum:['view','tab','tool']},title:text,kind:text,visible:boolean,
+const windows=list(object({id:text,group:{enum:['view','tab','tool','panel']},title:text,kind:text,visible:boolean,
+  hidden:boolean,rect:{...list(number),minItems:4,maxItems:4},actions:list(text),
   active:boolean,secondary:boolean,index:integer,session:boolean,folded:boolean,floating:boolean,expanded:boolean,stale:boolean,side:text,jobId:text},
   ['id','group','title','kind','visible']));
 const job=object({id:text,type:text,state:{enum:['running','complete','paused','failed','cancelled']},current:boolean,

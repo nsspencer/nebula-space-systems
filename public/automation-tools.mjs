@@ -15,6 +15,7 @@ import {contract} from './automation-contracts.mjs';
 import {renderFields,liveViewFields} from './agent-camera.mjs';
 import {plotSchema} from './plot-schema.mjs';
 import {reportMapSchema} from './report-map.mjs';
+import {anchors,panelActions,validRect} from './panel-layout.mjs';
 import {queryFields,validationFields} from './automation-query.mjs';
 const string=description=>({type:'string',minLength:1,description});
 const enumeration=(...values)=>({type:'string',enum:values});
@@ -29,7 +30,7 @@ function tool(name,scope,description,properties={},required=[]){
   tools.push({name,scope,description:'['+scope+'] '+description,inputSchema:{type:'object',properties,required,additionalProperties:false}});
 }
 tool('of_status','read','Start here. Session grants, local scenario, revision, jobs and workflow. All operations use version 1.');
-tool('of_live','read','Read Studio mode, operator selection, clock, camera, layers, open windows and activity since an optional sequence. Use windows[].id with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
+tool('of_live','read','Read Studio mode, operator selection, clock, camera, layers, windows including hidden panels, and activity since an optional sequence. Use windows[].id and actions with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
 tool('of_view','write','Present results when the operator follows you. Use objectId or typed jobId for report/table/plot/dashboard or coverage. Use chart for a complete job plot (see of_catalog section charts), or flat series for one page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
   ...liveViewFields,
   window:enumeration('objects','properties','timeline','2d','3d','coverage','report','table','plot','dashboard','dismiss'),
@@ -37,13 +38,17 @@ tool('of_view','write','Present results when the operator follows you. Use objec
   latitudeDeg:{type:'number',minimum:-90,maximum:90},longitudeDeg:{type:'number',minimum:-180,maximum:180},zoom:{type:'number',exclusiveMinimum:0},
   revision
 },['window']);
-tool('of_windows','write','Arrange Studio with Follow enabled. See of_live.windows for IDs. Activate Earth views, tools or result tabs. Compare two tabs, show one (single), move, close or rename a session tab. Float, dock or fold the results group or an editor. Editors cannot be closed remotely. Requires run for result tabs. Use of_view to add results.',{
-  action:enumeration('list','activate','compare','single','move','close','rename','float','dock','fold','restore','expand','reduce'),
-  id:string('Target window ID from of_live. Required except for list.'),
+export const tabActions=[...panelActions,'compare','single','close','rename'];
+tool('of_windows','write','Arrange the live workspace when Follow is enabled. Read of_live.windows for exact IDs, actions and state. Activate a view. Hide, show, minimize, restore, expand, reduce, dock, float, move or reset a panel, editor or result group. Reset without an ID resets UI panels only. Result tabs also support compare, single, move by index, close and session-only rename, and require run. Editors cannot be closed remotely. Use of_view to add results.',{
+  action:enumeration('list',...tabActions),
+  id:string('Full window ID (including prefix) from of_live. Optional filter for list. Omit to reset all UI panels.'),
   otherId:string('Second tab ID for compare.'),
   index:int(0,'New zero-based tab position for move.'),
   title:{...string('Session tab title for rename.'),maxLength:120},
-  side:{...enumeration('left','right','bottom','fill'),description:'Tool dock position. Default right.'},revision
+  side:{...enumeration(...anchors,'fill'),
+    description:'Dock position. Editors and results accept left, right, bottom or fill. Additional anchors are for panels.'},
+  rect:{type:'array',minItems:4,maxItems:4,items:{type:'number',minimum:0,maximum:1},
+    description:'[x,y,width,height] in viewport fractions from top left. Keep inside the viewport. Use with float or move, never with index. For a tab this positions the results group.'},revision
 },['action']);
 tool('of_render','export','Requires run. Render the isolated mission as PNG, animated PNG or WebM. Combine globe, map, geographic overlays, charts and tables in a dashboard. For plots use projection plot, job and chart as in of_catalog section charts. Use preview for PNG, of_stream file for verified bytes or of_stream start for SVG.',renderFields,['mode']);
 tool('of_query','run','Summarize a typed job in the browser. Request exact percentiles or downsample to bucket extrema. Use of_transform first to filter, join, compare or group. Read of_results summary.stats.',queryFields,['job','column']);
@@ -253,6 +258,38 @@ export const automationTools=()=>structuredClone(advertised);
 export function definition(name){return tools.find(t=>t.name===name)}
 export function problem(code,message,path='',hint='Check of_catalog and correct the indicated field.'){
   return Object.assign(Error(message),{code,path,hint});
+}
+// A window's group and permitted actions come only from the connected tab.
+// Check the whole request before activating, revealing or repositioning it.
+export function windowTarget(args,windows){
+  const {action,id,side,rect,index,otherId,title}=args;
+  const fail=(path,message)=>{throw problem('INVALID_ARGUMENT',message,path,'Refresh of_live.windows for IDs and supported actions.')};
+  const target=windows.find(w=>w.id===id);
+  const resetAll=action==='reset'&&id===undefined;
+  if(action!=='list'&&!resetAll&&!target)fail('id','Choose a window ID from of_live.');
+  if(action!=='list'&&target?.actions&&!target.actions.includes(action))fail('action','This window does not support '+action+'.');
+  const tab=target?.group==='tab';
+  if(side!==undefined){
+    if(action!=='dock')fail('side','Use side only with dock.');
+    if(target?.group!=='panel'&&!['left','right','bottom','fill'].includes(side))
+      fail('side','Editors and results dock left, right, bottom or fill.');
+  }
+  if(index!==undefined&&(!tab||action!=='move'||rect!==undefined))
+    fail('index','Use index only to reorder a result tab. Omit rect.');
+  if(rect!==undefined){
+    if(!['move','float'].includes(action))fail('rect','Use rect only with move or float.');
+    if(!validRect(rect))
+      fail('rect','Use [x,y,width,height] with positive dimensions entirely inside the viewport.');
+  }else if(action==='move'&&index===undefined)fail('rect','Provide a viewport rectangle or a tab index.');
+  if(action==='compare'){
+    const second=windows.find(w=>w.id===otherId&&w.group==='tab');
+    if(!tab||!second||id===otherId||second.actions&&!second.actions.includes('compare'))
+      fail('otherId','Choose a second accessible result tab.');
+  }else if(otherId!==undefined)fail('otherId','Use otherId only with compare.');
+  if(action==='rename'){
+    if(!tab||!target.session||!title?.trim())fail('title','Supply a title for a session tab.');
+  }else if(title!==undefined)fail('title','Use title only with rename.');
+  return target;
 }
 export function checkArguments(tool,args){
   if(!tool)throw problem('UNKNOWN_TOOL','Unknown operation.','name','Call tools/list.');

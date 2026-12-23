@@ -17,13 +17,13 @@ import {monitorWindows} from './studio-monitor.mjs';
 import {captureRun,runExport,savedRun} from './run-manifest.mjs';
 import {reviewCommands} from './script-editor.mjs';
 import {reportEstimate} from './studio-time.mjs';
-import {resizeKeys} from './studio-layout.mjs';
+import {resizeKeys,windowRect,verifyWindowRect} from './studio-layout.mjs';
 export function documents(ctx){
   const {get,el,btn,seek,layer,pick,run}=ctx;
   const host=get('plot'),tabs=el(host,'nav','','sd-tabs'),stage=el(host,'div','','sd-stage');
   tabs.setAttribute('aria-label','Open documents');
   const docs=new Map();
-  let active,second,scene,expanded=false,seq=0,frozen=[],panelSeq=0,dragging,resume;
+  let active,second,scene,expanded=false,seq=0,frozen=[],panelSeq=0,dragging,resume,hidden=false,beforeExpand;
   const scrollTargets='.st-flow,.st-plot-body,.ai-result,.ai-result > div,.ai-result > figure';
   const monitors=ctx.monitorController=monitorWindows(ctx,{docs,active:()=>active,select,load,snapshot:id=>frozen.find(s=>s.id===id)});
   ctx.monitors=monitors.editor;
@@ -39,6 +39,16 @@ export function documents(ctx){
   });
   const float=btn(controls,'Float',()=>windows({action:'float'}),'sd-tab-float');
   float.title='Move the results panel freely over the workspace';
+  const arrange=el(controls,'select','','sd-result-position');
+  arrange.setAttribute('aria-label','Arrange results');
+  arrange.title='Move, expand or hide the results window';
+  for(const [key,name] of Object.entries({'':'Window',float:'Float',left:'Dock left',right:'Dock right',bottom:'Dock bottom',
+      expand:'Expand',reduce:'Restore size',minimize:'Minimize',hide:'Hide',reset:'Reset position'}))
+    arrange.add(new Option(name,key));
+  arrange.onchange=()=>{
+    const action=arrange.value;arrange.value='';
+    if(action)windows(['left','right','bottom'].includes(action)?{action:'dock',side:action}:{action});
+  };
   const another=btn(controls,'+ Table',()=>{
     const d=active;
     const duplicate=show({...d.spec,key:'copy-'+(++seq),view:'table',zoom:{}},d.raw);
@@ -56,6 +66,27 @@ export function documents(ctx){
   });
   automatic.setAttribute('aria-pressed','true');
   automatic.title='Refresh visible Workbench reports and grids when their inputs change';
+  function setHidden(on){
+    if(hidden===on)return;
+    hidden=on;
+    ctx.rememberHidden(host,on?()=>{
+      windows({action:'show'});
+      active?.tab?.focus({preventScroll:true});
+    }:null);
+  }
+  function syncSize(){
+    const tall=!!active?.content.classList.contains('tall');
+    if(tall&&host.classList.contains('sd-detached')){
+      beforeExpand={rect:windowRect(host),side:host.dataset.resultSide};
+      ctx.panels.float(false);
+    }else if(!tall&&beforeExpand){
+      if(active)ctx.panels.float(true,beforeExpand.rect,beforeExpand.side);
+      beforeExpand=null;
+    }
+    host.classList.toggle('tall',expanded=tall&&!hidden);
+    arrange.querySelector('[value=reduce]').disabled=!tall;
+    arrange.querySelector('[value=expand]').disabled=tall;
+  }
   function fold(on){
     host.classList.toggle('sd-folded',on);
     foldButton.textContent=on?'Restore':'Fold';
@@ -297,9 +328,9 @@ export function documents(ctx){
     const linked=[...docs.values()].filter(d=>visible.includes(d)||monitors.linked(d.spec.key));
     automatic.hidden=!linked.some(canRefresh);
     for(const d of linked)scheduleRefresh(d);
-    host.classList.toggle('tall',!!active?.content.classList.contains('tall'));
-    expanded=host.classList.contains('tall');
-    host.hidden=!active;activateLayer();
+    if(!active)setHidden(false);
+    syncSize();
+    host.hidden=hidden||!active;activateLayer();
     sessionVisibility();
     if(revealed!==active){revealed=active;revealActiveTab();}
     if(active)sync(ctx.time());
@@ -307,7 +338,7 @@ export function documents(ctx){
   function select(d){
     if(!d||docs.get(d.spec.key)!==d)return;
     if(second===d)second=active;
-    active=d;fold(false);render();
+    setHidden(false);active=d;fold(false);render();
     if(d.cold)load(d);
   }
   function load(d){
@@ -342,6 +373,7 @@ export function documents(ctx){
   function slot(spec,title){
     const old=docs.get(spec.key);
     if(old?.session)throw Error('This result ID is already used by an open session tab.');
+    if(!old)setHidden(false);
     if(old)release(old);
     const shell=document.createElement('div');shell.className='sd-document';
     shell.id='sd-result-'+(++panelSeq);shell.setAttribute('role','tabpanel');
@@ -350,7 +382,7 @@ export function documents(ctx){
     const d={shell,content,status,title,spec:{...spec,zoom:spec.zoom??old?.spec.zoom??{}}};
     shell.onpointerdown=()=>{if(active!==d)select(d);};
     const observer=new MutationObserver(()=>{
-      if(d===active)host.classList.toggle('tall',expanded=d.content.classList.contains('tall'));
+      if(d===active)syncSize();
     });
     observer.observe(content,{attributes:true,attributeFilter:['class']});
     d.observer=observer;old?.observer.disconnect();
@@ -375,11 +407,13 @@ export function documents(ctx){
     return key;
   }
   function windowList(){
-    const folded=host.classList.contains('sd-folded'),floating=host.classList.contains('sd-detached');
+    const folded=host.classList.contains('sd-folded');
+    const side=host.dataset.resultSide??(host.classList.contains('sd-detached')?'float':expanded?'fill':'bottom');
+    const rect=!hidden&&docs.size&&windowRect(host);
     return [...docs.values()].map(d=>({
       id:d.spec.key,title:d.title,kind:kind(d),session:!!d.session,
-      active:d===active,secondary:d===second,visible:!folded&&(d===active||d===second),
-        stale:!!d.stale,folded,floating,expanded:d.content.classList.contains('tall')
+      active:d===active,secondary:d===second,visible:!hidden&&!folded&&(d===active||d===second),
+      stale:!!d.stale,folded,hidden,side,floating:side==='float',expanded:d.content.classList.contains('tall'),...(rect&&{rect})
     }));
   }
   function setOrder(list){
@@ -389,18 +423,30 @@ export function documents(ctx){
   }
   // The same operations drive the strip, the tab picker and the agent tool.
   // These IDs address result displays only, never a tool window or editor.
-  function windows({action='list',id,otherId,index,title}={}){
+  function windows({action='list',id,otherId,index,title,rect,side}={}){
     if(action==='list')return windowList();
     const d=id==null?active:docs.get(id);
     if(!d)throw Error('Result tab not found. List open tabs and use a current ID.');
+    if(rect!==undefined){
+      verifyWindowRect(rect);
+      if(!['move','float'].includes(action)||index!==undefined)throw Error('Move the window with rect or reorder a tab with index.');
+      action='float';
+    }
+    if(side!==undefined&&(action!=='dock'||!['bottom','left','right','fill'].includes(side)))
+      throw Error('Dock results left, right, bottom or fill.');
+    if(action==='dock'&&side==='fill')action='expand';
     switch(action){
       case 'activate':
-      case 'restore':select(d);break;
+      case 'show':select(d);break;
+      case 'restore':
+        if(!hidden&&!host.classList.contains('sd-folded'))d.content.classList.remove('tall');
+        select(d);break;
+      case 'hide':setHidden(true);render();break;
       case 'close':drop(d);break;
       case 'compare':{
         const other=docs.get(otherId);
         if(!other||other===d)throw Error('Choose a different open tab to compare.');
-        active=d;second=other;fold(false);render();
+        setHidden(false);active=d;second=other;fold(false);render();
         if(d.cold)load(d);
         if(other.cold)hydrateSecondary(other);
         break;
@@ -408,12 +454,18 @@ export function documents(ctx){
       case 'single':second=null;select(d);break;
       case 'expand':
       case 'reduce':
-        if(action==='expand'&&host.classList.contains('sd-detached'))ctx.panels.float(false);
         d.content.classList.toggle('tall',action==='expand');
         select(d);break;
+      case 'reset':
       case 'float':
-      case 'dock':ctx.panels.float(action==='float');select(d);ctx.mark();break;
-      case 'fold':fold(true);break;
+      case 'dock':
+        beforeExpand=null;
+        d.content.classList.remove('tall');
+        ctx.panels.float(action==='float'||side==='left'||side==='right',rect,side);
+        if(action==='reset')document.documentElement.style.removeProperty('--sd-height');
+        select(d);ctx.mark();break;
+      case 'minimize':
+      case 'fold':setHidden(false);fold(true);render();break;
       case 'move':{
         const list=[...docs.values()];
         if(!Number.isInteger(index)||index<0||index>=list.length)throw Error('Use a zero-based index in the open tab list.');
@@ -702,11 +754,12 @@ export function documents(ctx){
   function sync(t){
     for(const d of docs.values()){
       if(d.session){if(d.showing)d.session.sync?.(t);continue;}
-      if((d===active||d===second||fields.visible(d))&&!d.stale)d.controller?.sync?.(t);
+      if((!hidden&&(d===active||d===second)||fields.visible(d))&&!d.stale)d.controller?.sync?.(t);
     }
     monitors.sync(t);
   }
   function clear({keepSession=false}={}){
+    if(!keepSession){setHidden(false);beforeExpand=null;}
     resume=keepSession?{
       order:[...docs.values()].flatMap((d,index)=>d.session?[{d,index}]:[]),
       ...(active?.session||second?.session?{active:active.spec.key,second:second?.spec.key}:{}),
@@ -787,7 +840,7 @@ export function documents(ctx){
   }
   return {show,diagram,coverage,sync,clear,changed,restore,save,next,render,freeze,snapshots,compare,windows,attachResult,
     revealViewer,
-    untile(){second=null;fold(false);active?.content.classList.remove('tall');render();},
+    untile(){setHidden(false);beforeExpand=null;second=null;fold(false);active?.content.classList.remove('tall');render();},
     get request(){return active&&!active.session&&!active.spec.overlayOf&&!active.spec.diagram&&!active.spec.snapshot?active.spec:null;},
     get hasOpen(){return !!active;},get needsRefresh(){return active?.stale;},
     get canFreeze(){return active?.raw?.kind==='report'&&!active.stale&&!active.spec.snapshot;},

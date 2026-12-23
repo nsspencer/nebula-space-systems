@@ -211,8 +211,8 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
 #analysis-panel .preview-event:hover { color:white; text-decoration:underline }
 #analysis-panel .analysis-tabs { margin-top:6px }
 #coverage-dismiss { min-height:26px }
-.orbit-hud:has(#analysis-panel:not([hidden])) #site-directory { visibility:hidden }
-.orbit-hud:has(#analysis-panel:not([hidden])) #globe-analyze { display:none }
+.orbit-hud:has(#analysis-panel:not([hidden],[data-nss-out])) #site-directory { visibility:hidden }
+.orbit-hud:has(#analysis-panel:not([hidden],[data-nss-out])) #globe-analyze { display:none }
 @media(min-width:821px) and (max-width:1080px) {
   #analysis-panel { width:340px }
   .analysis-body { padding-inline:14px }
@@ -262,8 +262,8 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
   #site-directory { top:calc(var(--nav-top) + 107px); left:4vw }
   .picking #globe-tools { top:calc(10% + 60px); grid-template-columns:repeat(2,38px) }
   .picking #globe-tools button:not(#globe-in,#globe-out) { display:none }
-  .orbit-view:not(.globe-mode) .orbit-hud:has(#orbit-map:not([hidden])) .workspace-nav { display:none }
-  #analysis-panel:not([hidden]) ~ .orbit-bottom { visibility:hidden }
+  .orbit-view:not(.globe-mode) .orbit-hud:has(#orbit-map:not([hidden],[data-nss-out])) .workspace-nav { display:none }
+  #analysis-panel:not([hidden],[data-nss-out]) ~ .orbit-bottom { visibility:hidden }
   #location-dialog input { font-size:16px }
 }
 @media (max-width:670px) {
@@ -274,7 +274,7 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
   .location strong { max-width:36vw }
   .sky-nav #open-earth, #open-world { font-size:10px; gap:4px; letter-spacing:0 }
   .sky-nav svg, .sky-nav #open-earth svg { width:15px; height:15px }
-  .orbit-hud:has(#analysis-panel:not([hidden])) .workspace-nav { visibility:hidden }
+  .orbit-hud:has(#analysis-panel:not([hidden],[data-nss-out])) .workspace-nav { visibility:hidden }
 }
 @media(max-width:500px) {
   .globe-mode:not(.world-map-mode) #map-options span { display:none }

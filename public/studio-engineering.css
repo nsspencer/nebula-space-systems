@@ -107,10 +107,18 @@
   #studio .sg-layout nav button{flex:none;width:auto;border:var(--rule)}
 }
 @media(max-width:850px){
-  #studio .sd-pane[data-side],#studio .sd-pane.docked[data-side]{left:2vw!important;top:2dvh!important;max-width:96vw!important;width:96vw!important;max-height:96dvh!important;height:auto!important;resize:none}
+  #studio .sd-pane[data-side]:not(.sd-placed),#studio .sd-pane.docked[data-side]{left:2vw!important;top:2dvh!important;max-width:96vw!important;width:96vw!important;max-height:96dvh!important;height:auto!important;resize:none}
+  #studio .sd-pane.sd-placed[data-side]{max-width:96vw;max-height:96dvh}
+  #studio .sd-pane.docked[data-side=bottom]{top:auto!important;bottom:2dvh;max-height:65dvh!important}
+  #studio .sd-pane.docked[data-side=fill]{height:96dvh!important}
+  @media(min-width:570px){
+    #studio .sd-pane.docked:is([data-side=left],[data-side=right]){width:54vw!important;height:96dvh!important}
+    #studio .sd-pane.docked[data-side=right]{left:44vw!important}
+  }
   #studio .sd-pane .sd-head{gap:4px;padding:8px}
   #studio .sd-pane .sd-head button{padding:3px 8px}
-  #studio .sd-head :is(.sd-placement,button:first-of-type){display:none}
+  #studio .sd-head button:first-of-type{display:none}
+  #studio .sd-pane .sd-head .sd-placement{width:68px;padding-inline:3px;min-height:28px}
   #studio .sd-pane .sd-head strong{font-size:21px}
 }
 

@@ -53,6 +53,8 @@ Give the agent a question and the criteria a design must meet. Review its assump
 
 ### Compare results in Studio
 
+Open **Panel layout** with the split-panel icon or **Alt+Shift+L** in the live viewer or Studio. Choose a panel name to dock it, or select **Arrange on screen** to drag and resize panels. The arrow keys move a focused handle, and Shift moves it farther. Select **Done** to resume working. Minimized panels return from the shelf. Hidden panels stay in the list. **Reset all** restores the default panel layout for this screen size without altering the mission. Narrow and wide screens keep separate preferences in this browser.
+
 Open **Window** to switch between Earth views, tools and reports. Search **Tabs** for an open result, drag a tab to reorder it or Shift-click a second tab to compare. **Float** lets you move the results over the map. Agent-created plots, reports, tables and dashboards share the same controls. [MCP window controls](docs/agent-platform/MCP-COVERAGE.md#switching-windows-and-comparing-results) let an agent arrange the comparison while you follow along. Export session results before disconnecting.
 
 ![A power time series beside a box-and-whisker plot by operating mode, with the same high reading visible in both panels](docs/agent-platform/window-comparison.png)

@@ -10,7 +10,7 @@
   max-height:calc(100dvh - max(76px,10vh) - var(--timeline-space,95px) - 16px);overflow:auto;
   text-shadow:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#425c75 transparent
 }
-.orbit-hud:has(#live-link:not([hidden],.folded)) :is(#globe-tools,#globe-legend) {visibility:hidden}
+.orbit-hud:has(#live-link:not([hidden],[data-nss-out],.folded)) :is(#globe-tools,#globe-legend) {visibility:hidden}
 .link-panel,.link-plot {font:11px/1.5 var(--mono);color:#c0d4e4;font-variant-numeric:tabular-nums;min-width:0}
 .link-panel *,.link-plot * {box-sizing:border-box}
 .link-head,.link-toolbar {display:flex;align-items:center;gap:7px;min-width:0}
@@ -59,8 +59,8 @@
 }
 @media(max-width:820px),(max-height:540px){
   #live-link {top:auto;bottom:calc(var(--timeline-space,9px) + 5px);left:50%;transform:translateX(-50%);width:min(96vw,440px);padding:10px 13px;max-height:min(56dvh,calc(100dvh - 150px - var(--timeline-space,0px)))}
-  .orbit-hud:has(#live-link:not([hidden])) .orbit-bottom {visibility:hidden}
-  .orbit-hud:has(#live-link:not([hidden])) #globe-tools {display:none}
+  .orbit-hud:has(#live-link:not([hidden],[data-nss-out])) .orbit-bottom {visibility:hidden}
+  .orbit-hud:has(#live-link:not([hidden],[data-nss-out])) #globe-tools {display:none}
   #live-link .link-grid {margin-top:8px}
   #live-link .link-values button {min-height:30px}
   #live-link .link-head {position:sticky;top:-10px;background:#091829;z-index:2;padding-block:5px}
@@ -69,11 +69,11 @@
   #studio #st-tabs #st-active-link {order:-1}
 }
 @media(max-width:820px) and (min-height:600px){
-  .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],.folded)) .orbit-window {
+  .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],[data-nss-out],.folded)) .orbit-window {
     top:134px;bottom:calc(56dvh + 10px)
   }
-  body:has(#timeline:not([hidden])) .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],.folded)) .orbit-window {
+  body:has(#timeline:not([hidden],[data-nss-out])) .globe-mode:not(.picking,.clear-view):has(#live-link:not([hidden],[data-nss-out],.folded)) .orbit-window {
     bottom:calc(38dvh + var(--timeline-space) + 6px)
   }
-  body:has(#timeline:not([hidden])) #live-link {max-height:38dvh}
+  body:has(#timeline:not([hidden],[data-nss-out])) #live-link {max-height:38dvh}
 }

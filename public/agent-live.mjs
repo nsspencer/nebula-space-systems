@@ -1,6 +1,8 @@
 import {compareMissions} from './automation-review.mjs';
 import {newId} from './scenarios.mjs';
 import {validateLiveView} from './agent-camera.mjs';
+import {tabActions} from './automation-tools.mjs';
+import {panelActions} from './panel-layout.mjs';
 
 const failure=(code,message)=>Object.assign(Error(message),{code});
 function confirmChange(previous,next,signal,replace){
@@ -67,10 +69,14 @@ export function bindLive({host,mode,follow,review,signal}){
   const results=new Map();
   const read=()=>{
     const state=host.read();
-    for(const w of state.windows??[]){
+    if(state.windows)state.windows=state.windows.map(w=>{
+      if(w.group==='view')return {...w,actions:['activate']};
+      if(w.group==='tool')return {...w,actions:[...panelActions]};
+      if(w.group==='panel')return {...w,actions:panelActions.filter(action=>!w.actions||w.actions.includes(action))};
       const job=results.get(w.id);
-      if(job)w.jobId=job.id;
-    }
+      const actions=w.session&&!job?[]:tabActions.filter(a=>a!=='rename'||w.session);
+      return {...w,actions,...(job&&{jobId:job.id})};
+    });
     return state;
   };
   const remove=id=>{
@@ -85,21 +91,24 @@ export function bindLive({host,mode,follow,review,signal}){
   function windows(a,target){
     host.checkView();
     const bad=message=>{throw failure('INVALID_ARGUMENT',message)};
-    if(target.group==='view')return host.revealViewer();
-    if(a.side&&(target.group!=='tool'||a.action!=='dock'))bad('Use side only when docking a tool.');
-    if(target.group==='tool'){
-      const tool=host.tools().find(t=>'tool:'+t.id===a.id);
-      if(!tool)bad('This tool has closed.');
-      if(a.action==='fold')return tool.minimize();
-      if(!['activate','restore','float','dock'].includes(a.action))bad('Tools support activate, restore, float, dock and fold. Close editors in Studio.');
-      tool.activate();
-      if(['float','dock'].includes(a.action))tool.place(a.action==='float'?'float':a.side??'right');
-      return;
+    if(target?.group==='view')return host.revealViewer();
+    try{
+      if(target?.group==='panel'||a.action==='reset'&&a.id===undefined){
+        if(!host.panels)bad('Panel controls are unavailable in this workspace.');
+        return host.panels(a);
+      }
+      if(target?.group==='tool'){
+        const tool=host.tools().find(t=>'tool:'+t.id===a.id);
+        if(!tool)bad('This tool has closed.');
+        return tool.arrange(a);
+      }
+      if(target?.group!=='tab')bad('Choose a window in the current workspace.');
+      if(target.session&&!results.has(target.id))bad('That result belongs to another session.');
+      return host.tabs({...a,id:a.id.slice(4),otherId:a.otherId?.slice(4)});
+    }catch(e){
+      if(e.code==='BUSY')throw e;
+      bad(e.message);
     }
-    if(a.action==='compare'&&!a.otherId?.startsWith('tab:'))bad('Choose a second tab from of_live.');
-    if(target.session&&!results.has(target.id))bad('That result belongs to another session.');
-    try{host.tabs({...a,id:a.id.slice(4),otherId:a.otherId?.slice(4)})}
-    catch(e){bad(e.message)}
   }
   return {mode,follow:active,read,refresh,windows,
     subscribe:listener=>host.subscribe(listener),
@@ -135,7 +144,7 @@ export function bindLive({host,mode,follow,review,signal}){
       host.checkView();
       validateLiveView(a);
       let tabId;
-      const target=()=>host.read().windows?.find(w=>w.group==='tab'&&w.id===a.tabId);
+      const target=()=>host.read().windows?.find(w=>w.group==='tab'&&w.id===a.tabId&&(!w.session||results.has(w.id)));
       if(a.tabId&&(!target()||a.placement!=='compare'&&!results.has(a.tabId)))
         throw failure('INVALID_ARGUMENT','Choose an existing session tab from of_live. Project tabs can be compared but cannot be replaced.');
       if(a.window==='dismiss'){

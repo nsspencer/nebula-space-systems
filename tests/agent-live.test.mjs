@@ -4,6 +4,7 @@ import {agentPolicy} from '../public/agent-policy.mjs';
 import {agentSettings} from '../public/agent-settings.mjs';
 import {offlinePolicy} from '../hosting/disconnected.mjs';
 import {connectSite} from '../public/agent-site.mjs';
+import {bindLive} from '../public/agent-live.mjs';
 import {automationTools} from '../public/automation-tools.mjs';
 import {createAutomationSession} from '../public/automation-session.mjs';
 
@@ -53,6 +54,60 @@ test('a partial site registration failure removes all tools registered earlier',
   await assert.rejects(connectSite({session,doc,signal:new AbortController().signal}),/Host tool limit/);
   assert.equal(names.size,0);
   assert.equal((await session.call('of_status')).error.code,'REVOKED');
+});
+
+test('live window contracts distinguish panel, editor and result placement and reject unintended changes',async t=>{
+  const abort=new AbortController(),calls=[];
+  const id='panel:objects',editor='tool:messages',tab='tab:first',rect=[.2,.1,.4,.65];
+  const windows=[id,editor,tab,'tab:other','view:globe','panel:compact'].map(id=>{
+    const [group,title]=id.split(':');
+    return {id,group,title,kind:group,visible:true,...(title==='other'&&{session:true}),
+      ...(title==='compact'&&{actions:['show','hide']})};
+  });
+  let follow=true,busy=false;
+  const host={
+    subscribe(){},read:()=>({windows}),checkView(){if(busy)throw Object.assign(Error('Editing'),{code:'BUSY'})},
+    panels:a=>calls.push(['panel',a]),tabs:a=>calls.push(['tab',a]),
+    tools:()=>[{id:'messages',arrange:a=>calls.push(['tool',a])}]
+  };
+  const live=bindLive({host,mode:'live',follow:()=>follow,signal:abort.signal});
+  const session=createAutomationSession({live,grants:['read','write','run']});
+  const run=args=>session.call('of_windows',args);
+  t.after(()=>{abort.abort();session.close()});
+  const state=(await session.call('of_live')).data;
+  assert.deepEqual(state.windows.find(w=>w.group==='view').actions,['activate']);
+  assert.ok(state.windows.find(w=>w.id===id).actions.includes('minimize'));
+  assert.deepEqual(state.windows.find(w=>w.id==='tab:other').actions,[]);
+  assert.equal((await run({action:'list',id})).data.windows.length,1);
+  assert.equal((await run({action:'list',id:'tool:closed'})).data.windows.length,0);
+  for(const args of [
+    {action:'move',id,rect},{action:'dock',id,side:'bottom-left'},
+    {action:'reset'},{action:'float',id:editor,rect},
+    {action:'move',id:tab,rect},{action:'move',id:tab,index:0}
+  ])assert.ok((await run(args)).ok,JSON.stringify(args));
+  assert.deepEqual(calls.map(([group])=>group),['panel','panel','panel','tool','tab','tab']);
+  assert.deepEqual(calls[0][1],{id,action:'move',rect});
+  assert.equal(calls[4][1].id,'first');
+  assert.equal(calls[5][1].index,0);
+  calls.length=0;
+  for(const args of [
+    {action:'list',index:1},{action:'reset',rect},{action:'hide',id,title:'Oops'},{action:'hide'},
+    {action:'hide',id,otherId:tab},{action:'restore',id,side:'left'},
+    {action:'move',id,index:1},{action:'move',id},{action:'move',id:tab,index:1,rect},
+    {action:'float',id,rect:[.2,.2,.9,.1]},{action:'move',id,rect:[0,0,.7,0]},
+    {action:'move',id,rect:[0,0,.7]},{action:'float',id,rect:[.1,-.1,.4,.1]},
+    {action:'close',id:editor},{action:'dock',id:editor,side:'center'},{action:'move',id:'view:globe',rect},
+    {action:'activate',id:'panel:compact'},{action:'expand',id:'tab:other'},
+    {action:'compare',id:tab,otherId:'tab:other'},{action:'compare',id:tab,otherId:tab}
+  ])assert.equal((await run(args)).error?.code,'INVALID_ARGUMENT',JSON.stringify(args));
+  assert.equal((await run({action:'hide',id,revision:'expired'})).error.code,'STALE');
+  busy=true;assert.equal((await run({action:'reset'})).error.code,'BUSY');busy=false;
+  follow=false;assert.equal((await run({action:'hide',id})).error.code,'VIEW_CONTROL');follow=true;
+  session.setPaused(true);assert.equal((await run({action:'reset'})).error.code,'PAUSED');
+  const limited=createAutomationSession({live,grants:['read','write']});
+  assert.equal((await limited.call('of_windows',{action:'hide',id:tab})).error.code,'DENIED');
+  limited.close();
+  assert.deepEqual(calls,[]);
 });
 
 function retained(mode='live',grants=['read','write'],limit=3){

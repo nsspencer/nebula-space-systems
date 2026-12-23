@@ -2,7 +2,7 @@
 // files. The owner chooses a copy explicitly and can revoke it at any time.
 import {createScenario,importScenario,exportScenario,validateScenario,newId} from './scenarios.mjs';
 import {budgetWorker,getCompute,computeSettings,limits,workerLimit} from './compute-settings.mjs';
-import {automationTools,definition,checkArguments,problem} from './automation-tools.mjs';
+import {automationTools,definition,checkArguments,problem,windowTarget} from './automation-tools.mjs';
 import {checkpoint,checkpointSignature,restoreCheckpoint,runParameterStudy,pauseStudy,studyRunning} from './studio-jobs.mjs';
 import {samplingMethods} from './lab-trade.mjs';
 import {registry,objectKind} from './studio-registry.mjs';
@@ -318,14 +318,15 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
       case 'of_windows':{
         if(!live?.windows)throw problem('VIEW_CONTROL','Connect a live Studio session to arrange windows.');
-        if(a.action==='list')return {windows:live.read().windows??[]};
-        if(!live.follow())throw problem('VIEW_CONTROL','Operator retains view control.');
-        checkRevision(a.revision??expected);
-        const target=live.read().windows?.find(w=>w.id===a.id);
-        if(!target)throw problem('INVALID_ARGUMENT','Choose an open window ID from of_live.','id');
-        if(target.group==='tab')check('run');
-        if(target.group==='view'){
-          if(a.action!=='activate'||a.side)throw problem('INVALID_ARGUMENT','Activate a named view, or use of_view to edit its camera.','action');
+        if(a.action!=='list'){
+          if(!live.follow())throw problem('VIEW_CONTROL','Operator retains view control.');
+          checkRevision(a.revision??expected);
+        }
+        const windows=live.read().windows??[],target=windowTarget(a,windows);
+        if(a.action==='list')return {windows:a.id===undefined?windows:target?[target]:[]};
+        if(target?.group==='tab')check('run');
+        if(target?.group==='view'){
+          if(a.action!=='activate')throw problem('INVALID_ARGUMENT','Activate a named view, or use of_view to edit its camera.','action');
           if(!target.active)await execute('of_view',{window:target.kind,viewId:a.id.slice(5),revision:expected},signal,onProgress,onStarted);
           else live.windows(a,target);
         }else live.windows(a,target);

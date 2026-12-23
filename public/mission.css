@@ -19,8 +19,8 @@ button[data-timeline] svg { width:16px; height:16px; fill:none; stroke:var(--gol
 }
 .film .header-clock svg { display:none }
 .sky-nav [data-projects] { border:0; padding:0; color:var(--gold) }
-.orbit-hud:has(#analysis-panel:not([hidden])) .orbit-identity { max-width:54vw }
-body:has(#timeline:not([hidden])) .orbit-hud:has(#analysis-panel:not([hidden])) .orbit-identity { visibility:hidden }
+.orbit-hud:has(#analysis-panel:not([hidden],[data-nss-out])) .orbit-identity { max-width:54vw }
+body:has(#timeline:not([hidden],[data-nss-out])) .orbit-hud:has(#analysis-panel:not([hidden],[data-nss-out])) .orbit-identity { visibility:hidden }
 #mission {
   --soft:#a3bad0; --deep:#061221; --pale:#ffdfa9;
   padding:0; width:min(900px,94vw); max-width:none; max-height:93dvh;
@@ -163,9 +163,9 @@ body:has(#timeline:not([hidden])) .orbit-hud:has(#analysis-panel:not([hidden])) 
   #mission .vehicle-presets button { padding:5px 8px }
   .vehicle-visual { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 52px; gap:6px }
   #mission .vehicle-visual select { padding-inline:5px }
-  body:has(#timeline:not([hidden])) .globe-mode #globe-legend,
-  body:has(#timeline:not([hidden])) .globe-mode #orbit-info { display:none }
-  body:has(#timeline:not([hidden])) .globe-mode #globe-selection button { min-height:28px; font-size:9px }
+  body:has(#timeline:not([hidden],[data-nss-out])) .globe-mode #globe-legend,
+  body:has(#timeline:not([hidden],[data-nss-out])) .globe-mode #orbit-info { display:none }
+  body:has(#timeline:not([hidden],[data-nss-out])) .globe-mode #globe-selection button { min-height:28px; font-size:9px }
 }
 @media (max-width:1080px) {
   .orbit-hud button.orbit-clock { font-size:9px; letter-spacing:.03em; gap:7px }

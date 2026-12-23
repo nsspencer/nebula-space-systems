@@ -12,7 +12,7 @@ import {commands} from './studio-actions.mjs';
 import {reviewCommands} from './script-editor.mjs';
 import {recordedEdit} from './script-program.mjs';
 import {propertyEditor} from './studio-properties.mjs';
-import {layout} from './studio-layout.mjs';
+import {layout,windowRect,verifyWindowRect} from './studio-layout.mjs';
 import {cameras} from './studio-camera.mjs';
 import {captureWorkspace,restoreWorkspace} from './workspace-view.mjs';
 
@@ -40,6 +40,17 @@ export function createDesk(api){
   });
   statusSize.observe(statusHost);
   minimized.setAttribute('aria-label','Minimized tools');
+  // Hidden windows keep their live controls and any unsaved form state. A
+  // single recovery button avoids leaving one title chip per hidden window.
+  const hidden=new Map();
+  let reveal;
+  function rememberHidden(key,show){
+    if(show)hidden.set(key,show);else hidden.delete(key);
+    if(!hidden.size){reveal?.remove();reveal=null;return;}
+    reveal??=btn(minimized,'',()=>{for(const restore of [...hidden.values()])restore();},'sd-reveal-hidden');
+    reveal.textContent='Show hidden ('+hidden.size+')';
+    reveal.title='Show hidden results and tools';
+  }
   let beam,fields;
   const pins=new Map();
   function overlay(){
@@ -119,6 +130,7 @@ export function createDesk(api){
   }
   function raise(w){
     windows.delete(w.id);windows.set(w.id,w);
+    if(hidden.has(w.shell))rememberHidden(w.shell);
     w.shell.hidden=false;w.tab?.remove();w.tab=null;
     let z=20;for(const pane of windows.values())pane.shell.style.zIndex=++z;
   }
@@ -126,37 +138,75 @@ export function createDesk(api){
     const old=windows.get(id),opener=old?.opener??document.activeElement;
     old?.dispose?.();
     old?.tab?.remove();
+    if(old)rememberHidden(old.shell);
     const shell=old?.shell??el(root,'section','','sd-pane '+size);
     shell.id='sd-'+id;shell.setAttribute('role','dialog');shell.setAttribute('aria-label',title);
     shell.replaceChildren();shell.tabIndex=-1;
     const head=el(shell,'div','','sd-head');
-    el(head,'strong',title).title=title;
+    const label=el(head,'strong',title);
+    label.title=title+' · Drag or use arrow keys to move. Double-click or press Enter to maximize or restore.';
     const dock=btn(head,'Dock',()=>panels.setSide(w,shell.classList.contains('docked')?'float':'right'));
     dock.textContent=shell.classList.contains('docked')?'Float':'Dock';
     const placement=el(head,'select','','sd-placement');
     placement.setAttribute('aria-label','Position '+title);
-    for(const [key,label] of Object.entries({float:'Floating',left:'Left',right:'Right',bottom:'Bottom',fill:'Maximize',tile:'Tile tools'}))
+    for(const [key,label] of Object.entries({float:'Floating',left:'Left',right:'Right',bottom:'Bottom',fill:'Maximize',reduce:'Restore size',tile:'Tile tools',hide:'Hide',reset:'Reset position'}))
       placement.add(new Option(label,key));
+    placement.title='Position, maximize or hide this window';
     placement.value=shell.dataset.side||'float';
-    placement.onchange=()=>{panels.setSide(w,placement.value);placement.value=shell.dataset.side;};
+    placement.querySelector('[value=reduce]').disabled=placement.value!=='fill';
+    placement.onchange=()=>{
+      const value=placement.value;
+      if(value==='tile')panels.tile();
+      else if(['left','right','bottom','fill'].includes(value))arrange({action:'dock',side:value});
+      else arrange({action:value});
+      placement.value=shell.dataset.side;
+    };
     if(!['guide','palette','help'].includes(id))btn(head,'?',()=>ctx.guide(id),'sd-context-help').setAttribute('aria-label','Help for '+title);
     function minimize(){
-      if(windows.get(id)!==w||shell.hidden)return;
+      if(windows.get(id)!==w||w.tab)return;
+      rememberHidden(shell);
       panels.capture(w);shell.hidden=true;panels.flow();
-      w.tab=btn(minimized,title,()=>{raise(w);panels.flow();shell.focus();});
+      w.tab=btn(minimized,title,()=>activate());
       w.tab.focus();
+    }
+    function activate(target){
+      if(windows.get(id)!==w)return;
+      raise(w);panels.flow();
+      if(shell.dataset.side==='float'&&shell.style.left)panels.move(shell,shell.offsetLeft,shell.offsetTop);
+      (w.lastFocus?.isConnected?w.lastFocus:shell).focus({preventScroll:true});
+      if(typeof target==='string'||Array.isArray(target))w.showTarget?.(target);
+    }
+    function arrange({action,rect,side}){
+      if(windows.get(id)!==w)throw Error('This tool has closed.');
+      if(action==='hide'){
+        panels.capture(w);w.tab?.remove();w.tab=null;shell.hidden=true;panels.flow();
+        rememberHidden(shell,activate);reveal.focus();
+        return;
+      }
+      if(action==='minimize'||action==='fold')return minimize();
+      if(action==='move'||rect!==undefined)verifyWindowRect(rect);
+      const wasHidden=shell.hidden;
+      if(action==='dock'&&!['left','right','bottom','fill'].includes(side??'right'))
+        throw Error('Dock a tool left, right, bottom or fill.');
+      if(!['activate','restore','show','float','move','reset','dock','expand','reduce'].includes(action))
+        throw Error('Choose a tool action. Close editors in Studio.');
+      activate();
+      if(action==='move'||action==='float')panels.setSide(w,'float',rect);
+      else if(action==='reset')panels.setSide(w,'float');
+      else if(action==='dock'||action==='expand')panels.setSide(w,action==='expand'?'fill':side??'right');
+      else if(action==='reduce'||(action==='restore'&&!wasHidden))panels.reduce(w);
     }
     btn(head,'−',minimize).setAttribute('aria-label','Minimize '+title);
     function close(){
       if(windows.get(id)!==w)return;
       w.dispose?.();
-      panels.capture(w);windows.delete(id);shell.remove();w.tab?.remove();panels.flow();
+      panels.capture(w);windows.delete(id);shell.remove();w.tab?.remove();rememberHidden(shell);panels.flow();
       if(opener?.isConnected)opener.focus({preventScroll:true});
     }
     btn(head,'×',close).setAttribute('aria-label','Close '+title);
     const body=el(shell,'div','','sd-body');
     const notice=el(shell,'div','','sd-notice');notice.setAttribute('role','status');
-    const w={id,shell,close,minimize,body,opener,notice,subject:api.selected,context:currentContext()};raise(w);shell.onpointerdown=()=>raise(w);
+    const w={id,shell,close,minimize,activate,arrange,body,opener,notice,subject:api.selected,context:currentContext()};raise(w);shell.onpointerdown=()=>raise(w);
     shell.onfocusin=e=>{
       if(body.contains(e.target))w.lastFocus=e.target;
       if(!shell.hidden&&[...windows.values()].at(-1)!==w)raise(w);
@@ -164,16 +214,24 @@ export function createDesk(api){
     if(!old)panels.align(w);
     if(shell.classList.contains('docked'))panels.flow();
     shell.onpointerup=()=>{if(shell.style.width&&!shell.classList.contains('docked'))ctx.mark();};
+    function unpin(){
+      if(shell.dataset.side==='float'&&shell.classList.contains('sd-placed'))return;
+      panels.setSide(w,'float',windowRect(shell));
+    }
+    const toggleFill=()=>arrange({action:shell.dataset.side==='fill'?'reduce':'expand'});
+    head.ondblclick=e=>{if(!e.target.closest('button,select'))toggleFill();};
+    panels.moveKeys(label,shell,unpin,toggleFill);
     let offset;
     head.onpointerdown=e=>{
-      if(e.target.closest('button,select')||shell.classList.contains('docked'))return;
+      if(e.button!==0||e.target.closest('button,select'))return;
       const box=shell.getBoundingClientRect();
-      offset=[e.clientX-box.left,e.clientY-box.top];head.setPointerCapture(e.pointerId);
+      offset=[e.clientX-box.left,e.clientY-box.top,e.clientX,e.clientY];head.setPointerCapture(e.pointerId);
     };
     head.onpointermove=e=>{
       if(!head.hasPointerCapture(e.pointerId))return;
-      shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,e.clientX-offset[0]))+'px';
-      shell.style.top=Math.max(0,Math.min(innerHeight-45,e.clientY-offset[1]))+'px';
+      if(Math.hypot(e.clientX-offset[2],e.clientY-offset[3])<4&&!offset.moved)return;
+      unpin();offset.moved=true;
+      panels.move(shell,e.clientX-offset[0],e.clientY-offset[1]);
     };
     head.onpointerup=e=>{if(head.hasPointerCapture(e.pointerId)&&shell.style.left)ctx.mark();};
     shell.focus({preventScroll:true});return w;
@@ -196,7 +254,7 @@ export function createDesk(api){
     }
   }
   const ctx=Object.create(api);
-  Object.assign(ctx,{compute,windowFor,notice,statusHost,
+  Object.assign(ctx,{compute,windowFor,notice,statusHost,rememberHidden,
     reviewEdit(next,title){
       const edit=recordedEdit(ctx.snapshot(),next);
       if(!edit)throw Error('Change a setting before reviewing the script.');
@@ -214,15 +272,17 @@ export function createDesk(api){
     multiple:()=>[...multiple],
     openTools:()=>[...windows.values()].reverse().map(w=>({
       id:w.id,title:w.shell.getAttribute('aria-label'),minimized:w.shell.hidden,
+      badge:hidden.has(w.shell)?'Hidden':undefined,
       side:w.shell.dataset.side||'float',minimize:w.minimize,
+      get layout(){
+        const side=w.shell.dataset.side||'float';
+        const rect=!w.shell.hidden&&windowRect(w.shell);
+        return {side,visible:!w.shell.hidden,hidden:hidden.has(w.shell),folded:!!w.tab,expanded:side==='fill',
+          floating:side==='float',...(rect&&{rect})};
+      },
       place:side=>panels.setSide(w,side),
       sameContext:w.subject===api.selected&&w.context===currentContext(),
-      activate(target){
-        if(windows.get(w.id)!==w)return;
-        raise(w);panels.flow();
-        (w.lastFocus?.isConnected?w.lastFocus:w.shell).focus({preventScroll:true});
-        if(typeof target==='string'||Array.isArray(target))w.showTarget?.(target);
-      }
+      activate:w.activate,arrange:w.arrange
     })),
     fieldLayer(l){fields=l;overlay();},
     reportLayer(l){reportLayer=l;overlay();},

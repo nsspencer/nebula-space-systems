@@ -261,12 +261,14 @@ export function createStudio(api) {
     subscribe(listener){liveListener=listener;return ()=>{if(liveListener===listener)liveListener=null}},
     read:()=>missionOpen()?{selected,time:time(),camera:flight().camera,layers:activeWindow(p).layers,windowId:p.workspace.activeView,
       windows:[
+        ...api.panels.list(),
         ...p.workspace.views.map(v=>({id:'view:'+v.id,title:v.name,group:'view',kind:v.camera.view==='map'?'2d':'3d',
           active:v.id===p.workspace.activeView,visible:v.id===p.workspace.activeView&&!get('plot').matches('.tall:not(.sd-detached)')})),
         ...desk.docs.windows().map((d,index)=>({...d,id:'tab:'+d.id,group:'tab',index})),
         ...desk.ctx.openTools().map(t=>({id:'tool:'+t.id,group:'tool',kind:'tool',title:t.title,
-          side:t.side,folded:t.minimized,visible:!t.minimized,floating:t.side==='float'}))
-      ]}:{},
+          ...t.layout}))
+      ]}:{windows:api.panels.list()},
+    panels:args=>api.panels.arrange(args),
     attachResult:entry=>desk.docs.attachResult(entry),
     revealViewer:()=>desk.docs.revealViewer(),
     tabs:args=>desk.docs.windows(args),
@@ -302,10 +304,11 @@ export function createStudio(api) {
       if(id&&!g.items.has(id))throw Error('Unknown Studio object. Inspect the object list first.');
       desk.docs.revealViewer();
       if(id)pick(id);
+      api.panels.show(properties?'panel:inspector':'panel:objects');
       toggle(properties?'inspect':'tree',true);
     },
     seek,clock:()=>time(),
-    timeline(){desk.time.update({...desk.time.save(),visible:true})},
+    timeline(){api.panels.show('panel:timeline');desk.time.update({...desk.time.save(),visible:true})},
     coverage:coverageData
   };
   async function showAutomation(){
@@ -471,7 +474,7 @@ export function createStudio(api) {
   const layer=l=>flight().setAnalysisLayer(l);
   function mark(){dirty=true;get('save').textContent='Save •';recovery.model();operatorChange('workspace',true)}
   const desk=createDesk({root,el,btn,input,select,get,say,pick,seek,layer,run,toggle,time,builder,mark,commit,ui,snapshot,form,flight,recovery,
-    updateRecording,
+    updateRecording,interfacePanels:api.panels,
     newProject,openProject,save,close,trade,consoleView,showAutomation,coverageData,demo,signalView,
     async designStudy(fields,controller){
       const ctx=desk.ctx,project=ctx.project;
@@ -494,6 +497,13 @@ export function createStudio(api) {
     },
     setRate:setPlaybackRate,rate:playbackRate,insert:ui.insert,apply:(lab,id)=>editLab(lab,id,false),
     get project(){return p;},get graph(){return g;},get selected(){return selected;}});
+  api.panels.attach({root,toggle,changed:()=>operatorChange('layout'),recoverable(){
+    const items=desk.ctx.openTools().filter(t=>t.layout?.hidden||t.layout?.folded)
+      .map(t=>({title:t.title,restore:()=>t.activate()}));
+    const tab=desk.docs.windows().find(t=>t.active&&(t.hidden||t.folded));
+    if(tab)items.push({title:'Results · '+tab.title,restore:()=>desk.docs.windows({action:'activate',id:tab.id})});
+    return items;
+  }});
   setPublisher(()=>{
     if(!p||root.hidden||root.classList.contains('starting'))return;
     const graph=g;
@@ -509,7 +519,12 @@ export function createStudio(api) {
     };
   });
   get('status').addEventListener('studio-error',e=>desk.notice(e.detail,true));
-  new ResizeObserver(([e])=>document.documentElement.style.setProperty('--sd-footer',(e.contentRect.height+32)+'px')).observe(root.querySelector('footer'));
+  const footer=root.querySelector('footer');
+  function measureFooter(){
+    document.documentElement.style.setProperty('--sd-footer',footer.hasAttribute('data-nss-out')?'0px':(footer.clientHeight+20)+'px');
+  }
+  new ResizeObserver(measureFooter).observe(footer);
+  new MutationObserver(measureFooter).observe(footer,{attributes:true,attributeFilter:['data-nss-out']});
   function seek(t){setPlaybackRate(0,t);sync();}
   function sync() {
     if(root.hidden||!p||root.classList.contains('starting'))return;

@@ -5,10 +5,20 @@ import {atlanticExample} from '../public/studio-script.mjs';
 import {registry} from '../public/studio-registry.mjs';
 import {analysisDraft,publishAnalysis} from '../public/studio-fields.mjs';
 import {newEngine,buildGraph} from '../public/lab-engine.mjs';
-import {normalizeLayout} from '../public/studio-layout.mjs';
+import {normalizeLayout,verifyWindowRect,windowRect} from '../public/studio-layout.mjs';
 import {readLayout,layoutFile,templateFile,instantiate} from '../public/studio-workspace.mjs';
 const p=await atlanticExample(),r=registry(p);
 const layout={tree:true,inspector:false,tools:[{id:'reports',side:'left'},{id:'explore',side:'float',rect:[0,.2,.4,.6]}],pinned:['reports']};
+test('Tool and result placement reports visible bounds and rejects out-of-range rectangles',()=>{
+  for(const invalid of [null,[.1,.2,.3],[1,0,1,1],[0,0,-1,1],[0,0,0,1],[0,0,1,Infinity],[0,.4,1,.7]])
+    assert.throws(()=>verifyWindowRect(invalid));
+  const node={getBoundingClientRect:()=>({left:-40,top:80,width:540,height:980})};
+  const rect=windowRect(node,1000,800);
+  assert.deepEqual(verifyWindowRect(rect),[0,.1,.5,.9]);
+  assert.equal(windowRect({getBoundingClientRect:()=>({width:0,height:0})},1000,800),undefined);
+  const docked={...layout,detached:true,resultSide:'right'};
+  assert.deepEqual(readLayout(layoutFile('Results',docked)),{name:'Results',layout:docked});
+});
 test('Portable layouts store only placement and reject invalid imported sizes, sides and IDs',()=>{
   const file=layoutFile(' Team ',{...layout,private:p.targets});
   assert.deepEqual(readLayout(file),{name:'Team',layout});

@@ -1,16 +1,16 @@
 /* One instrument shared across all projections. Its space is reserved
    only while open, keeping the wall-display layout unchanged. */
-body:has(#timeline:not([hidden])) {
+body:has(#timeline:not([hidden],[data-nss-out])) {
   --timeline-inset: max(13px,env(safe-area-inset-bottom));
   --timeline-space: calc(139px + var(--timeline-inset));
 }
-body:has(#timeline:not([hidden])) .plate { padding-bottom:var(--timeline-space) }
-body:has(#timeline:not([hidden])) .orbit-hud { padding-bottom:var(--timeline-space) }
-body:has(#timeline:not([hidden])) #analysis-panel {
+body:has(#timeline:not([hidden],[data-nss-out])) .plate { padding-bottom:var(--timeline-space) }
+body:has(#timeline:not([hidden],[data-nss-out])) .orbit-hud { padding-bottom:var(--timeline-space) }
+body:has(#timeline:not([hidden],[data-nss-out])) #analysis-panel {
   top:calc((100dvh - var(--timeline-space) + 60px) / 2);
   max-height:calc(100dvh - var(--timeline-space) - 82px)
 }
-body:has(#timeline:not([hidden])) #orbit-map.expanded {
+body:has(#timeline:not([hidden],[data-nss-out])) #orbit-map.expanded {
   width:min(92vw,calc(130dvh - 185px),1200px);
   top:calc(48% - 55px)
 }
@@ -109,12 +109,12 @@ body:has(.orbit-view:not([hidden]):is(.clear-view,.picking)) #timeline { display
 #timeline #timeline-form [type=submit] { background:#ffd49c; color:#0a192a; padding:0 13px }
 #timeline-error:not(:empty) { color:#ffb3a1; flex-basis:100% }
 @media (min-width:821px) and (max-height:900px) {
-  body:has(#timeline:not([hidden])) .globe-mode .orbit-bottom { padding-inline:90px 120px }
-  body:has(#timeline:not([hidden])) .orbit-identity h1 { font-size:clamp(26px,3vw,44px) }
+  body:has(#timeline:not([hidden],[data-nss-out])) .globe-mode .orbit-bottom { padding-inline:90px 120px }
+  body:has(#timeline:not([hidden],[data-nss-out])) .orbit-identity h1 { font-size:clamp(26px,3vw,44px) }
 }
 @media (max-width:820px), (max-height:560px) {
-  body:has(#timeline:not([hidden])) { --timeline-space:calc(158px + var(--timeline-inset)) }
-  body:has(#timeline:not([hidden])) #analysis-panel {
+  body:has(#timeline:not([hidden],[data-nss-out])) { --timeline-space:calc(158px + var(--timeline-inset)) }
+  body:has(#timeline:not([hidden],[data-nss-out])) #analysis-panel {
     top:65px; max-height:calc(100dvh - var(--timeline-space) - 69px);
   }
   #timeline { padding:8px 11px 11px }
@@ -142,8 +142,8 @@ body:has(.orbit-view:not([hidden]):is(.clear-view,.picking)) #timeline { display
   #timeline #timeline-form input { font-size:16px }
 }
 @media (max-height:560px) {
-  body:has(#timeline:not([hidden])) .orbit-bottom { visibility:hidden }
-  body:has(#timeline:not([hidden])) #analysis-panel {
+  body:has(#timeline:not([hidden],[data-nss-out])) .orbit-bottom { visibility:hidden }
+  body:has(#timeline:not([hidden],[data-nss-out])) #analysis-panel {
     top:10px; max-height:calc(100dvh - var(--timeline-space) - 15px);
   }
 }

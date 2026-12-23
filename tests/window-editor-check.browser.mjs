@@ -20,6 +20,26 @@ try{
   assert.ok((await tool('fold')).folded);
   assert.ok((await tool('restore')).visible);
   assert.ok((await tool('float')).floating);
+  const messages=page.locator('#sd-messages');
+  const rect=[.12,.15,.4,.45];
+  function near(actual,expected){
+    assert.ok(actual?.every((x,i)=>Math.abs(x-expected[i])<.01),JSON.stringify({actual,expected}));
+  }
+  near((await tool('move',{rect})).rect,rect);
+  assert.ok((await tool('expand')).expanded);
+  near((await tool('reduce')).rect,rect);
+  assert.ok((await tool('hide')).hidden);
+  await messages.waitFor({state:'hidden'});
+  await page.locator('.sd-reveal-hidden').click();
+  await messages.waitFor();
+  near((await tool('list')).rect,rect);
+  await messages.locator('.sd-placement').selectOption('hide');
+  assert.ok((await tool('list')).hidden);
+  assert.ok((await tool('show')).visible);
+  const left=(await messages.boundingBox()).x;
+  await messages.locator('.sd-head strong').press('Shift+ArrowRight');
+  assert.ok((await messages.boundingBox()).x>left+30);
+  await tool('reset');
   assert.equal((await client.call('of_windows',{action:'close',id})).error.code,'INVALID_ARGUMENT');
   await page.locator('#sd-messages [aria-label="Close Messages"]').click();
   assert.equal(await tool('list'),undefined);
@@ -32,6 +52,19 @@ try{
   await page.waitForFunction(c=>c.width<=8,canvas,{timeout:22000});
   await run('of_windows',{action:'activate',id:graph});
   await page.waitForFunction(c=>c.width>=300,canvas);
+  const chart=async(action,args={})=>(await run('of_windows',{action,id:graph,...args})).data.windows.find(w=>w.id===graph);
+  near((await chart('move',{rect})).rect,rect);
+  assert.ok((await chart('expand')).expanded);
+  near((await chart('reduce')).rect,rect);
+  assert.equal((await chart('dock',{side:'right'})).side,'right');
+  assert.ok((await chart('minimize')).folded);
+  assert.ok((await chart('restore')).visible);
+  await page.locator('.sd-result-position').selectOption('hide');
+  await page.locator('#st-plot').waitFor({state:'hidden'});
+  assert.ok((await chart('list')).hidden);
+  assert.ok((await chart('show')).visible);
+  assert.equal((await chart('reset')).side,'bottom');
+  await page.waitForFunction(c=>c.width>=300,canvas);
   assert.equal(await canvas.evaluate(async c=>(await import('/vendor/echarts/echarts.esm.min.js')).getInstanceByDom(c).getOption().dataZoom[0].start),12);
-  assert.deepEqual(errors,[]);console.log('Dock, minimize, restore, float, protect editor, hidden canvas release and zoom recovery passed.');
+  assert.deepEqual(errors,[]);console.log('Editor and results placement, maximize, hide, shelf recovery, keyboard movement, hidden canvas release and zoom recovery passed.');
 }finally{await close()}

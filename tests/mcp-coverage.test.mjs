@@ -109,6 +109,7 @@ test('each Studio menu entry has a reviewed MCP route or a documented UI boundar
     'of_view.window.objects':'browser','of_view.window.properties':'inspector',
     'of_view.window.3d':'globe','of_view.window.2d':'map',
     'of_windows.action.activate':'next','of_windows.action.compare':'tile','of_windows.action.float':'float',
+    'of_windows.action.dock':'panelLayout',
     'of_coverage.mode.run':'coverage','of_estimate.mode.run':'estimation','of_lunar.mode.run':'lunar',
     'of_schedule.mode.run':'schedule','of_precision.mode.sampling':'precision',
     'of_engineering.mode.run':'engineering','of_controls.mode.validation':'validation','of_compute.mode.mixed':'compute',

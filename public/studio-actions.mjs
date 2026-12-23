@@ -303,6 +303,7 @@ export function commands(ctx){
   const dictionary={
     insertMenu:['Insert panel',ui.insert],analysisMenu:['Calculation library',ui.analysis],results:['Results',ui.results],
     customize:['Customize toolbar…',()=>shortcuts.edit()],
+    panelLayout:['Panel layout…',()=>ctx.interfacePanels.open(),'Alt+Shift+L'],
     recovery:['Recover drafts…',()=>ctx.recovery.show()],
     formula:['Custom formula…',()=>ctx.builder({op:'calculate',subject:ctx.selected})],
     new:['New / Open…',ctx.newProject],save:['Save',()=>ctx.save(),'Ctrl+S'],copy:['Save a copy',()=>ctx.save(true)],
@@ -317,9 +318,9 @@ export function commands(ctx){
     constellation:['Constellation…',async()=> (await import('./constellation-panel.mjs')).openConstellation(ctx)],
     child:['Insert child…',()=>insert('sensor')],
     point:['Ground location…',()=>ui.location()],group:['Group…',()=>ctx.form('group')],definition:['Coverage Definition…',()=>ui.coverage()],
-    browser:['Object Browser',()=>ctx.toggle('tree',root.classList.contains('hide-tree'))],
-    inspector:['Inspector',()=>ctx.toggle('inspect',root.classList.contains('hide-inspect'))],
-    timeline:['Timeline',()=>root.querySelector('#sd-toggle-time').click()],messages:['Messages',ctx.log],
+    browser:['Object Browser',()=>ctx.interfacePanels.show('panel:objects')||ctx.toggle('tree',root.classList.contains('hide-tree'))],
+    inspector:['Inspector',()=>ctx.interfacePanels.show('panel:inspector')||ctx.toggle('inspect',root.classList.contains('hide-inspect'))],
+    timeline:['Timeline',()=>ctx.interfacePanels.show('panel:timeline')||root.querySelector('#sd-toggle-time').click()],messages:['Messages',ctx.log],
     props:['Properties…',()=>properties(ctx.selected),'Alt+Enter'],scenario:['Scenario properties…',()=>properties(null)],
     rename:['Rename…',()=>properties(ctx.selected,'Basic'),'F2'],duplicate:['Duplicate…',duplicate],remove:['Delete…',remove,'Del'],
     users:['Show users…',users],focus:['Focus in window',()=>{pick(ctx.selected);get('focus')?.click();},'F'],
@@ -375,7 +376,7 @@ export function commands(ctx){
     templates:['Scenario templates…',async()=> (await import('./studio-workspace.mjs')).workspaceTools(ctx,'templates')],
     palette:['Find a command or object…',async()=> (await import('./studio-guide.mjs')).palette(ctx),'Ctrl+K'],
     guide:['Studio guide…',()=>guide()],
-    reset:['Reset layout',()=>{ctx.panels.reset();ctx.camera.reset();ctx.mark();}],
+    reset:['Reset layout',()=>{ctx.interfacePanels.reset();ctx.panels.reset();ctx.camera.reset();ctx.mark();}],
     shortcuts:['Help & shortcuts',help,'F1'],find:['Find object',()=>{ctx.toggle('tree',true);get('find').focus();},'Ctrl+F']
   };
   function objects(){
@@ -447,7 +448,7 @@ export function commands(ctx){
       ['Verification','precision','validation']],
     Selection:[],
     Utilities:[['Preferences','units','compute'],['Data & automation','connectAI','import','library','console']],
-    Window:[['Viewers','globe','map','settings','camera','compare','monitors'],['Arrange','workspaces','tileTools','tile','float','next','reset'],['Results','freeze','snapshots']],
+    Window:[['Viewers','globe','map','settings','camera','compare','monitors'],['Arrange','panelLayout','workspaces','tileTools','tile','float','next','reset'],['Results','freeze','snapshots']],
     Help:[['Studio','guide','palette','shortcuts']]
   };
   function show(sections,x,y,target,heading,wide=false,fromSelection=false){
@@ -510,7 +511,7 @@ export function commands(ctx){
               if(v.id!==activeView)ctx.ui.switchView(v.id).catch(e=>ctx.say(e.message,true));
             }
           }))],['Result tabs',...ctx.docs.windows().map(d=>({
-            title:d.title,badge:d.folded?'Folded':d.active?'Current':d.secondary?'Tiled':d.kind,
+            title:d.title,badge:d.hidden?'Hidden':d.folded?'Folded':d.active?'Current':d.secondary?'Tiled':d.kind,
             activate:()=>ctx.docs.windows({action:'activate',id:d.id})
           }))],['Open tools',...ctx.openTools()]);
         }

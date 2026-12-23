@@ -7,7 +7,7 @@ const nameOf=text=>{
   return text.trim();
 };
 const labelFor=p=>p.records.length+' spacecraft · '+p.targets.length+' locations · '+(p.lab?.nodes.length||0)+' calculations · '+new Date(p.epoch).toISOString().slice(0,10);
-const layoutText=l=>[l.tree!==false?'Objects':'',l.inspector!==false?'Inspector':'',l.timeline?'Timeline':'',l.detached?'Floating results':'Docked results',(l.tools?.length||0)+' tool positions'].filter(Boolean).join(' · ');
+const layoutText=l=>[l.tree!==false?'Objects':'',l.inspector!==false?'Inspector':'',l.timeline?'Timeline':'',l.resultSide?'Results docked '+l.resultSide:l.detached?'Floating results':'Docked results',(l.tools?.length||0)+' tool positions'].filter(Boolean).join(' · ');
 export function templateFile(project){
   const content=exportScenario(project,{includePrivate:true});
   return content;

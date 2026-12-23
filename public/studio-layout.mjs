@@ -1,5 +1,21 @@
+import {validRect} from './panel-layout.mjs';
 // Transfer only placement and sizing. Tool inputs, datasets and jobs stay in the scenario.
 const placements=['float','left','right','bottom','fill','tile'];
+// MCP and pointer controls share the same viewport-relative geometry. Hide
+// unmeasurable rectangles rather than reporting a misleading zero-sized box.
+export function windowRect(node,width=innerWidth,height=innerHeight){
+  const r=node.getBoundingClientRect();
+  if(!r.width||!r.height||!width||!height)return;
+  const fraction=n=>Math.max(0,Math.min(1,n));
+  const x=fraction(r.left/width),y=fraction(r.top/height);
+  const w=fraction((r.left+r.width)/width)-x,h=fraction((r.top+r.height)/height)-y;
+  if(w>0&&h>0)return [x,y,w,h];
+}
+export function verifyWindowRect(rect){
+  if(!validRect(rect))
+    throw Error('Use [x, y, width, height] fractions inside the viewport.');
+  return rect;
+}
 export function resizeKeys(handle,{arrows,min,max,position,change,reset,step=10}){
   handle.onkeydown=e=>{
     if(!arrows.includes(e.key)&&!['Home','End','Enter'].includes(e.key))return;
@@ -22,6 +38,7 @@ export function normalizeLayout(data={}){
     if(Number.isFinite(data[key]))next[key]=data[key];
   }
   for(const key of ['tree','inspector','detached','timeline'])if(typeof data[key]==='boolean')next[key]=data[key];
+  if(data.detached&&['left','right'].includes(data.resultSide))next.resultSide=data.resultSide;
   next.tools=tools.map(t=>{
     if(!t||!id(t.id)||used.has(t.id)||!placements.includes(t.side)||
        (t.rect!=null&&(!rect(t.rect)||t.rect.some(x=>x<0||x>1))))reject();
@@ -49,9 +66,27 @@ export function layout(ctx,windows){
   const portable=new Set(['workbench','reports','access','styles']);
   const ignore=id=>['workspaces','templates','palette','guide'].includes(id);
   const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
-  function boxFor(x,y,w,h){
-    w=clamp(w,285,innerWidth-14);h=clamp(h,190,innerHeight-42);
-    return {left:clamp(x,6,innerWidth-w-6)+'px',top:clamp(y,31,innerHeight-h-5)+'px',width:w+'px',height:h+'px'};
+  function boxFor(x,y,w,h,results=false){
+    const top=viewport()?31:6;
+    w=clamp(w,results?310:285,innerWidth-14);h=clamp(h,results?230:190,innerHeight-top-6);
+    return {left:clamp(x,6,innerWidth-w-6)+'px',top:clamp(y,top,innerHeight-h-5)+'px',width:w+'px',height:h+'px'};
+  }
+  const fromRect=(rect,results=false)=>boxFor(...rect.map((n,i)=>n*(i%2?innerHeight:innerWidth)),results);
+  function move(node,x,y){
+    node.style.left=clamp(x,4,innerWidth-node.offsetWidth-4)+'px';
+    node.style.top=clamp(y,4,innerHeight-node.offsetHeight-4)+'px';
+  }
+  function moveKeys(handle,node,detach,toggle){
+    handle.tabIndex=0;
+    handle.onkeydown=e=>{
+      if(e.target!==handle||e.altKey||e.ctrlKey||e.metaKey)return;
+      const n=e.shiftKey?40:10;
+      const delta={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,-n],ArrowDown:[0,n]}[e.key];
+      if(!delta&&!(toggle&&e.key==='Enter'))return;
+      e.preventDefault();e.stopPropagation();
+      if(!delta)return toggle();
+      detach();move(node,node.offsetLeft+delta[0],node.offsetTop+delta[1]);mark();
+    };
   }
   function capture(w){
     const {shell,id}=w;
@@ -69,11 +104,20 @@ export function layout(ctx,windows){
     shell.classList.toggle('docked',side!=='float');
     shell.querySelector('.sd-head button').textContent=side==='float'?'Dock':'Float';
     const choice=shell.querySelector('.sd-placement');
-    if(choice)choice.value=side;
-    if(viewport()&&side==='float'&&rect)Object.assign(shell.style,boxFor(...rect.map((n,i)=>n*(i%2?innerHeight:innerWidth))));
+    if(choice){
+      choice.value=side;
+      choice.querySelector('[value=reduce]').disabled=side!=='fill';
+    }
+    shell.classList.toggle('sd-placed',side==='float'&&!!rect);
+    if(side==='float'&&rect)Object.assign(shell.style,fromRect(rect));
   }
   function flow(){
-    if(!viewport())return;
+    if(!viewport()){
+      for(const {shell} of windows.values())if(shell.dataset.side!=='float'){
+        for(const k of ['left','top','width','height'])shell.style.removeProperty(k);
+      }
+      return;
+    }
     const groups=new Map();
     for(const w of windows.values()){
       const s=w.shell.dataset.side;
@@ -104,12 +148,23 @@ export function layout(ctx,windows){
       region('tile',7,top,width,height);
     }else region('tile',7+(groups.has('left')?side:0),top,center,height-bottom);
     region('left',7,top,side,height-bottom);region('right',7+width-side,top,side,height-bottom);
-    region('bottom',7,top+height-bottom,width,bottom);region('fill',7,top,width,height);
+    region('bottom',7,top+height-bottom,width,bottom);
+    for(const {shell} of groups.get('fill')??[])Object.assign(shell.style,boxFor(7,top,width-6,height-6));
   }
-  function setSide(w,side){
+  function setSide(w,side,rect){
     if(side==='tile')return tile();
+    if(!placements.includes(side))throw Error('Choose a tool position.');
+    if(side==='fill'&&w.shell.dataset.side!=='fill')
+      w.beforeFill={side:w.shell.dataset.side??'float',rect:windowRect(w.shell)};
+    else if(side!=='fill')delete w.beforeFill;
     if(!ignore(w.id))saved.delete(w.id);
-    place(w,side);flow();mark();
+    place(w,side,rect);flow();mark();
+  }
+  function reduce(w){
+    if(w.shell.dataset.side!=='fill')return;
+    const {side='float',rect}=w.beforeFill??{};
+    if(side==='tile'){place(w,side);flow();mark();return;}
+    setSide(w,side,rect);
   }
   function tile(){
     if(!viewport())return ctx.say('Tile tools is available on wider displays.');
@@ -128,21 +183,22 @@ export function layout(ctx,windows){
   window.addEventListener('resize',()=>{
     cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
       if(root.hidden)return;
-      if(state.detached&&plot.clientWidth){
+      if(state.resultSide)float(true,null,state.resultSide);
+      else if(state.detached&&plot.clientWidth&&!plot.classList.contains('sd-folded')){
         const b=plot.getBoundingClientRect();
-        Object.assign(plot.style,boxFor(b.x,b.y,b.width,b.height));
+        Object.assign(plot.style,boxFor(b.x,b.y,b.width,b.height,true));
       }
       for(const w of windows.values()){
         const b=w.shell.getBoundingClientRect();
-        if(viewport()&&w.shell.dataset.side==='float'&&!w.shell.hidden&&(w.shell.style.left||w.shell.style.width))
+        if(w.shell.dataset.side==='float'&&!w.shell.hidden&&(w.shell.style.left||w.shell.style.width))
           Object.assign(w.shell.style,boxFor(b.x,b.y,b.width,b.height));
       }
       flow();
     });
   });
   const dims={
-    left:{min:185,max:480,css:'--sd-tree',host:tree,edge:'right',value:x=>x-15},
-    right:{min:230,max:550,css:'--sd-info',host:info,edge:'left',value:x=>innerWidth-x-15},
+    left:{min:185,max:480,css:'--sd-tree',host:tree,edge:'right',value:x=>(root.hasAttribute('data-nss-swap')?innerWidth-x:x)-15},
+    right:{min:230,max:550,css:'--sd-info',host:info,edge:'left',value:x=>(root.hasAttribute('data-nss-swap')?x:innerWidth-x)-15},
     split:{min:18,max:82,css:'--sd-tile',host:stage,edge:'middle',value:x=>100*(x-stage.getBoundingClientRect().left)/stage.clientWidth},
     lanes:{min:35,max:350,css:'--sd-lanes',host:root.querySelector('.sd-timepane'),edge:'top',value:(_,y)=>innerHeight-y-43}
   };
@@ -184,13 +240,28 @@ export function layout(ctx,windows){
     resizeKeys(handle,{arrows:key==='lanes'?['ArrowDown','ArrowUp']:key==='right'?['ArrowRight','ArrowLeft']:['ArrowLeft','ArrowRight'],
       min:d.min,max:()=>maximum(key),position:()=>position(key),step:key==='split'?3:10,
       change:n=>{resize(key,n);mark();},reset:resetSize});
+    if(key==='left'||key==='right')handle.addEventListener('keydown',e=>{
+      if(!root.hasAttribute('data-nss-swap')||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();e.stopImmediatePropagation();
+      resize(key,position(key)+(e.key==='ArrowRight'?-1:1)*(key==='left'?10:-10));mark();
+    },true);
   }
-  function float(detached=!plot.classList.contains('sd-detached')){
+  function float(detached=!plot.classList.contains('sd-detached'),rect,side){
     plot.classList.toggle('sd-detached',detached);
     state.detached=detached;
+    delete state.resultSide;
+    delete plot.dataset.resultSide;
+    if(detached&&['left','right'].includes(side)){
+      state.resultSide=plot.dataset.resultSide=side;
+      const width=Math.min(innerWidth-12,Math.max(325,innerWidth*.44));
+      const top=viewport()?86:54;
+      Object.assign(plot.style,boxFor(side==='left'?7:innerWidth-width-7,top,width,innerHeight-top-48,true));
+    }else if(detached&&rect)Object.assign(plot.style,fromRect(rect,true));
     if(!detached)for(const name of ['width','height','left','top'])plot.style.removeProperty(name);
   }
   const handle=el(plot,'div','Results　·　Drag to move','sd-float-handle');plot.prepend(handle);
+  handle.title='Drag or move with arrow keys. Hold Shift for larger steps.';
+  moveKeys(handle,plot,()=>{if(state.resultSide)float(true);});
   ctx.btn(handle,'Dock',()=>{float(false);mark();});
   let drag;
   handle.onpointerdown=e=>{
@@ -199,8 +270,8 @@ export function layout(ctx,windows){
   };
   handle.onpointermove=e=>{
     if(!handle.hasPointerCapture(e.pointerId))return;
-    plot.style.left=Math.max(0,Math.min(innerWidth-plot.offsetWidth,e.clientX-drag[0]))+'px';
-    plot.style.top=Math.max(0,Math.min(innerHeight-60,e.clientY-drag[1]))+'px';
+    if(state.resultSide)float(true);
+    move(plot,e.clientX-drag[0],e.clientY-drag[1]);
   };
   handle.onpointerup=mark;
   function reset(){
@@ -216,8 +287,11 @@ export function layout(ctx,windows){
     for(const w of windows.values())capture(w);
     const pinned=[...windows.values()].filter(w=>portable.has(w.id)&&w.shell.classList.contains('docked')&&!w.shell.hidden).map(w=>w.id);
     const r=plot.getBoundingClientRect();
+    // Fold and hide keep the full floating size available for a saved layout.
+    const visible=r.width&&!plot.classList.contains('sd-folded');
+    const box=visible?[r.left,r.top,r.width,r.height]:['left','top','width','height'].map(k=>parseFloat(plot.style[k]));
     return {...state,pinned,tools:[...saved.values()].slice(-64),tree:!root.classList.contains('hide-tree'),inspector:!root.classList.contains('hide-inspect'),
-      ...(state.detached&&r.width?{box:[r.left,r.top,r.width,r.height]}:{})};
+      ...(state.detached&&box.every(Number.isFinite)&&box[2]>0&&box[3]>0?{box}:{})};
   }
   function restore(data,profile=false){
     float(false);state={};saved.clear();
@@ -236,10 +310,10 @@ export function layout(ctx,windows){
     }
     if(!data)return;
     if(data.detached){
-      float(true);
-      if(data.box?.length===4&&data.box.every(Number.isFinite)){
+      float(true,null,data.resultSide);
+      if(!data.resultSide&&data.box?.length===4&&data.box.every(Number.isFinite)){
         const [x,y,w,h]=data.box;
-        Object.assign(plot.style,boxFor(x,y,w,h));
+        Object.assign(plot.style,boxFor(x,y,w,h,true));
       }
     }
     if(viewport())queueMicrotask(()=>{
@@ -252,7 +326,7 @@ export function layout(ctx,windows){
       flow();
     });
   }
-  return {float,reset,save,restore,capture,setSide,align,flow,tile,
+  return {float,reset,save,restore,capture,setSide,align,flow,tile,move,moveKeys,reduce,
     profile:()=>({...save(),height:docs.save().height,timeline:root.querySelector('#sd-toggle-time')?.getAttribute('aria-pressed')==='true'})};
 }
 

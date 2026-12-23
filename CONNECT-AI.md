@@ -53,6 +53,8 @@ For a running scenario, ask the agent to inspect existing IDs first. A stale rev
 | Tool | Example inputs | Behavior |
 | --- | --- | --- |
 | `of_live` | `{"since":12}` | Read the mode, Follow, current selection, UTC milliseconds, camera, layers and recent events. Update the cursor using `sequence`. This is bounded history. Refresh `of_status` when there is a gap. |
+| `of_windows` | `{"action":"minimize","id":"panel:objects"}` | Free up space in the viewer. Use `restore` to bring the panel back. Read `of_live.windows` for all IDs and supported actions, including hidden panels. |
+| `of_windows` | `{"action":"move","id":"panel:inspector","rect":[0.6,0.15,0.35,0.7]}` | Place the inspector near the right edge. The four fractions give left, top, width and height relative to the viewport. See [layout controls](docs/agent-platform/MCP-COVERAGE.md#switching-windows-and-comparing-results). |
 | `of_view` | `{"window":"2d","objectId":"point:gs","timeSec":60}` | Focus a graph object one minute after scenario start. A satellite focus uses the propagation engine and requires Run. |
 | `of_view` | `{"window":"3d","latitudeDeg":12,"longitudeDeg":23,"zoom":1.5}` | Set a geographic camera. Use a positive zoom factor within Studio's saved camera range. |
 | `of_view` | `{"window":"dashboard","jobId":"…" }` | Present the completed current job. Table, plot, report and dashboard read bounded pages of the same results. Choose a series or click a timestamp to seek. Plots show sample order on the current page. A saved report ID can be passed as `resultId` to run it. |
