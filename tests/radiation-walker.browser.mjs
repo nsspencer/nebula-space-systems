@@ -17,7 +17,10 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await page.context().route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   const publishedAt=new Date().toISOString(),active={publishedAt,fetchedAt:publishedAt,elements:[]};
-  await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{active,full:active,labels:{objects:{},owners:{}},version:Date.now()}}));
+  // The published static catalog rejects empty snapshots. The imported
+  // Walker orbits are independent of this synthetic background object.
+  const row=['25544','ISS (TEST)',Date.now()-3600000,15.2,.002,51.5,40,0,0,0,0,0];
+  await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{active,full:{...active,elements:[row]},labels:{objects:{},owners:{}},version:Date.now()}}));
   await page.goto(origin+'/?mode=analysis&earthMemory=compact',{waitUntil:'domcontentloaded'});
   const l=s=>page.locator(s),panel=l('#sd-radiation');
   const [dialog]=await Promise.all([page.waitForEvent('filechooser'),l('#st-import').click()]);
