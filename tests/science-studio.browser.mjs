@@ -93,9 +93,9 @@ try{
     assert.deepEqual((await result.locator('table td').allTextContents()).map(Number),actual.map(x=>+x.toPrecision(10)));
     assert.match(await result.innerText(),/3 of 3 checks passed/);
     assert.equal(await consent.count(),0);
-    console.log('Live consent, pinned runtime, retain, MCP reopen, revocation and disconnected Studio preview passed');
   }else await localChecks(definition,tree);
   assert.deepEqual(errors,[]);
+  if(liveScience)console.log('Live consent, pinned runtime, retain, MCP reopen, revocation and disconnected Studio preview passed');
 } catch(e){
   console.error('Studio:',(await q('#st-status').textContent().catch(()=>'')),(await editor.allTextContents()).join('').slice(-500),errors.slice(0,4));
   if(!liveScience)await page.screenshot({path:'.orbital-cache/science-failure.jpg',quality:80});

@@ -81,3 +81,19 @@ node tests/science-disconnected.browser.mjs
 ```
 
 **Scope and limitations.** No deployment, charges, real production data changes or hardware stress tests. The browser checks used guarded Chromium. Third-party WebMCP host compatibility and other browser engines need separate verification. A Wasm cap and queue reservation cannot impose a hard limit on all browser memory. Local external Python runs with the user's OS privileges. Results-only strips coordinate vectors and provenance for privacy. Use a reviewed full project for reproducibility or explicit latitude, longitude and UTC columns for a shareable map. Workbench publication is a frozen snapshot. The optimizer selects among evaluated feasible cases. No global optimum or scientific validity is implied.
+
+### Production verification after release approval
+
+[GitHub Actions run 51464210787](https://github.com/nsspencer/nebula-space-systems/actions/runs/51464210787) published `23b3a8e` on 23 December 2026. Cloudflare reported that commit as the production deployment. The hosted editor, analysis session, static feed reader, sandbox document, package lock and MCP bridge matched the local Pages build byte for byte.
+
+The opt-in guarded browser check ran a synthetic study on [the live site](https://www.nebulaspacesystems.com/?mode=analysis&tool=agent). It compared the download and published checksum with the local bridge before starting a stdio MCP session. The test exercised denial before runtime downloads, explicit approval, calculation, retention, MCP reopen, disconnect, access revocation and GUI inspection. All 15 MCP replies passed schema checks. The three percentiles matched independent local NumPy on the 361 elevation samples with 0° maximum absolute discrepancy. The verified run peaked at 1,148.5 MiB private memory including the harness.
+
+The live viewer starts an independent cloud worker when applying a shared scenario. The test blocks background catalog updates and scan metadata probes for NASA and EUMETSAT so they cannot affect the synthetic study. Other unexpected external requests fail the test. No user profile, stored credentials or live mission data are required. This checks the stdio bridge and browser session directly. It does not use a third-party model.
+
+To repeat on Windows with the optional [schema validation cache](BRIDGE.md) installed, run the following in a fresh PowerShell session from a matching checkout.
+
+```powershell
+$env:NEBULA_VERIFY_SCHEMA='yes'
+$env:NEBULA_SCIENCE_LIVE='yes'
+node tests/science-studio.browser.mjs
+```

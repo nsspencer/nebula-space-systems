@@ -4,6 +4,17 @@ import {openAutomation} from '../agent-client.mjs';
 import {chromium} from 'playwright-core';
 import {launchOptions} from './live-navigation-fixture.mjs';
 import assert from 'node:assert/strict';
+
+// Applying a live scenario starts the Earth viewer. Its independent weather
+// worker asks EUMETSAT and NASA for available scan times on the public site.
+// Block those exact probes along with the optional catalog refresh. Anything
+// else off-site remains a test failure, even if the calculation succeeded.
+const scanWindow=/^\/wmts\/epsg4326\/best\/1\.0\.0\/(?:(?:GOES-(?:West|East)_ABI_GeoColor|Himawari_AHI_Band3_Red_Visible_1km)\/default\/1km|(?:GOES-(?:West|East)_ABI|Himawari_AHI)_Band13_Clean_Infrared\/default\/2km)\/all\/[0-9TZ:-]{20}--[0-9TZ:-]{20}\.xml$/;
+function backgroundProbe(u){
+  return u.href==='https://orbital-field-data.pages.dev/feeds/revision.json'||
+    u.href==='https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetCapabilities'||
+    u.origin==='https://gibs.earthdata.nasa.gov'&&!u.search&&scanWindow.test(u.pathname);
+}
 export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT_ONLY==='yes',liveScience=false}={}){
   if(liveScience)assert.equal(agentOnly,true,'Live science tests use the agent-only workspace');
   const app=liveScience?await (await import('./science-production.mjs')).productionBridge():
@@ -35,9 +46,7 @@ export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT
       const req=r.request(),u=new URL(req.url());
       if(u.origin==='http://127.0.0.1:'+bridge.port&&['POST','OPTIONS'].includes(req.method())&&
         ['/poll','/reply','/pair','/progress','/close'].includes(u.pathname))return r.continue();
-      // The hosted app can attempt an optional off-origin catalog refresh.
-      // Stay on the synthetic scenario and the site's own bundled catalog.
-      if(liveScience&&u.origin!==app.url&&req.method()==='GET'&&u.pathname.startsWith('/feeds/'))return r.abort();
+      if(liveScience&&req.method()==='GET'&&backgroundProbe(u))return r.abort();
       if(u.origin!==app.url||!['GET','HEAD'].includes(req.method())||u.pathname==='/api/studio-study'){
         errors.push(req.method()+' '+u.pathname);return r.abort();
       }
