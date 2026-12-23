@@ -22,6 +22,23 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
 }
 .brand { display:flex; align-items:center; gap:11px; color:#fff4e5; font:400 29px/1 var(--serif); white-space:nowrap; letter-spacing:-.02em }
 .orbit-hud .brand svg { width:35px; height:35px }
+.repo-link {
+  display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 9px; flex:none;
+  color:#cbdcec; font:11px var(--mono); text-decoration:none; white-space:nowrap; border-radius:6px
+}
+.repo-link svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round }
+.repo-link span { color:var(--gold) }
+.repo-link:hover, .repo-link:focus-visible { color:#fff; background:#9fdcf51c }
+.repo-link:focus-visible { outline:2px solid var(--gold); outline-offset:1px }
+.repo-link:not([href]), .mission-home .repo-link { display:none }
+@media (min-width:1150px) {
+  .globe-mode[data-phase="orbit"]:not(.clear-view) .mission-home .repo-link[href] {
+    display:inline-flex; pointer-events:auto; background-color:#06132291; border:1px solid #a6c9e13d
+  }
+  .globe-mode .mission-home .repo-link[href]:is(:hover,:focus-visible) { border-color:#e9bc8180; background-color:#102337 }
+}
+#orbit-sources .repo-link { margin-left:auto; margin-right:8px }
+@media (pointer:coarse) { .repo-link { min-height:44px } }
 .orbit-view:not(.globe-mode) .brand, .globe-mode #orbit-back,
 .clear-view :is(.workspace-nav,.brand) { display:none }
 .clear-view .orbit-clock { grid-column:2 }

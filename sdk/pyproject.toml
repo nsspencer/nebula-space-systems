@@ -1,13 +1,18 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "nebula-space-systems"
 version = "1.0.0"
 description = "Local MCP client for Nebula Space Systems"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/nsspencer/orbital-field"
 
 [tool.setuptools]
 packages = ["nebula"]

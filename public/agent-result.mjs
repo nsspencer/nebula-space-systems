@@ -3,23 +3,61 @@ import {caption,displayCell,mountPlot,geographicLayer} from './agent-render.mjs'
 import {visualValue} from './automation-reports.mjs';
 
 // Page immutable worker output in place. No export grant, full-table clone or solver rerun.
-export async function presentResult({job,page,mode,options={},at,seek,clock,guard}){
+export async function presentResult({job,page,mode,options={},at,seek,clock,guard,chartData,dismiss:onDismiss,arrange}){
   const box=document.createElement('aside');
   box.className='ai-result';
+  box.dataset.kind=mode;
   box.setAttribute('aria-label','Agent results');
   box.innerHTML='<header><strong></strong><button aria-label="Close agent results">×</button></header><nav><button>Previous</button><span></span><button>Next</button><select aria-label="Plot series"></select></nav><p></p><figure><canvas height="180"></canvas></figure><div><table></table></div>';
   const [dismiss,prev,next]=box.querySelectorAll('button');
   const q=s=>box.querySelector(s),chart=q('canvas'),select=q('select'),table=q('table');
   let offset=0,closed=false,serial=0,viewer,mapCanvas,mapStatus,paintMap,jump,manual=false;
-  let mounted,drawId=0;
-  const close=()=>{closed=true;mounted?.dispose();mounted=null;viewer?.destroy();viewer=null;box.remove()};
-  const chartWidth=Math.max(280,Math.min(553,innerWidth-64)),chartHeight=265;
+  let mounted,drawId=0,visible=false,frame,sleep,title;
+  let chartWidth=Math.max(280,Math.min(553,innerWidth-64)),chartHeight=chartData?Math.min(335,Math.max(245,innerHeight*.46)):265;
+  const figure=q('figure');
+  const resize=()=>{
+    cancelAnimationFrame(frame);
+    if(!visible||!mounted?.resize)return;
+    frame=requestAnimationFrame(()=>{
+      if(!visible||closed||!mounted?.resize||!figure.clientWidth)return;
+      const w=Math.max(300,figure.clientWidth),h=Math.max(205,figure.clientHeight);
+      if(w===chartWidth&&h===chartHeight)return;
+      mounted.resize(w,h);chartWidth=w;chartHeight=h;
+    });
+  };
+  const observer=new ResizeObserver(resize);
+  const show=on=>{
+    visible=on;
+    clearTimeout(sleep);
+    if(on){observer.observe(figure);resize();paintMap?.(clock())}
+    else{
+      observer.disconnect();
+      // Reclaim the high-DPI canvas backing store on inactive tabs without
+      // discarding ECharts' zoom range, legend selection or computed series.
+      sleep=setTimeout(()=>{
+        if(!closed&&!visible&&mounted?.resize){mounted.resize(4,4);chartWidth=chartHeight=4}
+      },15000);
+    }
+  };
+  const close=()=>{
+    closed=true;observer.disconnect();clearTimeout(sleep);cancelAnimationFrame(frame);
+    mounted?.dispose();mounted=null;viewer?.destroy();viewer=null;box.remove();
+  };
+  if(chartData&&mode==='plot')q('nav').hidden=true;
   if(options.map){
     mapCanvas=document.createElement('canvas');mapCanvas.className='ai-map';
     mapStatus=document.createElement('small');
     q('div').before(mapCanvas,mapStatus);
   }
-  dismiss.onclick=close;
+  dismiss.onclick=onDismiss;
+  const expand=document.createElement('button');
+  expand.textContent='Expand';
+  expand.onclick=()=>{
+    const content=box.closest('.sd-content');
+    if(content)arrange(content.classList.contains('tall')?'reduce':'expand');
+  };
+  dismiss.before(expand);
+  const expanded=new MutationObserver(()=>{expand.textContent=box.closest('.tall')?'Reduce':'Expand'});
   const cell=(tr,tag,label)=>{const c=document.createElement(tag);c.textContent=label;tr.append(c)};
   const count=options.count??120;
   const load=async start=>{
@@ -36,16 +74,17 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
     if(id!==serial||closed)return;
     const time=columns.get(model?.settings.time||info.time),utc=i=>time&&visualValue(rows[i],quality[i],time);
     let cursor=at??clock();
-    q('strong').textContent=(options.title??info.name??job.input.request?.id??job.type)+' · '+mode;
+    title=options.title?.trim()||options.chart?.title||info.name||job.input.request?.id||job.type;
+    q('strong').textContent=title+' · '+mode;
     q('nav span').textContent=rows.length?(start+1)+'–'+(start+rows.length)+' of '+total:'No samples';
     prev.disabled=!offset;next.disabled=after==null;
     const prior=select.value||options.column;
     const choices=[...columns.values()].filter(c=>c.id!==(options.x??info.time)&&['number','scalar'].includes(c.type));
     select.replaceChildren(...(options.series?[new Option('Selected series','')]:[]),...choices.map(c=>new Option(caption(c),c.id)));
     if(choices.some(c=>c.id===prior))select.value=prior;
-    select.hidden=mode==='table'||choices.length<2&&!options.series;
-    chart.hidden=mode==='table'||!choices.length;
-    q('div').hidden=mode==='plot'&&choices.length>0;
+    select.hidden=!!chartData||mode==='table'||choices.length<2&&!options.series;
+    chart.hidden=mode==='table'||!choices.length&&!chartData;
+    q('div').hidden=mode==='plot'&&(!!chartData||choices.length>0);
     table.replaceChildren();
     const head=table.createTHead().insertRow();fields.forEach(c=>cell(head,'th',caption(c)));
     const body=table.createTBody();
@@ -62,6 +101,21 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
     });
     const showError=e=>{q('p').textContent=e.message};
     async function draw(){
+      if(chartData){
+        if(mounted)return; // Paging the table must not reset zoom or resample the graph.
+        const {mountChart}=await import('./mcp-chart.mjs');
+        const plot=await mountChart(chart,chartWidth,chartHeight,chartData,()=>!closed&&id===serial,seek);
+        if(!plot||closed||id!==serial){plot?.dispose();return}
+        mounted=plot;resize();
+        const m=chartData.metadata,kind=m.type==='boxplot'?'Box and whisker':m.type;
+        const summary=kind[0].toUpperCase()+kind.slice(1)+' · All '+m.rows.toLocaleString()+' rows'+(m.missing?' · '+m.missing+' missing or excluded':'')+
+          (m.outliers!=null?' · '+m.outliers+(m.outliers===1?' outlier':' outliers'):'')+(m.excluded?.some(Boolean)?' · '+m.excluded.reduce((a,b)=>a+b,0)+' outside range':'');
+        if(mode==='plot'&&options.chart?.title){
+          q('strong').textContent=summary;q('strong').title=summary;q('p').hidden=true;
+        }else q('p').textContent=summary;
+        chart.setAttribute('aria-label',summary+' · '+m.series.join(', ')+(plot.timed?' · click a point to seek':''));
+        return;
+      }
       const renderId=++drawId;
       chart.onclick=null;
       mounted?.dispose();mounted=null;
@@ -80,7 +134,7 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
         chart.hidden=true;q('div').hidden=false;showError(e);return;
       }
       if(!plot||id!==serial||closed||renderId!==drawId){plot?.dispose();return}
-      mounted=plot;
+      mounted=plot;resize();
       chart.hidden=false;q('div').hidden=mode==='plot';
       const {low,high,x,px,start:lo,end:hi,series}=plot;
       const valid=series.reduce((n,s)=>n+s.valid,0);
@@ -132,7 +186,16 @@ export async function presentResult({job,page,mode,options={},at,seek,clock,guar
     prev.onclick=()=>move(Math.max(0,offset-count));next.onclick=()=>move(after);
   };
   try{
-    await load(options.offset??0);guard();document.body.append(box);at=null;
-    return {close,sync:t=>paintMap?.(t)};
+    await load(options.offset??0);guard();at=null;
+    return {title,element:box,close(){expanded.disconnect();close()},sync:t=>paintMap?.(t),
+      visible(on){
+        const content=box.closest('.sd-content');
+        expanded.disconnect();
+        if(on&&content){
+          expand.textContent=content.classList.contains('tall')?'Reduce':'Expand';
+          expanded.observe(content,{attributes:true,attributeFilter:['class']});
+        }
+        show(on);
+      }};
   }catch(e){close();throw e}
 }

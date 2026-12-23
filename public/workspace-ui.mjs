@@ -152,6 +152,9 @@ export function workspaceUI(ctx) {
     const side=el(launch,'div','','st-open');
     btn(main,'Connect AI',ctx.showAutomation).id='st-start-automation';
     btn(main,'Run workflow',ctx.showWorkflow).id='st-workflow-start';
+    // The disconnected packager strips external hrefs from the shell.
+    const repository=document.querySelector('.mission-home .repo-link[href]');
+    if(repository)main.append(repository.cloneNode(true));
     jump.setAttribute('aria-label','Scenario options');
     for(const [label,section] of [['New scenario',main],['Open & examples',side]]){
       section.tabIndex=-1;
@@ -786,5 +789,5 @@ export function workspaceUI(ctx) {
       },'remove-view');
     }
   }
-  return {start,scenario,home,insert,analysis,coverageList,results,properties,coverageProperties,outputProperties,tabs,views,editView,location,vehicle,catalog,coverage,outputForm};
+  return {start,scenario,home,insert,analysis,coverageList,results,properties,coverageProperties,outputProperties,tabs,views,switchView,editView,location,vehicle,catalog,coverage,outputForm};
 }

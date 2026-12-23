@@ -13,6 +13,7 @@ import {workflowInput} from './workflow-schema.mjs';
 import {transformSchema} from './report-transform-schema.mjs';
 import {contract} from './automation-contracts.mjs';
 import {renderFields,liveViewFields} from './agent-camera.mjs';
+import {plotSchema} from './plot-schema.mjs';
 import {reportMapSchema} from './report-map.mjs';
 import {queryFields,validationFields} from './automation-query.mjs';
 const string=description=>({type:'string',minLength:1,description});
@@ -28,15 +29,23 @@ function tool(name,scope,description,properties={},required=[]){
   tools.push({name,scope,description:'['+scope+'] '+description,inputSchema:{type:'object',properties,required,additionalProperties:false}});
 }
 tool('of_status','read','Start here. Session grants, local scenario, revision, jobs and workflow. All operations use version 1.');
-tool('of_live','read','Read the Studio collaboration mode, current operator selection, clock, camera, layers and activity since an optional event sequence. Refresh before editing.',{since:int(0,'Last activity sequence received')});
-tool('of_view','write','Present results in Studio when the operator follows you. Use objectId, a typed jobId for report/table/plot/dashboard, or coverage jobId. Choose a pane, series, X axis, columns, styles or page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
+tool('of_live','read','Read Studio mode, operator selection, clock, camera, layers, open windows and activity since an optional sequence. Use windows[].id with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
+tool('of_view','write','Present results when the operator follows you. Use objectId or typed jobId for report/table/plot/dashboard or coverage. Use chart for a complete job plot (see of_catalog section charts), or flat series for one page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
   ...liveViewFields,
   window:enumeration('objects','properties','timeline','2d','3d','coverage','report','table','plot','dashboard','dismiss'),
   objectId:string('Graph object ID'),jobId:job,resultId:string('Saved output ID'),timeSec:{type:'number',minimum:0},
   latitudeDeg:{type:'number',minimum:-90,maximum:90},longitudeDeg:{type:'number',minimum:-180,maximum:180},zoom:{type:'number',exclusiveMinimum:0},
   revision
 },['window']);
-tool('of_render','export','Requires run. Render the isolated mission as PNG, animated PNG or WebM. Combine globe, map, typed geographic overlays, multi-series XY or time plots and tables in a dashboard. Use preview with a finished single frame job or of_stream file for verified bytes. For vector plots use of_stream start with SVG.',renderFields,['mode']);
+tool('of_windows','write','Arrange Studio with Follow enabled. See of_live.windows for IDs. Activate Earth views, tools or result tabs. Compare two tabs, show one (single), move, close or rename a session tab. Float, dock or fold the results group or an editor. Editors cannot be closed remotely. Requires run for result tabs. Use of_view to add results.',{
+  action:enumeration('list','activate','compare','single','move','close','rename','float','dock','fold','restore','expand','reduce'),
+  id:string('Target window ID from of_live. Required except for list.'),
+  otherId:string('Second tab ID for compare.'),
+  index:int(0,'New zero-based tab position for move.'),
+  title:{...string('Session tab title for rename.'),maxLength:120},
+  side:{...enumeration('left','right','bottom','fill'),description:'Tool dock position. Default right.'},revision
+},['action']);
+tool('of_render','export','Requires run. Render the isolated mission as PNG, animated PNG or WebM. Combine globe, map, geographic overlays, charts and tables in a dashboard. For plots use projection plot, job and chart as in of_catalog section charts. Use preview for PNG, of_stream file for verified bytes or of_stream start for SVG.',renderFields,['mode']);
 tool('of_query','run','Summarize a typed job in the browser. Request exact percentiles or downsample to bucket extrema. Use of_transform first to filter, join, compare or group. Read of_results summary.stats.',queryFields,['job','column']);
 tool('of_orbit_check','run','Screen a vehicle for model bounds, finite states, WGS84 clearance and epoch age. Check energy and angular momentum conservation only for two-body coasts. Read of_results summary.checks. Repeat at shorter steps before interpreting extrema.',{
   vehicle:string('Scenario sat: ID'),start:utc,end:utc,estimate:{type:'boolean'},
@@ -53,7 +62,7 @@ tool('of_wait','run','Wait for a job with optional MCP progress. Returns the lat
   job,timeoutMs:{type:'integer',minimum:0,maximum:2147483647,description:'Milliseconds per wait. Default 15000. Repeat while running.'}
 },['job']);
 tool('of_catalog','read','Search schemas, executable examples, Workbench operations, live objects and study axes. Query text matches identifiers and labels.',{
-  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure','layers','guides'),
+  section:enumeration('commands','kinds','operations','units','objects','inputs','outputs','request','examples','tools','transform','extension','specialists','sources','bindings','studyConfig','map','figure','charts','layers','guides'),
   query:{type:'string'},id:string('Exact action, kind, operation, unit, tool name or object ID.'),
   detail:enumeration('summary','full'),...pagination},['section']);
 tool('of_new','write','Start an empty mission in the approved workspace. Replacing an existing live mission needs operator confirmation. Use a duration of at least 60000 ms.',{
@@ -158,6 +167,7 @@ tool('of_extension','run','Compile a data-only provider package in an isolated w
 const figureSchema={
   type:'object',description:'Options for the complete SVG plot. The source design supplies defaults.',
   properties:{
+    chart:plotSchema,
     name:{type:'string'},x:{type:'string',description:'Numeric horizontal field. Defaults to primary UTC or row index.'},
     overlay:{type:'boolean'},series:{type:'array',items:{type:'string'},minItems:1,uniqueItems:true},
     limits:{type:'array',items:{type:'number'},minItems:2,maxItems:2},

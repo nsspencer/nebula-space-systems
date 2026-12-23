@@ -28,6 +28,7 @@ These checks establish registry coverage and exercise representative workflows. 
 | Run a mission-specific solver | `of_coverage`, `of_rf`, `of_schedule`, `of_lunar`, `of_estimate`, `of_engineering` or `of_campaign` | For jobs with several tables, inspect the inventory before requesting a secondary table. |
 | Compare alternatives and check quality | `of_study`, `of_trades`, `of_compare`, `of_query`, `of_validate`, `of_precision`, `of_controls` or `of_orbit_check` | Confirm units, frame, provenance, sample spacing, missing data and whether each job is current. |
 | Condition and reuse data | `of_design` accepts typed datasets, live requests and jobs. Use `of_transform` for jobs. | Join increasing UTC series with an explicit alignment policy. Filter, derive, group, aggregate, sort and convert before publishing with `of_publish`. |
+| Create a numerical plot | `of_catalog` section `charts` | Choose a [full-table chart](PLOTTING.md), then use the same specification in Studio, a raster panel, or SVG. Check missing samples, histogram range and duplicate-category handling. |
 | Present a result | `of_view` for a followed session, `of_commands` action `configureWorkspace` for stored views | Inspect `of_catalog` sections `layers`, `map` and `figure` for settings. Use `of_reports` for report styles and frozen evidence. |
 | Export data or visuals | `of_export` for pages, properties or projects, `of_stream` for complete tables or SVG, `of_render` for rendered panels | Check format, page bounds and privacy. Use `of_arc` for OEM or CZML. For a download descriptor, read `of_transfer` in order and verify byte length and SHA-256 before dropping the transfer. |
 
@@ -64,4 +65,22 @@ Wait for each download job, then call `of_stream` with `mode:"file"` and its dow
 - Point results preserve the original `value`. Vector results also provide numeric `x`, `y` and `z`. Explanation trees mix data types and units, so the table includes `valueText` for display. Use a separate calculation for quantitative work. Query extrema carry a source revision and can feed a second transform. A series published from flagged cells retains gaps. An unavailable cell cannot become a constant.
 - Formula and workflow operations run within the supported expression language, browser resource limits and the session's grants. Arbitrary host code, operating-system access and automatic access to private files are outside this interface.
 - Save, copy, projects, templates, recovery and messages have session-specific equivalents. A recovery draft must be supplied explicitly. Existing private browser libraries and unrelated operator messages remain outside the session.
-- The operator controls pairing, return to Live, toolbar customization, keyboard shortcuts, help, the command palette, separate windows, and local document arrangement including next, tile, float and reset. The test tracks these as UI actions. Live view changes require the operator to enable follow mode.
+- The operator controls pairing, return to Live, toolbar customization, keyboard shortcuts, help, the command palette, opening external monitor windows, tiling all editors and resetting the workspace.
+
+## Switching windows and comparing results
+
+Open **Window** to jump to a saved Earth view, a result or an editor. **Tabs** searches the open results. Shift-click a second tab to compare it, or use **Tile** and choose by name. Drag tabs to reorder them. With a tab focused, use the arrow keys to switch, Alt+arrows to move and Delete to close. **Float** makes the result group movable inside Studio. **Fold** gives space back to the Earth viewer.
+
+Use `of_live` with read access to discover the current `windows`. With Live, Follow, write and run access, make these calls using real IDs from the response.
+
+| Tool | Example arguments | Result |
+| --- | --- | --- |
+| `of_view` | `{"window":"plot","jobId":"J","column":"watts","title":"Power"}` | Opens a new plot and returns its `tabId` (A). |
+| `of_view` | `{"window":"table","jobId":"J","placement":"compare","tabId":"A"}` | Opens a table (B) beside the plot. |
+| `of_windows` | `{"action":"single","id":"B"}` | Shows only the table, keeping the plot open. |
+| `of_windows` | `{"action":"move","id":"B","index":0}` | Moves B to the first tab. |
+| `of_windows` | `{"action":"compare","id":"A","otherId":"B"}` | Reopens the pair. Use `expand` and `reduce` on the primary tab to adjust its size. |
+
+Other actions include `list`, `activate`, `float`, `dock`, `fold`, `restore`, `rename` and `close`. Use the complete ID including its prefix. Only session tabs can be renamed or replaced with `of_view` placement `replace`. Agents can activate, minimize, restore, float or dock existing tools. Only a human can close an editor. Earth views support activation. Supply the raw workspace view ID to `of_view.viewId` for camera edits.
+
+Project results retain their order when saved. Session tabs reference jobs in memory. They close when the job is forgotten, its inputs become stale or the session disconnects. Export these results to retain them. The [browser exercise](../../tests/plot-mcp-cases.mjs) checks paging, selection, switching, comparison, replacement, cleanup and all eleven plot types.

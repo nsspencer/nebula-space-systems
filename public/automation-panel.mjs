@@ -142,7 +142,7 @@ export function createPairPanel({scenario,openProject,openReport,host}){
   };
   function fileControls(){
     const format=q('[data-file]').selectedOptions[0]?.dataset.format;
-    q('[data-preview-file]').hidden=!['png','apng','webm'].includes(format);
+    q('[data-preview-file]').hidden=!['png','apng','webm','svg'].includes(format);
     q('[data-preview-file]').textContent=format==='webm'?'Preview video':'Preview image';
     q('[data-preview-file]').disabled=q('[data-download-file]').disabled=reading;
   }
@@ -170,9 +170,9 @@ export function createPairPanel({scenario,openProject,openReport,host}){
       const data=await client.download(descriptor);
       if(!current())return;
       if(preview){
-        if(!['png','apng','webm'].includes(descriptor.kind))throw Error('Choose a PNG, animated PNG or WebM render.');
+        if(!['png','apng','webm','svg'].includes(descriptor.kind))throw Error('Choose a PNG, SVG, animated PNG or WebM render.');
         const video=descriptor.kind==='webm';
-        previewURL=URL.createObjectURL(data.slice(0,data.size,video?'video/webm':'image/png'));
+        previewURL=URL.createObjectURL(data.slice(0,data.size,video?'video/webm':descriptor.kind==='svg'?'image/svg+xml':'image/png'));
         const image=q(video?'[data-movie]':'[data-preview]');
         image.src=previewURL;image.hidden=false;
       }else{

@@ -15,6 +15,7 @@ import {buildGraph} from './lab-engine.mjs';
 import {dimensionPowers,unitInfo} from './unit-catalog.mjs';
 import {calculationDefaults} from './workspace-view.mjs';
 import {revisionKey} from './run-manifest.mjs';
+import {plotExamples,withChart} from './plot-schema.mjs';
 
 function work(data,signal,onUpdate){
   signal.throwIfAborted();
@@ -82,6 +83,7 @@ async function catalog(project,args){
       break;
     }
     case 'guides':rows=(await import('./agent-guides.mjs')).guides();break;
+    case 'charts':rows=plotExamples();break;
     case 'examples':{
       const {examples,exampleScenario}=commandCatalog();
       rows=examples.map(r=>({...r,scenario:{name:r.title,...exampleScenario}}));break;
@@ -146,6 +148,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     if(next){
       // Operator edits are a history boundary. Agent undo must never undo human work.
       project=validateScenario(next);revision=stamp(project);back.length=forward.length=0;
+      live?.refresh?.(current);
     }
     log('operator.'+kind,true);
   });
@@ -165,6 +168,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         dst.push(project);src.pop();
       }else if(!options.view){back.push(project);forward.length=0}
       project=applied?validateScenario(applied):checked;revision=stamp(project);
+      live?.refresh?.(current);
       return details(project);
     };
     if(!live)return finish();
@@ -312,6 +316,21 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     switch(name){
       case 'of_live':return {mode:live?.mode??'independent',follow:!!live?.follow(),...live?.read(),
         sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
+      case 'of_windows':{
+        if(!live?.windows)throw problem('VIEW_CONTROL','Connect a live Studio session to arrange windows.');
+        if(a.action==='list')return {windows:live.read().windows??[]};
+        if(!live.follow())throw problem('VIEW_CONTROL','Operator retains view control.');
+        checkRevision(a.revision??expected);
+        const target=live.read().windows?.find(w=>w.id===a.id);
+        if(!target)throw problem('INVALID_ARGUMENT','Choose an open window ID from of_live.','id');
+        if(target.group==='tab')check('run');
+        if(target.group==='view'){
+          if(a.action!=='activate'||a.side)throw problem('INVALID_ARGUMENT','Activate a named view, or use of_view to edit its camera.','action');
+          if(!target.active)await execute('of_view',{window:target.kind,viewId:a.id.slice(5),revision:expected},signal,onProgress,onStarted);
+          else live.windows(a,target);
+        }else live.windows(a,target);
+        return {windows:live.read().windows};
+      }
       case 'of_view':{
         if(!live||!live.follow())throw problem('VIEW_CONTROL','Operator retains view control.','','Request Follow agent in a live session.');
         checkRevision(a.revision??expected);
@@ -341,10 +360,19 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         const guard=()=>{signal.throwIfAborted();checkRevision(expected);if(paused||!live.follow())throw problem('VIEW_CONTROL','View control is paused.')};
         if(a.objectId?.startsWith('sat:')&&['2d','3d'].includes(a.window))check('run');
         guard();
-        const shown=await live.view(a,{job,guard,signal,
+        const view=report&&a.window!=='table'?withChart(a,job?.input.view?.chart):a;
+        let chartData;
+        if(view.chart){
+          if(!job||!report||a.window==='table')throw problem('INVALID_ARGUMENT','Choose a result job and plot, report or dashboard.','chart');
+          const {captureJob}=await import('./report-input.mjs');
+          chartData=await worker({type:'chart',source:captureJob(job,current(job)),chart:view.chart},signal,
+            p=>onProgress?.({progress:p.progress,total:1,message:'Preparing chart'}));
+          guard();
+        }
+        const shown=await live.view(view,{job,guard,signal,chartData,
           page:options=>{check('run');if(!current(job))throw problem('STALE','Inputs changed. Refresh this result.');return results(job,options)},
           publish:next=>publish(next,expected,signal,{workspace:true,selected:a.objectId,view:a.window!=='coverage'})});
-        return {window:a.window,...(job&&{jobId:job.id}),...shown};
+        return {window:a.window,...(job&&{jobId:job.id}),...(chartData&&{chart:chartData.metadata}),...shown};
       }
       case 'of_status':return {version:1,grants:[...scopes],scenario:{...details(project),time:live?.read().time??project.time},jobs:[...jobs.values()].map(describe),
         mode:live?.mode??'independent',
@@ -767,11 +795,12 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           return {mimeType:'image/png',base64:btoa(raw),width:owner.output.width,height:owner.output.height,revision:owner.revision,sha256:owner.artifact.sha256};
         }
         const {renderPlan,renderSources}=await import('./agent-camera.mjs');
-        const plots=renderSources(source,a,completed,current);
-        const plan=renderPlan(source,a,plots);
+        const args={...a,views:a.views?.map(v=>v.projection==='plot'&&v.job?withChart(v,completed(v.job).input.view?.chart):v)};
+        const plots=renderSources(source,args,completed,current);
+        const plan=renderPlan(source,args,plots);
         if(a.mode==='estimate')return plan;
         return begin('download',source,a,async job=>{
-          const {artifact}=await worker({type:'render',args:a,project:source,plots},job.controller.signal,
+          const {artifact}=await worker({type:'render',args,project:source,plots},job.controller.signal,
             p=>{job.progress=p.progress;job.completed=Math.round(plan.frames*p.progress)});
           job.artifact=artifact;
           return {kind:'download',source:source.id,...plan,total:plan.frames,pages:plan.frames,
@@ -802,8 +831,11 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
           const owner=completed(a.job);
           if(!owner.output?.table)throw problem('NO_TABLE','Select a completed typed result.','job');
           if(a.format==='svg'){
-            if(a.pageRows||a.pauseAfter)throw problem('INVALID_ARGUMENT','SVG uses two passes over complete source chunks. Omit pageRows and pauseAfter.','format');
-            const view={...owner.input.view,...a.figure};
+            if(a.pageRows||a.pauseAfter)throw problem('INVALID_ARGUMENT','SVG uses the complete source. Omit pageRows and pauseAfter.','format');
+            const saved=owner.input.view;
+            const override=withChart(a.figure??{},saved?.chart,true);
+            const view=override.chart?override:{...saved,...a.figure};
+            if(!override.chart)delete view.chart;
             const {captureJob}=await import('./report-input.mjs');
             const source=captureJob(owner,current(owner));
             return begin('download',owner.project,a,async job=>{
@@ -812,7 +844,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
               job.artifact=artifact;
               return {kind:'download',source:owner.id,format:'svg',total:owner.total,pages,figure:metadata,
                 revision:owner.revision,bytes:artifact.blob.size,sha256:artifact.sha256};
-            },{rows:owner.total,passes:2},{sources:[owner],revision:owner.revision,total:owner.total});
+            },{rows:owner.total,passes:view.chart?1:2},{sources:[owner],revision:owner.revision,total:owner.total});
           }
           cursor=downloadCursor(owner,a.format??'csv',a.pageRows??512,describe(owner));
         }
@@ -825,7 +857,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         const job=lookup(a.job);
         if(a.action==='forget'){
           if(job.state==='running')throw Error('Cancel or pause this job before forgetting it.');
-          jobs.delete(a.job);return {forgotten:a.job};
+          jobs.delete(a.job);live?.refresh?.(owner=>owner!==job);return {forgotten:a.job};
         }
         if(job.state==='paused'&&job.cursor&&a.action==='cancel'){delete job.cursor;job.state='cancelled'}
         if(job.state==='running'){

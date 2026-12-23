@@ -176,9 +176,12 @@ self.onmessage=async({data})=>{
     }else if(type==='render'){
       const {renderMission}=await import('./agent-render.mjs');
       result=await renderMission(data,lib,progress);
+    }else if(type==='chart'){
+      const {chartModel}=await import('./mcp-chart.mjs');
+      result=await chartModel(data.source,data.chart,{budgetBytes:compute.scratchMiB*1048576,progress});
     }else if(type==='figure'){
       const {renderFigure}=await import('./report-figure.mjs');
-      result=await renderFigure(data.source,data.view,progress);
+      result=await renderFigure(data.source,data.view,progress,compute.scratchMiB*1048576);
     }else if(type==='publishTable'){
       const {publishResultColumn}=await import('./result-channel.mjs');
       const {args:a,source,origin}=data,{table}=source;
@@ -339,6 +342,10 @@ self.onmessage=async({data})=>{
         return {total:out.total,chunks,table:{...out.table,id}};
       });
       result=await analyzeTables({sources,spec},msg=>self.postMessage({...msg,progress:.7+.3*msg.progress}));
+      if(data.definition.view?.chart){
+        const {validatePlot,withChart}=await import('./plot-schema.mjs');
+        validatePlot(result.table,withChart(data.definition.view,null,true).chart,'view.chart');
+      }
       if(data.definition.view?.map){
         const {resolveReportMap}=await import('./report-map.mjs');
         result.map=resolveReportMap(result.table.columns,data.definition.view.map);

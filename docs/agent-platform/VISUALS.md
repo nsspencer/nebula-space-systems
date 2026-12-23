@@ -1,5 +1,7 @@
 # Visual controls and exports through MCP
 
+For custom numerical charts over a whole job, start with [Plotting any typed table](PLOTTING.md). The flat `series` and `styles` examples below remain available for a quick page preview or a streaming line plot.
+
 ## Rendering choices
 
 Studio keeps its own map and globe engines, geographic overlays, coverage grids, labels and picking. A map and a numerical chart can share a dashboard and clock. Geographic image exports use the dedicated worker map and globe projections. They illustrate the requested scene and data layers and do not capture every live WebGL effect.

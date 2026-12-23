@@ -466,7 +466,7 @@ export function commands(ctx){
       if(section){group.setAttribute('aria-label',section);el(group,'small',section);}
       for(const key of keys){
         const tool=typeof key==='object'?key:null;
-        const [label,,shortcut]=tool?[tool.title,null,tool.minimized?'Minimized':'Open']:dictionary[key];
+        const [label,,shortcut]=tool?[tool.title,null,tool.badge??(tool.minimized?'Minimized':'Open')]:dictionary[key];
         const why=tool?'':reason(key);
         const suffix=(key==='undo'?changed:key==='redo'?undone:null)?.at(-1)?.label;
         const b=btn(group,label+(suffix?' · '+suffix:''),()=>{
@@ -500,8 +500,20 @@ export function commands(ctx){
       if(!popup.hidden&&opener===b)return dismiss();
       if(name==='Selection')contextMenu(box.left,box.bottom,b);
       else{
-        const tools=name==='Window'?ctx.openTools():[];
-        const sections=tools.length?[...groups,['Open tools',...tools]]:groups;
+        const sections=[...groups];
+        if(name==='Window'){
+          const {views,activeView}=ctx.project.workspace;
+          sections.push(['Earth windows',...views.map(v=>({
+            title:v.name,badge:v.id===activeView?'Current':v.camera.view==='map'?'2D':'3D',
+            activate:()=>{
+              ctx.docs.revealViewer();
+              if(v.id!==activeView)ctx.ui.switchView(v.id).catch(e=>ctx.say(e.message,true));
+            }
+          }))],['Result tabs',...ctx.docs.windows().map(d=>({
+            title:d.title,badge:d.folded?'Folded':d.active?'Current':d.secondary?'Tiled':d.kind,
+            activate:()=>ctx.docs.windows({action:'activate',id:d.id})
+          }))],['Open tools',...ctx.openTools()]);
+        }
         show(sections,box.left,box.bottom,b,name+'　/　'+(current()?.name??ctx.project.name),['Analysis','Insert','Window'].includes(name));
       }
     });
@@ -584,6 +596,9 @@ export function commands(ctx){
       e.preventDefault();e.stopImmediatePropagation();Promise.resolve(execute('palette')).catch(err=>ctx.say(err.message,true));return;
     }
     if(e.target.closest('input,select,textarea,[contenteditable]'))return;
+    // The document handler runs in capture. Delete on a tab must never
+    // fall through to "Delete selected objects" in the mission tree.
+    if(e.key==='Delete'&&e.target.closest('.sd-tablist'))return;
     const key=e.ctrlKey||e.metaKey?({s:'save',z:'undo',y:'redo',g:'report',f:'find',ArrowRight:e.shiftKey?'next':null,E:e.shiftKey?'data':null,e:e.shiftKey?'data':null,Q:e.shiftKey?'explore':null,q:e.shiftKey?'explore':null})[e.key]:
       ({F1:'shortcuts',F2:'rename',Delete:'remove',f:'focus',Enter:e.altKey?'props':null})[e.key];
     if(!key)return;

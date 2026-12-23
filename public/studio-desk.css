@@ -112,17 +112,42 @@
 .sd-cursor {background:#fff;pointer-events:none;width:1px}
 #studio #st-plot {position:relative;height:var(--sd-height,clamp(240px,42vh,560px));max-height:72dvh}
 #studio #st-plot.tall {height:auto;max-height:none}
+/* A maximized result uses both side columns. Keep the user's tree and
+   inspector visibility choices unchanged when returning to the map. */
+#studio #st-plot.tall:not(.sd-detached):has(.ai-result) {grid-column:1/-1;z-index:6;background:#091927}
+#studio:has(#st-plot.tall:not(.sd-detached) .ai-result) :is(#st-tree,#st-inspect,.sd-grip.left){visibility:hidden}
+#studio #st-plot:has(.ai-result) {container:results / inline-size}
+@container results (max-width:660px){
+  #studio #st-plot .sd-stage.sd-split {grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(320px,1fr));overflow:auto;scroll-snap-type:y proximity}
+  #studio #st-plot .sd-split .sd-document {scroll-snap-align:start}
+  #studio #st-plot .sd-grip.middle {display:none}
+}
 .sd-docstatus {padding:3px 10px;color:var(--dim);font-size:10px;border-top:var(--rule);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 .sd-warning {color:var(--bright);background:#ffc68010}
 .sd-resize {position:absolute;top:0;left:0;right:0;height:5px;cursor:ns-resize;touch-action:none}
 .sd-resize:hover,.sd-resize:focus-visible {background:var(--blue)}
 #studio #st-plot:is(.sd-detached,.tall) .sd-resize {display:none}
 .sd-tabs,.sd-tablist,.sd-tools {flex-wrap:nowrap;flex:none;gap:3px}
-.sd-tabs {border-bottom:var(--rule);padding:4px 6px;overflow-x:auto}
+.sd-tabs {border-bottom:var(--rule);padding:4px 6px;overflow-x:auto;flex-wrap:wrap;container:result-tabs / inline-size}
 .sd-tablist {flex:1;min-width:80px;overflow-x:auto;scrollbar-width:thin}
 #studio :is(.sd-tabs,.sd-legend) button {padding:4px 7px;font-size:10px;flex:none}
-#studio .sd-tablist button {max-width:190px;background:none;border-color:transparent}
-#studio .sd-tablist button[aria-selected=true]{color:var(--blue);background:#81e6ee12;border-color:#81e6ee45}
+.sd-tabchip {display:flex;align-items:center;flex:none;max-width:100%;min-width:0;border-radius:5px;box-shadow:inset 0 0 0 1px #6987a22e}
+.sd-tabchip:hover {background:#c5dfff0a}
+.sd-tabchip.is-active {color:var(--blue);background:#81e6ee12;box-shadow:inset 0 -2px var(--blue),inset 0 0 0 1px #81e6ee45}
+.sd-tabchip.is-tiled {color:var(--bright);background:#ffc6800a;box-shadow:inset 0 -2px var(--bright)}
+.sd-tabchip.drop-target {box-shadow:inset 0 0 0 2px var(--bright)}
+#studio .sd-tabchip button {min-width:0;flex:0 1 auto;padding-inline:9px 3px;background:none;border-color:transparent;color:inherit}
+#studio .sd-tabchip button:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+.sd-tab-close {display:grid;place-content:center;align-self:stretch;flex:0 0 24px;cursor:pointer;color:var(--dim);font-size:15px;border-radius:4px}
+.sd-tab-close:hover,.sd-tab-close:focus-visible {color:var(--bright);background:#ffc68014}
+#studio .sd-tab-picker {color:var(--blue);white-space:nowrap}
+#studio .sd-detached .sd-tab-float {display:none}
+#studio #st-plot.sd-detached.sd-folded {min-height:0;height:auto!important;resize:none}
+#studio .sd-folded .sd-tablist {scrollbar-width:none}
+@container result-tabs (max-width:650px) {
+  #studio #st-plot:not(.sd-folded) .sd-tabs .sd-tools {flex:1 0 100%;min-width:0;overflow-x:auto;scrollbar-width:thin}
+  #studio .sd-folded .sd-tabs .sd-tools button:not(.sd-tab-restore,[aria-label="Close active document"]) {display:none}
+}
 .sd-stage {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;flex:1}
 .sd-stage.sd-split {grid-template-columns:repeat(2,minmax(0,1fr))}
 .sd-document,.sd-content {min-height:0;display:flex;flex-direction:column;min-width:0;overflow:hidden;flex:1}
@@ -275,9 +300,9 @@ body.studio-open:has(#st-plot:not([hidden],.tall,.sd-folded)) #orbit-view:not(.p
 #studio .sd-grip.left {grid-area:2/3/4/4;width:8px;margin-left:-4px;align-self:stretch}
 #studio.hide-inspect .sd-grip.left {display:none}
 #studio .sd-grip.top {position:absolute;inset:0 0 auto;height:5px;cursor:ns-resize}
-#studio .sd-grip.middle {position:absolute;left:var(--sd-tile,50%);transform:translateX(-50%);top:38px;bottom:0;width:7px}
+#studio .sd-grip.middle {position:absolute;left:var(--sd-tile,50%);transform:translateX(-50%);top:var(--sd-stage-offset,38px);bottom:0;width:7px}
 #studio .sd-lanes {height:var(--sd-lanes,auto);max-height:min(35dvh,var(--sd-lanes,16dvh))}
-#studio #st-plot:not(:has(.sd-split)) .sd-grip.middle {display:none}
+#studio #st-plot:is(.sd-folded,:not(:has(.sd-split))) .sd-grip.middle {display:none}
 #studio #st-plot.sd-detached {position:fixed;top:18vh;left:12vw;width:68vw;max-width:96vw;height:52dvh;min-height:230px;min-width:min(310px,95vw);z-index:10;resize:both;background:#0b1b2d}
 #studio .sd-float-handle {display:none}
 #studio .sd-detached .sd-float-handle {display:flex;align-items:center;justify-content:space-between;cursor:move;touch-action:none;background:#10263b;color:var(--dim);padding:4px 10px}

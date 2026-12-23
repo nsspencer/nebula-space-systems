@@ -13,5 +13,7 @@ export async function webBridge(){
     .replace("const defaultOrigin='http://127.0.0.1:4173';",'const defaultOrigin=webOrigin;');
   if(!source.includes('const defaultOrigin=webOrigin;')||!source.includes('const automationTools=()=>[')||
     /^import .* from (?!'node:)/m.test(source))throw Error('Unexpected standalone MCP bridge imports or default origin');
-  return source;
+  // The downloaded bridge can be copied without the rest of the site.
+  const license=await readFile(new URL('../LICENSE',import.meta.url),'utf8');
+  return '// SPDX-License-Identifier: Apache-2.0\n'+source+'\n/*\n'+license+'*/\n';
 }

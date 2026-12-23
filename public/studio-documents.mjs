@@ -23,15 +23,22 @@ export function documents(ctx){
   const host=get('plot'),tabs=el(host,'nav','','sd-tabs'),stage=el(host,'div','','sd-stage');
   tabs.setAttribute('aria-label','Open documents');
   const docs=new Map();
-  let active,second,scene,expanded=false,seq=0,frozen=[];
+  let active,second,scene,expanded=false,seq=0,frozen=[],panelSeq=0,dragging,resume;
+  const scrollTargets='.st-flow,.st-plot-body,.ai-result,.ai-result > div,.ai-result > figure';
   const monitors=ctx.monitorController=monitorWindows(ctx,{docs,active:()=>active,select,load,snapshot:id=>frozen.find(s=>s.id===id)});
   ctx.monitors=monitors.editor;
+  const picker=btn(tabs,'Tabs',()=>pickTab(false),'sd-tab-picker');
+  picker.title='Find an open tab by name, type or ID';
+  picker.setAttribute('aria-haspopup','dialog');
   const controls=el(tabs,'div','','sd-tools');
   const tile=btn(controls,'Tile',()=>{
-    second=second?null:[...docs.values()].reverse().find(d=>d!==active);
-    if(second?.cold)hydrateSecondary(second);
-    render();
+    if(second)return windows({action:'single'});
+    if(docs.size>2)return pickTab(true);
+    const other=[...docs.values()].find(d=>d!==active);
+    if(other)windows({action:'compare',otherId:other.spec.key});
   });
+  const float=btn(controls,'Float',()=>windows({action:'float'}),'sd-tab-float');
+  float.title='Move the results panel freely over the workspace';
   const another=btn(controls,'+ Table',()=>{
     const d=active;
     const duplicate=show({...d.spec,key:'copy-'+(++seq),view:'table',zoom:{}},d.raw);
@@ -53,21 +60,47 @@ export function documents(ctx){
     host.classList.toggle('sd-folded',on);
     foldButton.textContent=on?'Restore':'Fold';
     if(on)active?.content.classList.remove('tall');
+    sessionVisibility();
   }
-  const foldButton=btn(controls,'Fold',()=>{fold(!host.classList.contains('sd-folded'));ctx.mark();});
+  const foldButton=btn(controls,'Fold',()=>{fold(!host.classList.contains('sd-folded'));ctx.mark();},'sd-tab-restore');
   const close=btn(controls,'×',()=>drop(active));close.title='Close active document';close.setAttribute('aria-label',close.title);
   const strip=el(tabs,'div','','sd-tablist');strip.setAttribute('role','tablist');tabs.prepend(strip);
+  strip.setAttribute('aria-label','Results');
+  strip.setAttribute('aria-description','Arrow keys switch tabs. Shift-click to compare. Drag or use Alt and arrow keys to reorder. Delete closes a tab.');
+  function kind(d){
+    if(d.session)return d.session.kind;
+    if(d.spec.diagram)return 'diagram';
+    if(d.spec.overlayOf)return 'overlay';
+    if(d.spec.view==='table')return 'table';
+    return d.raw?.kind??(d.spec.id?.startsWith('output:')?'coverage':'result');
+  }
+  function pickTab(pair){
+    const primary=active?.spec.key;
+    const entries=[...docs.values()].filter(d=>!pair||d!==active).map(d=>({
+      label:d.title+' · '+kind(d)+(d===second?' · Tiled':'')+(d.stale?' · '+d.status.textContent.split(/[·　]/)[0]:''),
+      value:d.spec.key,selected:d===active
+    }));
+    findEntry(ctx,pair?'tab to compare with '+active.title:'open tab',entries,({value})=>{
+      if(!docs.has(value)||pair&&!docs.has(primary))return ctx.say('The selected tab was closed.',true);
+      windows(pair?{action:'compare',id:primary,otherId:value}:{action:'activate',id:value});
+      active?.tab.focus({preventScroll:true});
+    });
+  }
   // Keep the selected result visible without moving the viewer or the page.
   // A simple re-render (such as a status update) should preserve manual scroll.
   let revealed;
   function revealActiveTab(){
     const tab=strip.querySelector('[aria-selected=true]');
     if(!tab||!strip.clientWidth)return;
-    const frame=strip.getBoundingClientRect(),rect=tab.getBoundingClientRect();
+    const frame=strip.getBoundingClientRect(),rect=tab.parentElement.getBoundingClientRect();
     if(rect.left<frame.left||rect.width>=frame.width)strip.scrollLeft+=rect.left-frame.left;
     else if(rect.right>frame.right)strip.scrollLeft+=rect.right-frame.right;
   }
   new ResizeObserver(revealActiveTab).observe(strip);
+  // A floating handle or wrapped toolbar changes where the divider should start.
+  new ResizeObserver(()=>{
+    if(stage.offsetTop)host.style.setProperty('--sd-stage-offset',stage.offsetTop+'px');
+  }).observe(stage);
   const resize=el(host,'div','','sd-resize');
   resize.title='Drag or use arrow keys to resize results. Double-click or press Enter to reset.';
   resize.tabIndex=0;resize.setAttribute('role','separator');resize.setAttribute('aria-label','Resize results');
@@ -117,6 +150,7 @@ export function documents(ctx){
       if(csv)csv.hidden=stale;
     }
     d.status.classList.toggle('sd-warning',stale);
+    if(d.tab)caption(d);
     const state=message.split(/[·　]/)[0].trim().replace(/…$/,'');
     const button=ctx.get('list').querySelector('[data-key="'+CSS.escape(d.spec.id??'')+'"]');
     if(button&&!d.spec.snapshot)button.dataset.state=state;
@@ -127,7 +161,8 @@ export function documents(ctx){
     d.tab.replaceChildren();
     el(d.tab,'span',(d.stale?'• ':'')+d.title);
     if(mode)d.tab.append(' · '+mode);
-    d.tab.title=d.tab.textContent+' · '+d.status.textContent;
+    d.tab.title=d.tab.textContent+' · '+d.status.textContent+
+      '\nDrag or Alt + ← / → to reorder · Shift-click to compare · Delete to close';
   }
   function changeView(d,view){
     d.spec.view=view;
@@ -171,34 +206,93 @@ export function documents(ctx){
       }
     },220);
   }
+  function tabKey(e,d){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight','Home','End','Delete'].includes(e.key))return;
+    e.stopPropagation();e.preventDefault();
+    const order=[...docs.values()],at=order.indexOf(d),n=order.length;
+    if(at<0)return;
+    if(e.key==='Delete')return drop(d);
+    const next=e.key==='Home'?0:e.key==='End'?n-1:at+(e.key==='ArrowLeft'?-1:1);
+    if(e.altKey)windows({action:'move',id:d.spec.key,index:Math.max(0,Math.min(n-1,next))});
+    else select(order[(next+n)%n]);
+  }
+  function tabChip(d){
+    const chip=el(strip,'div','','sd-tabchip');
+    chip.setAttribute('role','presentation');
+    chip.classList.toggle('is-active',d===active);
+    chip.classList.toggle('is-tiled',d===second);
+    const b=btn(chip,'',e=>{
+      if(e.shiftKey&&d!==active)windows({action:'compare',otherId:d.spec.key});
+      else select(d);
+    });
+    b.dataset.doc=d.spec.key;b.dataset.kind=kind(d);
+    b.id=d.shell.id+'-tab';b.tabIndex=d===active?0:-1;
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(d===active));
+    if(d===active||d===second)b.setAttribute('aria-controls',d.shell.id);
+    b.setAttribute('aria-keyshortcuts','Delete Alt+ArrowLeft Alt+ArrowRight');
+    b.onkeydown=e=>tabKey(e,d);
+    b.onauxclick=e=>{if(e.button===1){e.preventDefault();drop(d);}};
+    d.tab=b;caption(d);
+    const x=el(chip,'span','×','sd-tab-close');
+    x.setAttribute('role','button');x.tabIndex=-1;
+    x.title='Close '+d.title;x.setAttribute('aria-label',x.title);
+    x.onclick=()=>drop(d);
+    x.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();drop(d);}};
+    b.draggable=true;
+    b.ondragstart=e=>{
+      dragging=d;e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('application/x-nebula-tab','move');
+    };
+    b.ondragend=()=>{dragging=null;strip.querySelector('.drop-target')?.classList.remove('drop-target');};
+    chip.ondragover=e=>{
+      if(!dragging||dragging===d)return;
+      e.preventDefault();e.dataTransfer.dropEffect='move';chip.classList.add('drop-target');
+    };
+    chip.ondragleave=e=>{if(!chip.contains(e.relatedTarget))chip.classList.remove('drop-target');};
+    chip.ondrop=e=>{
+      if(!dragging)return;
+      e.preventDefault();e.stopPropagation();
+      const from=dragging;dragging=null;
+      windows({action:'move',id:from.spec.key,index:[...docs.values()].indexOf(d)});
+    };
+  }
+  function sessionVisibility(){
+    const open=!host.hidden&&!host.classList.contains('sd-folded');
+    for(const d of docs.values())if(d.session){
+      const visible=open&&(d===active||d===second)&&stage.contains(d.shell);
+      if(visible===d.showing)continue;
+      d.showing=visible;d.session.visible?.(visible);
+    }
+  }
   function render(){
     const visible=[active,second].filter(Boolean);
-    const scroll=strip.scrollLeft;
+    const scroll=strip.scrollLeft,focused=strip.contains(document.activeElement);
+    dragging=null;
     strip.replaceChildren();
-    for(const d of docs.values()){
-      const b=btn(strip,'',()=>select(d));
-      d.tab=b;caption(d);
-      b.setAttribute('role','tab');b.setAttribute('aria-selected',String(d===active));
-      b.onauxclick=e=>{if(e.button===1)drop(d);};
-    }
+    for(const d of docs.values())tabChip(d);
+    picker.textContent='Tabs '+docs.size+' ▾';
+    picker.setAttribute('aria-label','Find open tab ('+docs.size+')');
     strip.scrollLeft=scroll;
+    if(focused)active?.tab.focus({preventScroll:true});
     for(const child of [...stage.children])if(!visible.some(d=>d.shell===child)){
-      for(const elem of child.querySelectorAll('.st-flow,.st-plot-body'))elem.savedScroll=[elem.scrollLeft,elem.scrollTop];
+      for(const elem of child.querySelectorAll(scrollTargets))elem.savedScroll=[elem.scrollLeft,elem.scrollTop];
       child.remove();
     }
     for(const d of visible){
       if(!stage.contains(d.shell)){
         stage.append(d.shell);
-        for(const elem of d.shell.querySelectorAll('.st-flow,.st-plot-body'))if(elem.savedScroll)elem.scrollTo(...elem.savedScroll);
+        for(const elem of d.shell.querySelectorAll(scrollTargets))if(elem.savedScroll)elem.scrollTo(...elem.savedScroll);
       }
       d.shell.classList.toggle('sd-active',active===d);
       markSources(d,ctx.selected);
     }
     stage.classList.toggle('sd-split',!!second);
     tile.textContent=second?'Single':'Tile';tile.disabled=docs.size<2;
+    tile.title=second?'Show only the active tab':'Choose a tab to compare side by side';
     another.hidden=active?.raw?.kind!=='report'||active.stale||!!active.spec.snapshot;
     separate.hidden=!active?.controller||!!active?.stale;
-    refresh.disabled=!active||!!active.spec.snapshot;
+    refresh.hidden=!!active?.session;
+    refresh.disabled=!active||!!active.session||!!active.spec.snapshot;
     monitors.render();
     const linked=[...docs.values()].filter(d=>visible.includes(d)||monitors.linked(d.spec.key));
     automatic.hidden=!linked.some(canRefresh);
@@ -206,18 +300,18 @@ export function documents(ctx){
     host.classList.toggle('tall',!!active?.content.classList.contains('tall'));
     expanded=host.classList.contains('tall');
     host.hidden=!active;activateLayer();
+    sessionVisibility();
     if(revealed!==active){revealed=active;revealActiveTab();}
     if(active)sync(ctx.time());
   }
   function select(d){
-    if(!d)return;
-    fold(false);
+    if(!d||docs.get(d.spec.key)!==d)return;
     if(second===d)second=active;
-    active=d;render();
+    active=d;fold(false);render();
     if(d.cold)load(d);
   }
   function load(d){
-    if(!d)return;
+    if(!d||d.session)return;
     if(d.spec.overlayOf)return overlay(d.spec).catch(e=>{reportState(d,'Failed · '+e.message,true);ctx.say(e.message,true);});
     if(d.spec.snapshot)return openFrozen(d.spec.snapshot,d.spec);
     if(d.spec.diagram)return diagram(d.spec.id);
@@ -228,6 +322,8 @@ export function documents(ctx){
   }
   function release(d){
     clearTimeout(d.refreshing);
+    if(d.showing)d.session.visible?.(false);
+    d.session?.dispose?.();
     fields.remove(d);
     d.observer.disconnect();
     d.controller?.dispose?.();d.controller=null;
@@ -235,17 +331,21 @@ export function documents(ctx){
     d.shell.remove();d.raw=null;
   }
   function drop(d){
-    if(!d)return;
+    if(!d||docs.get(d.spec.key)!==d)return;
+    const list=[...docs.values()],index=list.indexOf(d);
     docs.delete(d.spec.key);
     if(second===d)second=null;
-    if(active===d){active=second??[...docs.values()].at(-1);second=null;}
+    if(active===d){active=second??list[index+1]??list[index-1];second=null;}
     release(d);render();
     if(active?.cold)load(active);
   }
   function slot(spec,title){
     const old=docs.get(spec.key);
+    if(old?.session)throw Error('This result ID is already used by an open session tab.');
     if(old)release(old);
     const shell=document.createElement('div');shell.className='sd-document';
+    shell.id='sd-result-'+(++panelSeq);shell.setAttribute('role','tabpanel');
+    shell.setAttribute('aria-labelledby',shell.id+'-tab');
     const content=el(shell,'div','','sd-content'),status=el(shell,'div','','sd-docstatus');
     const d={shell,content,status,title,spec:{...spec,zoom:spec.zoom??old?.spec.zoom??{}}};
     shell.onpointerdown=()=>{if(active!==d)select(d);};
@@ -259,6 +359,77 @@ export function documents(ctx){
     else if(active!==old&&second)second=active;
     active=d;
     return d;
+  }
+  // Live views own their component and DOM. They have no report binding and
+  // never enter a project, a restore request, a source refresh or a monitor.
+  function attachResult({id,title,kind,element,sync,dispose,visible}){
+    if(typeof id!=='string'||!id.trim()||typeof title!=='string'||!title.trim()||
+      !['plot','table','report','dashboard'].includes(kind)||!(element instanceof HTMLElement))
+      throw Error('A result needs an ID, title, display type and element.');
+    let key=id,n=1;
+    while(docs.has(key)||ctx.graph.items.has(key))key=id+'-'+(++n);
+    const d=slot({key},title.trim());
+    d.session={kind,sync,dispose,visible};d.showing=false;
+    d.status.textContent='Session '+kind+' · Export to keep a copy';
+    d.content.append(element);fold(false);render();
+    return key;
+  }
+  function windowList(){
+    const folded=host.classList.contains('sd-folded'),floating=host.classList.contains('sd-detached');
+    return [...docs.values()].map(d=>({
+      id:d.spec.key,title:d.title,kind:kind(d),session:!!d.session,
+      active:d===active,secondary:d===second,visible:!folded&&(d===active||d===second),
+        stale:!!d.stale,folded,floating,expanded:d.content.classList.contains('tall')
+    }));
+  }
+  function setOrder(list){
+    // Keep the shared Map identity used by linked monitor windows.
+    docs.clear();
+    for(const doc of list)docs.set(doc.spec.key,doc);
+  }
+  // The same operations drive the strip, the tab picker and the agent tool.
+  // These IDs address result displays only, never a tool window or editor.
+  function windows({action='list',id,otherId,index,title}={}){
+    if(action==='list')return windowList();
+    const d=id==null?active:docs.get(id);
+    if(!d)throw Error('Result tab not found. List open tabs and use a current ID.');
+    switch(action){
+      case 'activate':
+      case 'restore':select(d);break;
+      case 'close':drop(d);break;
+      case 'compare':{
+        const other=docs.get(otherId);
+        if(!other||other===d)throw Error('Choose a different open tab to compare.');
+        active=d;second=other;fold(false);render();
+        if(d.cold)load(d);
+        if(other.cold)hydrateSecondary(other);
+        break;
+      }
+      case 'single':second=null;select(d);break;
+      case 'expand':
+      case 'reduce':
+        if(action==='expand'&&host.classList.contains('sd-detached'))ctx.panels.float(false);
+        d.content.classList.toggle('tall',action==='expand');
+        select(d);break;
+      case 'float':
+      case 'dock':ctx.panels.float(action==='float');select(d);ctx.mark();break;
+      case 'fold':fold(true);break;
+      case 'move':{
+        const list=[...docs.values()];
+        if(!Number.isInteger(index)||index<0||index>=list.length)throw Error('Use a zero-based index in the open tab list.');
+        const from=list.indexOf(d),changed=!d.session&&list.some((other,i)=>!other.session&&other!==d&&i>=Math.min(from,index)&&i<=Math.max(from,index));
+        list.splice(from,1);list.splice(index,0,d);
+        setOrder(list);
+        render();revealActiveTab();if(changed)ctx.mark();
+        break;
+      }
+      case 'rename':
+        if(!d.session)throw Error('Rename the source definition to rename a project result.');
+        if(typeof title!=='string'||!title.trim())throw Error('Provide a tab title.');
+        d.title=title.trim();render();revealActiveTab();break;
+      default:throw Error('Unknown result window action.');
+    }
+    return windowList();
   }
   function sourceNames(g,id){
     return [...g.walk(id)].map(k=>g.items.get(k)?.name).join(' / ');
@@ -298,7 +469,7 @@ export function documents(ctx){
     if(before)top.insertBefore(button,before);
   }
   function markSources(d,id){
-    if(d.spec.snapshot)return;
+    if(d.spec.snapshot||d.session)return;
     for(const n of d.content.querySelectorAll('[data-source-id]'))
       n.classList.toggle('sd-source-selected',!d.stale&&n.dataset.sourceId===id);
   }
@@ -529,17 +700,31 @@ export function documents(ctx){
     reportState(d,'Scenario dependencies　·　Inputs → consumers');render();
   }
   function sync(t){
-    for(const d of docs.values())if((d===active||d===second||fields.visible(d))&&!d.stale)d.controller?.sync?.(t);
+    for(const d of docs.values()){
+      if(d.session){if(d.showing)d.session.sync?.(t);continue;}
+      if((d===active||d===second||fields.visible(d))&&!d.stale)d.controller?.sync?.(t);
+    }
     monitors.sync(t);
   }
-  function clear(){
+  function clear({keepSession=false}={}){
+    resume=keepSession?{
+      order:[...docs.values()].flatMap((d,index)=>d.session?[{d,index}]:[]),
+      ...(active?.session||second?.session?{active:active.spec.key,second:second?.spec.key}:{}),
+      folded:host.classList.contains('sd-folded')
+    }:null;
     monitors.clear();
-    for(const d of docs.values()){d.observer.disconnect();release(d);}
-    docs.clear();fold(false);frozen=[];active=second=null;render();
+    for(const d of docs.values()){
+      if(keepSession&&d.session)continue;
+      docs.delete(d.spec.key);release(d);
+    }
+    active=docs.get(resume?.active);second=docs.get(resume?.second);
+    if(!active){active=second;second=null;}
+    fold(!!resume?.folded);frozen=[];render();
     document.documentElement.style.removeProperty('--sd-height');
   }
   function changed(g){
     for(const d of docs.values()){
+      if(d.session)continue;
       if(d.spec.diagram){
         d.controller?.dispose?.();d.content.replaceChildren();
         d.controller=displayGraph(d.content,g,ctx.selected,pick,()=>drop(d));continue;
@@ -557,10 +742,14 @@ export function documents(ctx){
     render();
   }
   function save(){
-    return {frozen,open:[...docs.values()].map(d=>d.spec),active:active?.spec.key,second:second?.spec.key,
+    const open=[...docs.values()].filter(d=>!d.session).map(d=>d.spec);
+    const primary=active?.session?second:active;
+    return {frozen,open,active:primary&&!primary.session?primary.spec.key:open.at(-1)?.key,
+      second:second!==primary&&!second?.session?second?.spec.key:undefined,
       height:parseInt(document.documentElement.style.getPropertyValue('--sd-height'))||null};
   }
   function restore(state){
+    const prior=resume;resume=null;
     if(!state)return;
     frozen=state.frozen??[];
     if(state.height)document.documentElement.style.setProperty('--sd-height',state.height+'px');
@@ -571,11 +760,18 @@ export function documents(ctx){
       if(spec.key.startsWith('copy-'))seq=Math.max(seq,+spec.key.slice(5)||0);
       reportState(d,'Select to compute',true);
     }
-    active=docs.get(state.active)??active;
-    second=docs.get(state.second);
+    if(prior?.order.length){
+      const list=[...docs.values()].filter(d=>!d.session);
+      for(const {d,index} of prior.order)if(docs.get(d.spec.key)===d)list.splice(index,0,d);
+      setOrder(list);
+    }
+    active=docs.get(prior?.active)??docs.get(prior?.second)??docs.get(state.active)??active??docs.values().next().value;
+    second=docs.get(prior?.active?prior.second:state.second);
     if(active===second)second=null;
     render();
-    if(active){
+    if(active?.session){
+      if(second?.cold)hydrateSecondary(second);
+    }else if(active){
       const needsSecond=active.spec.diagram||active.spec.snapshot||active.spec.overlayOf||ctx.graph.items.get(active.spec.id)?.output;
       Promise.resolve(load(active)).then(()=>{if(needsSecond&&second?.cold)hydrateSecondary(second);});
     }
@@ -584,9 +780,15 @@ export function documents(ctx){
     const list=[...docs.values()];
     if(list.length)select(list[(list.indexOf(active)+1)%list.length]);
   }
-  return {show,diagram,coverage,sync,clear,changed,restore,save,next,render,freeze,snapshots,compare,
+  function revealViewer(){
+    if(!active||!host.classList.contains('tall')||host.classList.contains('sd-detached'))return;
+    active.content.classList.remove('tall');
+    fold(true);render();
+  }
+  return {show,diagram,coverage,sync,clear,changed,restore,save,next,render,freeze,snapshots,compare,windows,attachResult,
+    revealViewer,
     untile(){second=null;fold(false);active?.content.classList.remove('tall');render();},
-    get request(){return active&&!active.spec.overlayOf&&!active.spec.diagram&&!active.spec.snapshot?active.spec:null;},
+    get request(){return active&&!active.session&&!active.spec.overlayOf&&!active.spec.diagram&&!active.spec.snapshot?active.spec:null;},
     get hasOpen(){return !!active;},get needsRefresh(){return active?.stale;},
     get canFreeze(){return active?.raw?.kind==='report'&&!active.stale&&!active.spec.snapshot;},
     state(id){const d=docs.get(id);return d?.status.textContent.split(/[·　]/)[0].trim().replace(/…$/,'');},

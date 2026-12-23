@@ -63,6 +63,27 @@
 .ai-result small{display:block;color:#9fc4d8;margin:4px 0 8px}
 .ai-result :is(strong,p,small){overflow-wrap:anywhere}
 .ai-result [hidden]{display:none!important}
+#studio .sd-content>.ai-result{position:relative;inset:auto;z-index:auto;flex:1;min-height:0;width:100%;max-width:none;max-height:none;display:flex;flex-direction:column;gap:5px;padding:6px 10px;border:0;box-shadow:none;border-radius:0;background:#091927;scrollbar-width:thin;container:ai-output / inline-size}
+#studio .ai-result>:is(header,nav,p,small,canvas){flex:none;margin:0}
+#studio .ai-result header{flex-wrap:nowrap;font-size:12px;gap:6px}
+#studio .ai-result header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+#studio #st-plot .ai-result :is(button,select){padding:3px 7px;font-size:11px;min-height:24px;flex:none}
+#studio #st-plot .ai-result header button{min-width:26px}
+#studio .ai-result nav{font:11px var(--mono,monospace);justify-content:flex-start;gap:6px;color:#a6c9df}
+#studio .ai-result p{font-size:11px}
+#studio .ai-result figure{position:relative;flex:1 0 215px;min-width:0;min-height:215px;overflow:auto;scrollbar-width:thin}
+#studio .ai-result figure:has(>canvas[hidden]){display:none}
+#studio .ai-result figure canvas{display:block;position:absolute;inset:0 auto auto 0}
+#studio .ai-result>div{flex:1 0 150px;max-height:none;min-height:0;scrollbar-width:thin}
+#studio .ai-result[data-kind=table]>div{flex-basis:72px}
+#studio .ai-result :is(th,td){padding:2px 8px}
+#studio .ai-result th{z-index:1}
+#studio .ai-result tbody tr:nth-child(even):not(:hover,.active){background:#779fbd09}
+#studio .ai-result .ai-map{flex:none}
+@container ai-output (min-width:680px){
+  #studio .ai-result[data-kind=plot] p{position:absolute;top:8px;right:124px;max-width:40%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+  #studio .ai-result[data-kind=plot] strong{max-width:40%}
+}
 #of-pair button:enabled:hover{border-color:#98e0ea}
 #of-pair input[type=checkbox]{display:inline-block;width:16px;height:16px;vertical-align:middle;margin:0 5px 2px 0}
 #of-pair section:not([hidden]){min-width:0}

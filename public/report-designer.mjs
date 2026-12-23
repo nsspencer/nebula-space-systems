@@ -2,6 +2,8 @@ import {createAutomationSession} from './automation-session.mjs';
 import {compatibleUnits} from './studio-units.mjs';
 import {displaySeries,mountAnalysisChart,pageLanes} from './studio-chart.mjs';
 import {download} from './studio-plot.mjs';
+import {getCompute} from './compute-settings.mjs';
+import {withChart} from './plot-schema.mjs';
 
 import {captureStudio,inputTable,portableInput} from './report-input.mjs';
 const designers=new WeakMap();
@@ -86,7 +88,7 @@ export function openReportDesigner(ctx,initial){
     .sort((a,b)=>Number(b.type==='report')-Number(a.type==='report'));
   const first=available().find(n=>n.id===ctx.selected)??available()[0];
   let definition={sources:first?[{id:'main',request:{id:first.id}}]:[],spec:{version:1},view:{name:first?.name??'My report'}};
-  let session,active,chart,data,frozen,stop,seq=0,dirty=false,mode='Table',cursor=ctx.project.time;
+  let session,active,chart,frozen,stop,seq=0,presentation=0,dirty=false,mode='Table',cursor=ctx.project.time;
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(templateStore)??'{}')}catch{}
   const main=el(body,'div','','rd-main'),result=el(body,'div','','rd-results');
@@ -116,7 +118,7 @@ export function openReportDesigner(ctx,initial){
   designers.set(ctx,{shell:w.shell,project:ctx.project.id,add:input=>{
     add(input);w.tab?.click();w.shell.focus();
   }});
-  w.sync=t=>{cursor=t;chart?.sync(t)};
+  w.sync=t=>{cursor=t;chart?.sync?.(t)};
   function edited(){
     dirty=true;
     message(active?'Settings changed · Run again to replace the frozen result.':'Run to calculate this design.');
@@ -141,7 +143,11 @@ export function openReportDesigner(ctx,initial){
     if(!doc?.sources?.length||doc.spec?.version!==1||doc.sources.some(x=>!x.id||[x.request?.id,x.dataset,x.capture].filter(Boolean).length!==1))
       throw Error('Choose a version 1 Report Designer command. For session job IDs transfer the result through the workflow window.');
     const next=structuredClone({...doc,view:doc.view??{}});
-    next.view.name??='My report';
+    next.view.name??=next.view.chart?.title??'My report';
+    // An untouched legacy form serializes an empty style per numeric field.
+    // Ignore those defaults when a chart is pasted. Keep real conflicts visible.
+    if(next.view.chart&&next.view.columns&&Object.values(next.view.columns).every(c=>c&&Object.keys(c).length===0))
+      delete next.view.columns;
     for(const s of next.sources){
       if(s.dataset){
         if(s.dataset.version!==1)throw Error('Expected a version 1 dataset.');
@@ -154,6 +160,7 @@ export function openReportDesigner(ctx,initial){
       }
     }
     definition=next;
+    if(next.view.chart)mode='Graph';
     body.classList.remove('rd-focus');
     render();edited();
   }
@@ -293,6 +300,11 @@ export function openReportDesigner(ctx,initial){
       by.onchange=()=>{spec.groupBy=by.value?[by.value]:[];delete spec.select;edited();render()};
     }
     const output=spec.aggregates?.length?[...(spec.groupBy??[]).map(id=>({id,name:id})),...spec.aggregates.map(x=>({id:x.id,name:x.id,unit:fields.find(c=>c.id===x.column)?.unit}))]:fields;
+    if(view.chart){
+      const custom=line(main);
+      el(custom,'small','Custom '+(view.chart.type==='boxplot'?'box and whisker':view.chart.type)+' chart · Graph and Plot SVG use every result row. Change view.chart under “Edit or paste a script”.');
+      action(custom,'Clear custom chart',()=>{delete view.chart;render();edited()}).title='Restore standard graph settings. Run the design again to update the graph.';
+    }
     const display=el(main,'details','','rd-step');
     el(display,'summary','Columns, units and graph style');
     const style=line(display);
@@ -301,11 +313,14 @@ export function openReportDesigner(ctx,initial){
     const order=choose(style,'Order by','order',{'':'Source order',...names},spec.sort?.[0]?.column??'');
     const dir=choose(style,'Direction','direction',{asc:'Ascending',desc:'Descending'},spec.sort?.[0]?.direction);
     order.onchange=dir.onchange=()=>{spec.sort=order.value?[{column:order.value,direction:dir.value}]:[];edited()};
-    wire(choose(style,'Layout','layout',{lanes:'Separate axes',overlay:'Overlay matching units'},view.overlay?'overlay':'lanes'),view,'overlay',n=>n.value==='overlay');
     const isNumeric=c=>!c.type||['scalar','number'].includes(c.type);
-    const axisOptions=Object.fromEntries(output.filter(isNumeric).map(c=>[c.id,c.name??c.id]));
-    wire(choose(style,'Horizontal axis','xAxis',{'':'UTC or row number',...axisOptions},view.x??''),view,'x');
-    el(display,'small','Each separate axis can have its own range. Leave both bounds blank for automatic scaling. Overlay uses a shared range for matching units.');
+    if(!view.chart){
+      wire(choose(style,'Layout','layout',{lanes:'Separate axes',overlay:'Overlay matching units'},view.overlay?'overlay':'lanes'),view,'overlay',n=>n.value==='overlay');
+      const axisOptions=Object.fromEntries(output.filter(isNumeric).map(c=>[c.id,c.name??c.id]));
+      wire(choose(style,'Horizontal axis','xAxis',{'':'UTC or row number',...axisOptions},view.x??''),view,'x');
+      el(display,'small','Each separate axis can have its own range. Leave both bounds blank for automatic scaling. Overlay uses a shared range for matching units.');
+      axisBounds(line(display),'range',view,'limits');
+    }
     function axisBounds(row,key,target,property){
       const box=(title,n)=>set(row,title,key+n,target[property]?.[n]??'','number',{placeholder:'Auto',step:'any'});
       const low=box('Minimum',0),high=box('Maximum',1);
@@ -315,8 +330,6 @@ export function openReportDesigner(ctx,initial){
         edited();
       };
     }
-    const global=line(display);
-    axisBounds(global,'range',view,'limits');
     const picks=spec.select?structuredClone(spec.select):output.map(c=>({column:c.id}));
     const updatePicks=()=>{spec.select=picks.slice();edited()};
     let traceNumber=0;
@@ -332,7 +345,7 @@ export function openReportDesigner(ctx,initial){
         const unit=choose(row,'Display unit','unitPick'+i,options(units),pick.unit??c.unit);
         unit.onchange=()=>{pick.unit=unit.value;updatePicks()};
       }
-      if(!isNumeric(c))return;
+      if(view.chart||!isNumeric(c))return;
       const key=pick.id??c.id;
       view.columns??={};
       if(!Object.hasOwn(view.columns,key))view.columns={...view.columns,[key]:{}};
@@ -441,9 +454,11 @@ export function openReportDesigner(ctx,initial){
   }
   let count=250;
   async function show(offset,selectedRow){
-    const id=seq;
-    data=await call('of_results',{job:active.id,offset,count},id);
-    const {rows,summary,quality,next,total}=data,{columns,time}=summary.table;
+    const id=seq,ticket=++presentation,current=()=>id===seq&&ticket===presentation;
+    const custom=mode==='Graph'&&frozen.view.chart;
+    const page=await call('of_results',{job:active.id,offset,count:custom?1:count},id);
+    if(!current())return;
+    const {rows,summary,quality,next,total}=page,{columns,time}=summary.table;
     chart?.dispose();chart=null;
     result.replaceChildren();
     body.classList.remove('rd-focus');
@@ -452,23 +467,26 @@ export function openReportDesigner(ctx,initial){
       const button=action(tools,tab,()=>{mode=tab;return show(offset)});
       button.setAttribute('aria-pressed',String(tab===mode));
     }
-    action(tools,'Previous',()=>show(Math.max(0,offset-count))).disabled=mode==='Map'||offset===0;
-    el(tools,'span',mode==='Map'?'All '+total.toLocaleString()+' rows':total?(offset+1)+'–'+(offset+rows.length)+' / '+total:'0 rows');
-    action(tools,'Next',()=>show(next)).disabled=mode==='Map'||next==null;
-    const size=set(tools,'Page size','page',count,'number',{min:1});
-    size.disabled=mode==='Map';
-    size.onchange=safe(()=>{
-      if(!Number.isSafeInteger(+size.value)||+size.value<1)throw Error('Use a positive whole number.');
-      count=+size.value;return show(0);
-    });
-    action(tools,'Format page…',async()=>{
-      const {openExport}=await import('./studio-export.mjs');
-      if(id!==seq)return;
-      openExport({title:(frozen.view.name??'Report')+' · rows '+(total?offset+1:0)+'–'+(offset+rows.length),
-        rows:[columns.map(c=>c.name??c.id),...rows.map(row=>columns.map(c=>c.type==='time'&&row[c.id]!=null?new Date(row[c.id]).toISOString():row[c.id]))],
-        units:columns.map(c=>c.type==='number'&&c.unit!=='1'?c.unit:undefined),
-        metadata:{revision:summary.revision,run:summary.table.run,offset,total,quality}});
-    }).title='Change units, precision, column order and file format for this page';
+    if(custom)el(tools,'span','All '+total.toLocaleString()+' rows');
+    else{
+      action(tools,'Previous',()=>show(Math.max(0,offset-count))).disabled=mode==='Map'||offset===0;
+      el(tools,'span',mode==='Map'?'All '+total.toLocaleString()+' rows':total?(offset+1)+'–'+(offset+rows.length)+' / '+total:'0 rows');
+      action(tools,'Next',()=>show(next)).disabled=mode==='Map'||next==null;
+      const size=set(tools,'Page size','page',count,'number',{min:1});
+      size.disabled=mode==='Map';
+      size.onchange=safe(()=>{
+        if(!Number.isSafeInteger(+size.value)||+size.value<1)throw Error('Use a positive whole number.');
+        count=+size.value;return show(0);
+      });
+      action(tools,'Format page…',async()=>{
+        const {openExport}=await import('./studio-export.mjs');
+        if(!current())return;
+        openExport({title:(frozen.view.name??'Report')+' · rows '+(total?offset+1:0)+'–'+(offset+rows.length),
+          rows:[columns.map(c=>c.name??c.id),...rows.map(row=>columns.map(c=>c.type==='time'&&row[c.id]!=null?new Date(row[c.id]).toISOString():row[c.id]))],
+          units:columns.map(c=>c.type==='number'&&c.unit!=='1'?c.unit:undefined),
+          metadata:{revision:summary.revision,run:summary.table.run,offset,total,quality}});
+      }).title='Change units, precision, column order and file format for this page';
+    }
     action(tools,'CSV',()=>exportAll('csv')).title='Export all raw rows';
     action(tools,'JSONL',()=>exportAll('jsonl')).title='All pages with settings, metadata and quality flags';
     if(columns.some(c=>c.type==='number')&&total)
@@ -484,7 +502,7 @@ export function openReportDesigner(ctx,initial){
     const times=rows.map((r,i)=>time?r[time]:i);
     if(mode==='Map'&&total){
       const {mountReportMap}=await import('./report-map.mjs');
-      if(id!==seq||mode!=='Map')return;
+      if(!current()||mode!=='Map')return;
       area.classList.add('rd-map');
       const job=active.id;
       chart=mountReportMap(area,{ctx,table:summary.table,total,view:definition.view,
@@ -492,6 +510,60 @@ export function openReportDesigner(ctx,initial){
         onChange:()=>{render();message('Map style changed · save the template or export its script.')},
         onSelect:({offset,time})=>{seek(time);mode='Table';return show(Math.floor(offset/count)*count,offset)},message});
       await chart.ready;
+      return;
+    }
+    function graphArea(){
+      area.classList.add('rd-graph');
+      const edit=action(tools,'Edit design',()=>focusGraph(!body.classList.contains('rd-focus')));
+      function focusGraph(focused){
+        body.classList.toggle('rd-focus',focused);
+        edit.textContent=focused?'Edit design':'Expand graph';
+        edit.setAttribute('aria-expanded',String(!focused));
+        body.scrollTop=0;
+      }
+      focusGraph(true);
+    }
+    if(custom&&total){
+      // The pager only supplies column metadata. Compute the graph from the
+      // frozen private session chunks, including off-page samples and flags.
+      graphArea();
+      try{
+        const [{chartModel,mountChart},source]=await Promise.all([
+          import('./mcp-chart.mjs'),session.capture(active.id)
+        ]);
+        if(!current())return;
+        const model=await chartModel(source,withChart(frozen.view,null,true).chart,{
+          budgetBytes:getCompute().scratchMiB*1048576,
+          progress:fraction=>{
+            if(!current())throw new DOMException('Chart closed','AbortError');
+            message('Preparing graph · '+Math.round(fraction*100)+'%');
+          }
+        });
+        if(!current())return;
+        const canvas=el(area,'canvas');
+        // The renderer uses a device-pixel backing store on HiDPI screens.
+        canvas.style.cssText='display:block;width:100%;height:100%';
+        area.style.overflow='hidden';
+        const mounted=await mountChart(canvas,area.clientWidth||320,area.clientHeight||220,model,current,seek);
+        if(!current()){mounted?.dispose();return}
+        const observer=new ResizeObserver(()=>{
+          if(current()&&area.clientWidth&&area.clientHeight)mounted.resize(area.clientWidth,area.clientHeight);
+        });
+        chart={dispose(){observer.disconnect();mounted.dispose()}};
+        observer.observe(area);
+        const meta=model.metadata;
+        const summary='Graph uses all '+meta.rows.toLocaleString()+' rows'+
+          (meta.missing?' · '+meta.missing+' missing or excluded':'')+
+          (meta.outliers!=null?' · '+meta.outliers+' outliers':'');
+        canvas.setAttribute('aria-label',(model.chart.title??meta.type)+' · '+summary);
+        caption.textContent+=' · '+summary;
+        message(mounted.timed?'Select a sample to seek in the timeline.':summary);
+      }catch(e){
+        if(!current())return;
+        area.replaceChildren();
+        el(area,'p',e.message);
+        message(e.message,true);
+      }
       return;
     }
     if(mode==='Graph'&&rows.length&&numericColumns.length){
@@ -522,15 +594,7 @@ export function openReportDesigner(ctx,initial){
         for(const s of series)s.stroke='both';
       const report={times:axes,start:axes[0],end:Math.max(axes[0]+1,axes.at(-1)),series,stepSeconds:stepSeconds||1,passes};
       report.series=displaySeries(report,settings).map((s,i)=>({...s,stroke:s.stroke??series[i].stroke}));
-      area.classList.add('rd-graph');
-      const edit=action(tools,'Edit design',()=>focusGraph(!body.classList.contains('rd-focus')));
-      function focusGraph(focused){
-        body.classList.toggle('rd-focus',focused);
-        edit.textContent=focused?'Edit design':'Expand graph';
-        edit.setAttribute('aria-expanded',String(!focused));
-        body.scrollTop=0;
-      }
-      focusGraph(true);
+      graphArea();
       chart=designerChart(area,report,settings,t=>seek(chronological?t:times[Math.round(t)]));
       if(chronological)chart.sync(cursor);
       else chart={dispose:chart.dispose};

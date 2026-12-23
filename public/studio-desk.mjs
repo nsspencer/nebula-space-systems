@@ -140,11 +140,13 @@ export function createDesk(api){
     placement.value=shell.dataset.side||'float';
     placement.onchange=()=>{panels.setSide(w,placement.value);placement.value=shell.dataset.side;};
     if(!['guide','palette','help'].includes(id))btn(head,'?',()=>ctx.guide(id),'sd-context-help').setAttribute('aria-label','Help for '+title);
-    btn(head,'−',()=>{
+    function minimize(){
+      if(windows.get(id)!==w||shell.hidden)return;
       panels.capture(w);shell.hidden=true;panels.flow();
       w.tab=btn(minimized,title,()=>{raise(w);panels.flow();shell.focus();});
       w.tab.focus();
-    }).setAttribute('aria-label','Minimize '+title);
+    }
+    btn(head,'−',minimize).setAttribute('aria-label','Minimize '+title);
     function close(){
       if(windows.get(id)!==w)return;
       w.dispose?.();
@@ -154,7 +156,7 @@ export function createDesk(api){
     btn(head,'×',close).setAttribute('aria-label','Close '+title);
     const body=el(shell,'div','','sd-body');
     const notice=el(shell,'div','','sd-notice');notice.setAttribute('role','status');
-    const w={id,shell,close,body,opener,notice,subject:api.selected,context:currentContext()};raise(w);shell.onpointerdown=()=>raise(w);
+    const w={id,shell,close,minimize,body,opener,notice,subject:api.selected,context:currentContext()};raise(w);shell.onpointerdown=()=>raise(w);
     shell.onfocusin=e=>{
       if(body.contains(e.target))w.lastFocus=e.target;
       if(!shell.hidden&&[...windows.values()].at(-1)!==w)raise(w);
@@ -212,6 +214,8 @@ export function createDesk(api){
     multiple:()=>[...multiple],
     openTools:()=>[...windows.values()].reverse().map(w=>({
       id:w.id,title:w.shell.getAttribute('aria-label'),minimized:w.shell.hidden,
+      side:w.shell.dataset.side||'float',minimize:w.minimize,
+      place:side=>panels.setSide(w,side),
       sameContext:w.subject===api.selected&&w.context===currentContext(),
       activate(target){
         if(windows.get(w.id)!==w)return;
@@ -245,7 +249,7 @@ export function createDesk(api){
       const selected=api.graph.items.has(next.selected)?next.selected:null;
       await api.commit(next.project,selected,{visual:true});
       const state=api.project.workspace.desk;
-      docs.clear();time.update(state);docs.restore(state);panels.restore(state.layout);camera.changed(state.cameras??{});
+      docs.clear({keepSession:true});time.update(state);docs.restore(state);panels.restore(state.layout);camera.changed(state.cameras??{});
       api.seek(next.project.time);
       if(selected)api.pick(selected);
       api.mark();
@@ -272,7 +276,7 @@ export function createDesk(api){
     }else if(restoreDesk){
       library=structuredClone(state.styles??[]);
       tasks=structuredClone(state.tasks??[]);
-      docs.clear();time.update(state);docs.restore(state);
+      docs.clear({keepSession:true});time.update(state);docs.restore(state);
       panels.restore(state.layout);camera.changed(state.cameras??{});
     }else{
       docs.changed(api.graph);time.update();camera.changed();

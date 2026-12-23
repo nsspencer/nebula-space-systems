@@ -34,6 +34,8 @@ const topics=[
   ['reports','Reports, units and exports',['report','styles','freeze','data'],[
     'Select an object, add report columns and set the time range, sampling and interval filter. Click a sample to inspect the scenario at its timestamp.',
     'Use Report styles to set axes and series. Choose Tile documents to compare two results or Freeze report to retain a baseline.',
+    'Use Window to switch Earth views, result tabs and open tools. Choose Tabs to search, or Shift-click a second tab to compare. Float moves the results over the viewer. Fold brings the map back into focus.',
+    'Focus a tab and use the arrow keys to switch, Alt+arrows to reorder, or Delete to close. Export agent results before disconnecting. Saved projects retain the order of regular result tabs.',
     'Use Export data to select columns, ranges and format. Review the units, UTC representation, missing values and precision before downloading.'],
     'Displayed precision is independent of numerical accuracy. Full files can include coordinates and private data.'],
   ['coverage','Coverage and delivery',['definition','coverage','schedule','precision'],[
@@ -135,6 +137,8 @@ export function guide(ctx,id){
   btn(footer,'Find a command or object',()=>ctx.command('palette'));
   btn(footer,'Keyboard shortcuts',()=>ctx.command('shortcuts'));
   btn(footer,'Examples and saved projects',ctx.newProject);
+  const repository=document.querySelector('.mission-home .repo-link[href]');
+  if(repository)footer.append(repository.cloneNode(true));
 }
 // The picker navigates active tools, existing definitions and operations
 // separately. Index once per open, then render only the current page.

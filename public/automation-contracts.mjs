@@ -6,6 +6,9 @@ const object=(properties,required=[])=>({type:'object',properties,required});
 const utc={type:'integer',description:'UTC milliseconds since Unix epoch'};
 const scenario=object({id:text,name:text,epoch:utc,start:utc,end:utc,time:utc,records:integer,locations:integer,calculations:integer},['id','name','start','end']);
 const problem=object({code:text,message:text,hint:text,path:text},['code','message']);
+const windows=list(object({id:text,group:{enum:['view','tab','tool']},title:text,kind:text,visible:boolean,
+  active:boolean,secondary:boolean,index:integer,session:boolean,folded:boolean,floating:boolean,expanded:boolean,stale:boolean,side:text,jobId:text},
+  ['id','group','title','kind','visible']));
 const job=object({id:text,type:text,state:{enum:['running','complete','paused','failed','cancelled']},current:boolean,
   elapsedMs:integer,estimatedRemainingMs:{type:'integer',description:'Extrapolated from observed progress. May change as stages and resource availability change.'},
   revision:text,created:utc,ended:utc,progress:number,total:number,completed:number,stage:text,estimate:{type:'object'},
@@ -49,8 +52,9 @@ const catalog=object({origin:text,observed:utc,sha256:text,version:text,offline:
 const changes={changes:list(object({...ids,kind:text})),affected:names,preserved:rows};
 const bindings=object({...shared,selected:text,updated:names,bindings:rows,affected:names},['committed','bindings','affected']);
 const responses={
-  of_live:object({mode:text,follow:boolean,selected:optionalText,time:utc,camera:{type:'object'},layers:{type:'object'},sequence:integer,events:list(object({sequence:integer,name:text,ok:boolean,revision:text,utc:text}))},['mode','follow','sequence','events']),
-  of_view:object({window:text,selected:optionalText,time:utc,jobId:text},['window']),
+  of_live:object({mode:text,follow:boolean,selected:optionalText,time:utc,camera:{type:'object'},layers:{type:'object'},windows,windowId:text,sequence:integer,events:list(object({sequence:integer,name:text,ok:boolean,revision:text,utc:text}))},['mode','follow','sequence','events']),
+  of_view:object({window:text,selected:optionalText,time:utc,jobId:text,chart:record,tabId:text},['window']),
+  of_windows:object({windows},['windows']),
   of_workflow:workflowOutput,
   of_status:object({version:integer,mode:text,scenario,grants:names,jobs:list(job),workflows:list(workflowStatus),context,
     paused:boolean,undo:integer,redo:integer,workflow:text},['scenario','jobs','grants']),

@@ -62,16 +62,47 @@ export function cameraSpec(p,a){
 }
 
 export function bindLive({host,mode,follow,review,signal}){
-  let result;
-  const close=()=>{result?.close();result=null};
+  // Only own this connection's presentations. Project views and the user's
+  // documents outlive a session. Shared jobs can drive several independent tabs.
+  const results=new Map();
+  const read=()=>{
+    const state=host.read();
+    for(const w of state.windows??[]){
+      const job=results.get(w.id);
+      if(job)w.jobId=job.id;
+    }
+    return state;
+  };
+  const remove=id=>{
+    if(results.has(id))host.tabs({action:'close',id:id.slice(4)});
+  };
+  function refresh(current){
+    for(const [id,job] of results)if(!current(job))remove(id);
+  }
+  const close=()=>refresh(()=>false);
   signal.addEventListener('abort',close,{once:true});
   const active=()=>mode==='live'&&follow();
-  return {mode,follow:active,read:host.read,
-    subscribe:listener=>host.subscribe((kind,next)=>{
-      if(next)close();
-      else if(kind==='seek')result?.sync(host.clock());
-      listener(kind,next);
-    }),
+  function windows(a,target){
+    host.checkView();
+    const bad=message=>{throw failure('INVALID_ARGUMENT',message)};
+    if(target.group==='view')return host.revealViewer();
+    if(a.side&&(target.group!=='tool'||a.action!=='dock'))bad('Use side only when docking a tool.');
+    if(target.group==='tool'){
+      const tool=host.tools().find(t=>'tool:'+t.id===a.id);
+      if(!tool)bad('This tool has closed.');
+      if(a.action==='fold')return tool.minimize();
+      if(!['activate','restore','float','dock'].includes(a.action))bad('Tools support activate, restore, float, dock and fold. Close editors in Studio.');
+      tool.activate();
+      if(['float','dock'].includes(a.action))tool.place(a.action==='float'?'float':a.side??'right');
+      return;
+    }
+    if(a.action==='compare'&&!a.otherId?.startsWith('tab:'))bad('Choose a second tab from of_live.');
+    if(target.session&&!results.has(target.id))bad('That result belongs to another session.');
+    try{host.tabs({...a,id:a.id.slice(4),otherId:a.otherId?.slice(4)})}
+    catch(e){bad(e.message)}
+  }
+  return {mode,follow:active,read,refresh,windows,
+    subscribe:listener=>host.subscribe(listener),
     async apply(next,{previous,guard,signal,workspace,selected,view,history,report}){
       const current=host.snapshot(),replace=current&&current.id!==next.id;
       if(replace||review()&&!view)await confirmChange(previous,next,signal,replace);
@@ -98,14 +129,17 @@ export function bindLive({host,mode,follow,review,signal}){
         next.selectedId=next.records.some(r=>r[0]===latest.selectedId)?latest.selectedId:null;
       }
       const updated=await host.apply(next,{guard,selection:active()&&selected?selected:host.read().selected,restoreDesk});
-      if(!view)close();
       return updated;
     },
-    async view(a,{job,guard,page,publish,signal}){
+    async view(a,{job,guard,page,publish,signal,chartData}){
       host.checkView();
       validateLiveView(a);
+      let tabId;
+      const target=()=>host.read().windows?.find(w=>w.group==='tab'&&w.id===a.tabId);
+      if(a.tabId&&(!target()||a.placement!=='compare'&&!results.has(a.tabId)))
+        throw failure('INVALID_ARGUMENT','Choose an existing session tab from of_live. Project tabs can be compared but cannot be replaced.');
       if(a.window==='dismiss'){
-        guard();close();
+        guard();remove(a.tabId??host.read().windows?.find(w=>w.group==='tab'&&w.active)?.id);
         const {selected,time}=host.read();
         return {selected,time};
       }
@@ -118,6 +152,7 @@ export function bindLive({host,mode,follow,review,signal}){
         if(at!=null)spec.time=at;
         const next=await host.configure(spec);
         guard();await publish(next);
+        host.revealViewer();
         if(at!=null)host.seek(at);
       }else{
         if(at!=null&&!['report','plot','table','dashboard'].includes(a.window))host.seek(at);
@@ -140,12 +175,27 @@ export function bindLive({host,mode,follow,review,signal}){
         }else if(job){
           const {presentResult}=await import('./agent-result.mjs');
           guard();
-          const shown=await presentResult({job,page,mode:a.window,options:a,at,seek:host.seek,clock:host.clock,guard});
-          close();result=shown;
+          const shown=await presentResult({job,page,mode:a.window,options:a,at,seek:host.seek,clock:host.clock,guard,chartData,
+            dismiss:()=>remove(tabId),arrange:action=>host.tabs({action,id:tabId.slice(4)})});
+          try{
+            guard();host.checkView();
+            const prior=target();
+            if(a.tabId&&!prior)throw failure('STALE','The target tab was closed during rendering.');
+            const id=host.attachResult({id:'ai-'+newId(),title:shown.title,kind:a.window,element:shown.element,
+              sync:shown.sync,visible:shown.visible,dispose(){results.delete(tabId);shown.close()}});
+            tabId='tab:'+id;
+            results.set(tabId,job);
+            if(a.placement==='compare')host.tabs({action:'compare',id,otherId:a.tabId.slice(4)});
+            if(a.placement==='replace'){
+              remove(a.tabId);
+              host.tabs({action:'move',index:prior.index,id});
+            }
+            if(a.placement==='float')host.tabs({action:'float',id});
+          }catch(e){if(tabId)remove(tabId);else shown.close();throw e}
           if(at!=null)host.seek(at);
         }else throw Error('Choose a completed jobId or a saved calculation resultId.');
       }
-      const {selected,time}=host.read();return {selected,time};
+      const {selected,time}=host.read();return {selected,time,...(tabId&&{tabId})};
     },close
   };
 }

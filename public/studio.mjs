@@ -259,7 +259,18 @@ export function createStudio(api) {
   }
   const agentHost={
     subscribe(listener){liveListener=listener;return ()=>{if(liveListener===listener)liveListener=null}},
-    read:()=>missionOpen()?{selected,time:time(),camera:flight().camera,layers:activeWindow(p).layers,windowId:p.workspace.activeView}:{},
+    read:()=>missionOpen()?{selected,time:time(),camera:flight().camera,layers:activeWindow(p).layers,windowId:p.workspace.activeView,
+      windows:[
+        ...p.workspace.views.map(v=>({id:'view:'+v.id,title:v.name,group:'view',kind:v.camera.view==='map'?'2d':'3d',
+          active:v.id===p.workspace.activeView,visible:v.id===p.workspace.activeView&&!get('plot').matches('.tall:not(.sd-detached)')})),
+        ...desk.docs.windows().map((d,index)=>({...d,id:'tab:'+d.id,group:'tab',index})),
+        ...desk.ctx.openTools().map(t=>({id:'tool:'+t.id,group:'tool',kind:'tool',title:t.title,
+          side:t.side,folded:t.minimized,visible:!t.minimized,floating:t.side==='float'}))
+      ]}:{},
+    attachResult:entry=>desk.docs.attachResult(entry),
+    revealViewer:()=>desk.docs.revealViewer(),
+    tabs:args=>desk.docs.windows(args),
+    tools:()=>desk.ctx.openTools(),
     snapshot:()=>missionOpen()?snapshot():null,
     checkView(){
       if(editing?.isConnected||busy||pending||document.querySelector('dialog[open]:not(#of-pair)'))
@@ -289,6 +300,7 @@ export function createStudio(api) {
     select(id,properties){
       if(editing?.isConnected)throw Object.assign(Error('Finish editing the open form first.'),{code:'BUSY'});
       if(id&&!g.items.has(id))throw Error('Unknown Studio object. Inspect the object list first.');
+      desk.docs.revealViewer();
       if(id)pick(id);
       toggle(properties?'inspect':'tree',true);
     },

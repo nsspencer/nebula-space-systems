@@ -1,6 +1,6 @@
 # Nebula Space Systems
 
-[Launch the web app](https://www.nebulaspacesystems.com/)
+[Launch the web app](https://www.nebulaspacesystems.com/) · [Apache 2.0](LICENSE) · [Data and asset licenses](#license-and-attribution)
 
 Fly alongside a spacecraft, design a constellation and see how orbit choices affect coverage, radiation dose and power. Analyze missions in your browser with Studio and replay them with scripts.
 
@@ -43,13 +43,19 @@ On Windows, [Portable Studio](DISCONNECTED.md#portable-studio-for-windows) opens
 
 ### Plan a study with an agent
 
-Explore the [tool coverage and limits](docs/agent-platform/MCP-COVERAGE.md), [custom formulas](docs/agent-platform/FORMULAS.md) and [plot and export examples](docs/agent-platform/VISUALS.md). Numerical reports and dashboards use a local copy of Apache ECharts. Coverage layers, ground tracks, the 2D map and the 3D globe keep Nebula’s geographic renderers.
+Explore the [tool coverage and limits](docs/agent-platform/MCP-COVERAGE.md), [custom formulas](docs/agent-platform/FORMULAS.md), [MCP chart gallery](docs/agent-platform/PLOTTING.md) and [visual export examples](docs/agent-platform/VISUALS.md). Numerical reports and dashboards use a local copy of Apache ECharts. Coverage layers, ground tracks, the 2D map and the 3D globe keep Nebula’s geographic renderers.
 
 Give the agent a question and the criteria a design must meet. Review its assumptions, compare alternatives on named branches and select the changes you want to keep. The [review guide](AGENT-REVIEW.md) covers local recovery and approval. The [Codex skill](skills/nebula-mission-analysis/SKILL.md) includes a reusable workflow. [Python and TypeScript](sdk/README.md) can also drive a private browser for unattended studies.
 
 [![The coastal tracking study with a UTC cursor linking the orbital view and elevation report](docs/agent-platform/dashboard.png)](AI-PLATFORM.md)
 
 [Reproduce the three mission checks](AI-PLATFORM.md) · [Build a dashboard or animation](AUTOMATION.md#query-validate-and-visualize-a-study) · [Start a notebook](sdk/notebook.py)
+
+### Compare results in Studio
+
+Open **Window** to switch between Earth views, tools and reports. Search **Tabs** for an open result, drag a tab to reorder it or Shift-click a second tab to compare. **Float** lets you move the results over the map. Agent-created plots, reports, tables and dashboards share the same controls. [MCP window controls](docs/agent-platform/MCP-COVERAGE.md#switching-windows-and-comparing-results) let an agent arrange the comparison while you follow along. Export session results before disconnecting.
+
+![A power time series beside a box-and-whisker plot by operating mode, with the same high reading visible in both panels](docs/agent-platform/window-comparison.png)
 
 For a **static website**, run `npm run build:static` followed by `npm run preview:static`. Open [the local files-only preview](http://127.0.0.1:4180/). See [static hosting](hosting/STATIC.md) for the browser data feeds, checks and hosting requirements.
 
@@ -654,3 +660,24 @@ Download either HTML file and open it locally in a browser. Drag the divider to 
 ### Record the sky atlas
 
 Run `npm ci` with development dependencies, then `npm run render` to render again. The recorder uses an installed Chrome or Edge browser and FFmpeg from the project dependencies. Set `CHROME_PATH` if your browser is installed in a different location. Pass `-- --time=2026-12-13T15:55:00Z` to choose the opening time.
+
+## License and attribution
+
+The original Nebula Space Systems source code, including the browser app, MCP bridge, SDKs and hosting tools, is licensed under the [Apache License, Version 2.0](LICENSE).
+
+Third-party code, fonts and scientific models retain their own licenses and notices. The code license does not cover imagery, textures, 3D assets, catalogs, input and reference datasets, or third-party material in screenshots, recordings or exports. Check each source’s terms before redistributing these materials. Keep the applicable credits and modification notices with your copies.
+
+- The [Space Radar spacecraft models](https://models.spaceradar.ai/) carry the [MIT notice](public/orbit-assets/starlink-license.txt). NASA supplied the ISS and GOES-R models. The GRAB-1 reconstruction and textures are distributed with the supplier’s permission.
+- The adapted [Solar System Scope water mask](https://cloud.solarsystemscope.com/textures/), [2016 EOxCloudless imagery](https://cloudless.eox.at/documentation/faq) and [GCAT launch site data](public/orbit-assets/spaceports/README.txt) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [source inventory](public/credits.html) describes changes, credits and other providers.
+- Keep upstream notices, including the [LuPNT validation license](validation/inputs/LuPNT-LICENSE.txt). The [release review](hosting/PUBLIC-RELEASE.md) tracks unresolved questions about catalog enrichment and numerical tables.
+
+### Archived imagery
+
+The default public build omits these [archived textures](public/orbit-assets). Local and disconnected builds can use the coverage maps and weather mosaic as fallbacks.
+
+| Files | Source and changes |
+| --- | --- |
+| `earth-cloud-coverage.jpg`, `earth-cloud-coverage-mobile.jpg` | Resampled and encoded from the [NASA Blue Marble (2002)](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) [8K cloud map (TIFF)](https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_8192.tif), imagery by Reto Stöckli with enhancements by Robert Simmon. |
+| `earth-weather-reference.png` | Reduced mosaic of 35 NASA GIBS tiles. Modified [CIRA/NOAA GOES East and West GeoColor](https://star.nesdis.noaa.gov/goes/conus_band.php?band=GEOCOLOR&length=24&sat=G18) from December 12, 2026 and [Japan Meteorological Agency Himawari AHI band 3](https://www.data.jma.go.jp/mscweb/en/general/note.html) from December 13, 2026. [Acquisition times and layers](public/orbit-imagery.mjs). |
+| `earth-clouds.jpg`, `earth-clouds-hd.jpg` | Resized and re-encoded from [Solar System Scope Earth Clouds](https://cloud.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
+| `earth-night.jpg` | Legacy night texture. The closest source match is [NASA Earth Observatory Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), Suomi NPP VIIRS, resized and re-encoded. Original processing records are unavailable. |

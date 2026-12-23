@@ -1,4 +1,5 @@
 import {reportMapSchema,resolveReportMap} from './report-map.mjs';
+import {plotSchema,validatePlot,withChart,plotBudget} from './plot-schema.mjs';
 
 const flag={type:'boolean'},text={type:'string',minLength:1};
 const size={type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER};
@@ -9,6 +10,7 @@ const weight={type:'number',minimum:.5,maximum:6};
 const bounds={type:'array',minItems:2,maxItems:2,items:{type:'number'}};
 const title={...text,maxLength:120};
 const chartFields={
+  chart:plotSchema,
   column:{...text,description:'One numeric Y column. For an overlay use series instead.'},
   series:{...ids,description:'Numeric Y column IDs sharing one unit. Use separate panels for different units.'},
   x:{...text,description:'Numeric or UTC horizontal field. Defaults to table time, then one-based row.'},
@@ -31,6 +33,8 @@ delete map.examples;
 map.description='Color a globe or map with a typed job. Use final result column IDs and angular coordinate units.';
 export const liveViewFields={
   viewId:{...text,description:'Target an existing 2D or 3D pane by workspace view ID.'},
+  placement:{type:'string',enum:['tab','compare','replace','float'],description:'Open a result in a new tab (default), compare beside another, replace a session tab or float the results group.'},
+  tabId:{...text,description:'Result ID from of_live. Required for compare or replace. Optional with dismiss to close one session tab.'},
   title,...chartFields,...tableFields,
   map:{...map,description:'Add an interactive map of this page to a report or dashboard. Use latitudeDeg, longitudeDeg and zoom for the initial camera.'},
   count:{...tableFields.count,maximum:500,description:'Rows per live result page. Default 120.'}
@@ -91,14 +95,17 @@ export function tableSpec(table,v,total,path=''){
   });
 }
 export function validateLiveView(a){
+  if(a.chart)withChart(a);
   const result=['plot','table','report','dashboard'].includes(a.window);
+  const target=['compare','replace'].includes(a.placement)||a.window==='dismiss';
+  if(target&&a.window!=='dismiss'&&!a.tabId)invalid('Choose a tabId from of_live to compare or replace.','tabId');
   if(a.map){
     if(!['report','dashboard'].includes(a.window))invalid('Use a dashboard or report to show a result map.','map');
     if((a.latitudeDeg==null)!==(a.longitudeDeg==null))invalid('Supply latitudeDeg and longitudeDeg together.','latitudeDeg');
   }
   for(const key of Object.keys(a)){
     if(!Object.hasOwn(liveViewFields,key))continue;
-    const supported=key==='viewId'?['2d','3d'].includes(a.window):
+    const supported=key==='viewId'?['2d','3d'].includes(a.window):key==='tabId'?target:
       result&&!(a.window==='table'&&Object.hasOwn(chartFields,key))&&!(a.window==='plot'&&['fields','digits'].includes(key));
     if(!supported)invalid('Remove '+key+' for this window.',key);
   }
@@ -124,7 +131,7 @@ export function renderPlan(project,args,plots){
     throw Error('Choose frame times inside the scenario. Multiple frames need a later end time.');
   if(columns>views.length||width/columns<160||height/Math.ceil(views.length/columns)<120)throw Error('Each panel needs at least 160 by 120 pixels.');
   const w=Math.floor(width/columns),h=Math.floor(height/Math.ceil(views.length/columns));
-  let plotBytes=0;
+  let plotBytes=0,chartScratch=0;
   for(const [k,v] of views.entries()){
     const source=plots?.[k],path='views['+k+'].';
     const fields=v.projection==='plot'?chartFields:v.projection==='table'?tableFields:null;
@@ -135,6 +142,15 @@ export function renderPlan(project,args,plots){
     }
     if((fields||v.map)&&!v.job)invalid('Provide a typed job for this panel.',path+'job');
     if(v.projection==='plot'){
+      if(v.chart){
+        withChart(v);
+        if(source)validatePlot(source.table,v.chart,path+'chart');
+        // Panels persist for animation, but the temporary chart, decoded rows
+        // and staging canvas are disposed before preparing the next panel.
+        plotBytes+=w*h*4;
+        chartScratch=Math.max(chartScratch,w*h*4+plotBudget(v.chart,source?.total??0));
+        continue;
+      }
       if(source)chartSpec(source.table,v,path);
       else if(!v.column&&!v.series)invalid('Select column or series.',path+'column');
       const n=v.series?.length??1;
@@ -157,6 +173,6 @@ export function renderPlan(project,args,plots){
   const ids=new Set(project.records.map(r=>'sat:'+r[0]));
   for(const id of args.vehicles??[])if(!ids.has(id))throw Error('Unknown mission vehicle '+id);
   for(const view of views)if(view.follow&&(!ids.has(view.follow)||args.vehicles&&!args.vehicles.includes(view.follow)))throw Error('Include the camera target in the vehicle selection.');
-  return {width,height,frames,columns,time,end,scratchBytes:width*height*24+8388608+plotBytes,secondsPerFrame:1/fps,format,
+  return {width,height,frames,columns,time,end,scratchBytes:width*height*24+8388608+plotBytes+chartScratch,secondsPerFrame:1/fps,format,
     ...(format==='webm'&&{quality:Math.min(.99,args.quality??.9)})};
 }

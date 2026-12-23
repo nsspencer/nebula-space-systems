@@ -38,7 +38,7 @@ try{
   const exact=Array.isArray(data.rows[0])?data.rows[0][data.summary.table.columns.indexOf(col)]:data.rows[0][col.id];
   assert.ok(Math.abs(Number(shown)-exact)<.0001,JSON.stringify({shown,first:data.rows[0]}));
   await page.screenshot({path:'.orbital-cache/live-mission.png'});
-  await q('.ai-result button').first().click();
+  await q('.ai-result [aria-label="Close agent results"]').click();
   for(const window of ['report','plot','table']){
     const reply=await call('of_view',{window,...(window==='report'?{resultId:'angles'}:{jobId:job})});
     assert.ok(reply.jobId);
@@ -47,7 +47,14 @@ try{
   }
   await q('.ai-result tbody tr').nth(2).click();
   assert.equal((await call('of_status')).scenario.time,Date.parse(data.rows[2][0]));
-  await q('.ai-result button').first().click();
+  await q('.ai-result [aria-label="Close agent results"]').click();
+  const tabs=(await call('of_live')).windows.filter(w=>w.session);
+  assert.deepEqual(tabs.map(w=>w.kind),['report','plot']);
+  const compare=await call('of_windows',{action:'compare',id:tabs[0].id,otherId:tabs[1].id});
+  assert.equal(compare.windows.filter(w=>w.session&&w.visible).length,2);
+  assert.equal((await client.call('of_windows',{action:'move',index:99,id:tabs[0].id})).error.code,'INVALID_ARGUMENT');
+  assert.equal((await client.call('of_windows',{action:'close',id:tabs[0].id,revision:'expired'})).error.code,'STALE');
+  await call('of_windows',{action:'single',id:tabs[0].id});
   const def={action:'insert',kind:'coverage',id:'coverage:coast',spec:{
     name:'Coast access',assetIds:['3000000701'],targetIds:['gs'],
     settings:{mask:5,grid:{spacing:10,mode:'sampled',streamed:true},stepSeconds:60},
@@ -61,6 +68,7 @@ try{
   await page.screenshot({path:'.orbital-cache/live-coverage.png'});
   await q('#of-connected').click();await panel.locator('[data-follow]').uncheck();
   assert.equal((await client.call('of_view',{window:'2d'})).error.code,'VIEW_CONTROL');
+  assert.equal((await client.call('of_windows',{action:'fold',id:tabs[0].id})).error.code,'VIEW_CONTROL');
   const saved=await call('of_reports',{action:'saveStyle',mode:'commit',revision,report:'angles',name:'Coastal report style'});
   assert.ok((await call('of_reports',{action:'list'})).rows.some(r=>r.id===saved.id));
   await call('of_history',{direction:'undo',revision});

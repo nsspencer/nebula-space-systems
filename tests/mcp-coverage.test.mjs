@@ -108,6 +108,7 @@ test('each Studio menu entry has a reviewed MCP route or a documented UI boundar
     'of_library.action.bind':'library','of_run':'inspectValue plot','of_view.window.timeline':'timeline',
     'of_view.window.objects':'browser','of_view.window.properties':'inspector',
     'of_view.window.3d':'globe','of_view.window.2d':'map',
+    'of_windows.action.activate':'next','of_windows.action.compare':'tile','of_windows.action.float':'float',
     'of_coverage.mode.run':'coverage','of_estimate.mode.run':'estimation','of_lunar.mode.run':'lunar',
     'of_schedule.mode.run':'schedule','of_precision.mode.sampling':'precision',
     'of_engineering.mode.run':'engineering','of_controls.mode.validation':'validation','of_compute.mode.mixed':'compute',
@@ -128,7 +129,7 @@ test('each Studio menu entry has a reviewed MCP route or a documented UI boundar
   // operator must supply a recovery draft explicitly.
   const scoped={'of_portable.action.save':'save','of_portable.action.copy':'copy',
     'of_portable.action.versions':'projects','of_templates':'templates','of_draft':'recovery','of_live':'messages'};
-  const local='customize live connectAI next tile float monitors tileTools palette guide reset shortcuts'.split(' ');
+  const local='customize live connectAI monitors tileTools palette guide reset shortcuts'.split(' ');
   const controls=registry.commands.find(c=>c.action==='configureWorkspace').inputSchema.properties.spec.properties.controls;
   const ids={commands:registry.commands.map(c=>c.action),kinds:registry.kinds.map(k=>k.kind),
     specialists:specialistCatalog().map(s=>s.id),operations:Object.keys(operations).filter(k=>!operations[k].internal),

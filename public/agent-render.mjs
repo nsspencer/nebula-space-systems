@@ -337,6 +337,7 @@ export async function mountPlot(canvas,w,h,source,view,active){
     canvas.dataset.renderer='echarts';
     return {...data,px:x=>instance.convertToPixel({xAxisIndex:0},x),
       inside:(x,y)=>instance.containPixel({gridIndex:0},[x,y]),
+      resize(width,height){instance.resize({width,height})},
       dispose(){instance.dispose();delete canvas.dataset.renderer}};
   }catch(e){instance.dispose();throw e}
 }
@@ -519,7 +520,10 @@ export async function renderMission({project,args,compute,plots},lib,progress){
         continue;
       }
       const panel=panels[k]=new OffscreenCanvas(w,h),c=panel.getContext('2d');
-      if(v.projection==='plot')charts[k]=await drawPlot(c,w,h,plots[k],v,project);
+      if(v.chart){
+        const {rasterChart}=await import('./mcp-chart.mjs');
+        charts[k]=await rasterChart(c,w,h,plots[k],v.chart,compute.scratchMiB*1048576);
+      }else if(v.projection==='plot')charts[k]=await drawPlot(c,w,h,plots[k],v,project);
       else await drawTable(c,w,h,plots[k],v);
     }
     if(views.some(v=>geographic(v)&&v.imagery!==false)){

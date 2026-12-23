@@ -2,6 +2,7 @@
 // emit bounded SVG path segments. Never connect gaps or drop extreme values.
 import {readChunks,visualValue} from './automation-reports.mjs';
 import {artifactBuilder} from './automation-transfer.mjs';
+import {loadCharts} from './analysis-charts.mjs';
 
 const strokes=['auto','line','points','step','dash','both'];
 const xml=value=>String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -21,7 +22,77 @@ function limits(r,fixed,path='limits'){
   const margin=r.lo===r.hi?Math.max(1,Math.abs(r.lo)*.02):(r.hi-r.lo)*.04;
   return [r.lo-margin,r.hi+margin];
 }
-export async function renderFigure(source,view={},progress=()=>{}){
+// ZRender's string formatter assumes trusted attribute strings. Write only
+// static vector primitives from its scene, with local gradients / clip paths.
+// User text always goes through XML escaping, even in titles and metadata.
+const shapes=new Set('g rect circle ellipse line path polyline polygon text defs clipPath linearGradient radialGradient stop'.split(' '));
+const attrs=new Set(('id width height x y x1 y1 x2 y2 cx cy r rx ry d points transform clip-path fill fill-opacity '+
+  'stroke stroke-linecap stroke-linejoin stroke-width stroke-opacity stroke-miterlimit stroke-dasharray stroke-dashoffset '+
+  'opacity paint-order text-anchor dominant-baseline xml:space style gradientUnits offset stop-color stop-opacity').split(' '));
+function svgNode(node,emit){
+  if(!shapes.has(node.tag))throw invalid('Unsupported SVG element.','chart');
+  let start='<'+node.tag;
+  for(const [key,val] of Object.entries(node.attrs)){
+    if(!attrs.has(key)||val==null||val===false)continue;
+    let value=String(val);
+    if(key==='style'&&value.split(';').some(part=>part&&!/^font(?:-(?:size|style|family|weight))?:[-\w\s.,'"]+$/.test(part)))
+      throw invalid('Unsupported SVG typography.','chart');
+    if(['clip-path','stroke','fill','stop-color'].includes(key)){
+      if(!/^(?:#[a-f0-9]{3,8}|[a-z]+|rgba?\([\d.,% ]+\)|url\(#zr\d+-[a-z]\d+\))$/i.test(value))
+        throw invalid('Unsupported SVG paint.','chart');
+      value=value.replace(/^url\(#zr\d+-/,'url(#chart-');
+    }
+    if(key==='id')value=value.replace(/^zr\d+-/,'chart-');
+    if(/NaN|Infinity/.test(value))throw invalid('The plot could not be represented at this scale.','chart');
+    start+=' '+key+'="'+xml(value)+'"';
+  }
+  emit(start+'>');
+  if(node.text!=null)emit(xml(node.text));
+  for(const child of node.children??[])svgNode(child,emit);
+  emit('</'+node.tag+'>');
+}
+async function chartFigure(source,view,progress,budgetBytes,load){
+  const {chart}=view,{width=960,height=540}=chart;
+  if(!Array.isArray(chart.series)||!chart.series.length)
+    throw invalid('Select a chart series.','chart.series');
+  if(!Number.isSafeInteger(width)||width<320||!Number.isSafeInteger(height)||height<180)
+    throw invalid('Choose a width of at least 320 and a height of at least 180 pixels.','chart');
+  // Leave room for ticks (one label every ~32 pixels) and SVG scene nodes.
+  if(!Number.isSafeInteger(width*height))
+    throw invalid('Use smaller dimensions or increase the worker scratch budget.','chart');
+  const {plotBudget,badPlot}=await import('./plot-schema.mjs');
+  const base=plotBudget(chart,source.total);
+  const svgBytes=Math.max(0,base-524288)+(width+height)*64;
+  const required=base+svgBytes;
+  if(!Number.isSafeInteger(required)||required>budgetBytes)
+    badPlot('Chart SVG needs about '+Math.ceil(required/1048576)+' MiB. Reduce dimensions or samples, increase scratch memory or use the streaming line SVG.','figure.chart','MEMORY');
+  const {prepareChart}=await import('./mcp-chart.mjs');
+  const prepared=await prepareChart(source,chart,{budgetBytes:budgetBytes-svgBytes,progress:v=>progress(v*.45)});
+  const {table,total}=source;
+  const metadata={revision:table.revision,source:table.name,total,...prepared.metadata,width,height};
+  const title=chart.title||view.name||table.name||'Mission analysis';
+  const echarts=await load();
+  const instance=echarts.init(null,null,{renderer:'svg',ssr:true,width,height});
+  try{
+    instance.setOption(prepared.options(width,height,false));
+    const tree=instance.getZr().painter.renderToVNode({animation:false,emphasis:false,useViewBox:true,compress:true});
+    progress(.8);
+    const builder=artifactBuilder(),encoding=new TextEncoder();
+    let pending='';
+    const flush=()=>{builder.append(encoding.encode(pending));pending=''};
+    const emit=part=>{pending+=part;if(pending.length>=65536)flush()};
+    emit('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">');
+    emit('<title>'+xml(title)+'</title><metadata>'+xml(JSON.stringify(metadata))+'</metadata>');
+    for(const node of tree.children)svgNode(node,emit);
+    emit('</svg>');
+    flush();
+    const pages=source.chunks?.length??Math.ceil(total/512);
+    progress(1);
+    return {artifact:builder.finish(),pages,metadata};
+  }finally{instance.dispose()}
+}
+export async function renderFigure(source,view={},progress=()=>{},budgetBytes=32*1048576,load=loadCharts){
+  if(view.chart)return chartFigure(source,view,progress,budgetBytes,load);
   const {table,total}=source;
   const columns=new Map(table.columns.map((c,i)=>[c.id,{...c,index:i}]));
   for(const c of columns.values())if(c.qualityColumn)c.qualityIndex=columns.get(c.qualityColumn)?.index;

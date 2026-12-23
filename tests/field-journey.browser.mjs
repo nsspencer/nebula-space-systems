@@ -6,6 +6,8 @@ import {readFile} from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { start } from '../server.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+guardGraphics(import.meta.url);
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -13,11 +15,13 @@ const executablePath = [
   process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
-const app = await start({ port: 0, offline: true, host: '127.0.0.1' });
+const app = await start({ port: 0, offline: true, preloadCatalog:false, host: '127.0.0.1' });
 let browser;
 try {
-  browser = await chromium.launch({ executablePath, args: process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11'] : [] });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  browser = await chromium.launch({ executablePath, args: process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11','--js-flags=--optimize-for-size'] : [] });
+  const page = await browser.newPage({ viewport: { width: 1230, height: 776 }, reducedMotion: 'reduce' });
+  await page.route('**/api/catalog',r=>r.fulfill({json:{elements:[],objects:{},owners:{},sources:[],offline:true,version:1}}));
+  await page.route('**/api/updates',r=>r.fulfill({status:204}));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', entry => {
@@ -41,11 +45,12 @@ try {
     const data=await event;
     const path='.orbital-cache/field-'+name;
     await data.saveAs(path);
-    return readFile(path,'utf8');
+    const text=await readFile(path,'utf8');
+    return name.endsWith('.csv')?text.replace(/^# [^\n]*\n/,''):text;
   };
   page.setDefaultTimeout(14000);
   try{
-    await page.goto(app.url+'/?mode=analysis',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.goto(app.url+'/?mode=analysis&earthMemory=compact',{waitUntil:'domcontentloaded',timeout:60000});
     await loc('#st-create').waitFor({timeout:45000});
     await fill('#st-create',{name:'Blue Ridge | Contact study',epoch:'2026-12-16T00:00'});
     await button('#st-create','6 h');
@@ -98,7 +103,7 @@ try {
     await axis.selectOption('2');
     await loc('.sd-readout').filter({hasText:'Pass 3'}).waitFor();
     const third=await getFile(()=>button('#st-plot','CSV'),'third.csv');
-    assert.ok(third.trim().split('\n').slice(1).every(row=>row.includes(',"Dulles passes",3,')));
+    assert.ok(third.trim().split('\n').slice(1).every(row=>/,("?Dulles passes"?),3,/.test(row)));
     assert.ok(third.trim().split('\n').length>70);
     await axis.selectOption('full');
     await axis.selectOption('passes');
@@ -108,7 +113,7 @@ try {
     await shot('summary');
     const summary=await getFile(()=>button('#st-plot','CSV'),'passes.csv');
     assert.equal(summary.trim().split('\n').length,13);
-    assert.match(summary,/2026-12-16 03:13:57\.898/);
+    assert.match(summary,/2026-12-16[ T]03:13:57\.898/);
     await button('#st-plot','All statistics');
     assert.equal(await getFile(()=>button('#st-plot','CSV'),'expanded.csv'),summary);
     await button('#st-plot','Plot');
@@ -145,13 +150,37 @@ try {
     await menu('Window',/Freeze report/);
     await loc('.sd-docstatus').filter({hasText:'Frozen'}).waitFor();
     await button('#st-plot','Plot');
-    await loc('.sd-tablist button').filter({hasText:'Station geometry'}).click();
+    const strip='.sd-tablist [role=tab]',selected=loc(strip+'[aria-selected=true]');
+    const tabKeys=()=>loc(strip).evaluateAll(nodes=>nodes.map(n=>n.dataset.doc));
+    const original=await tabKeys();
+    assert.equal(original.length,3);
+    await click('.sd-tab-picker');
+    const find=loc('dialog.st-choices[open] [name=match]');
+    await find.fill('Station geometry');await find.press('Enter');
+    assert.match(await selected.innerText(),/Station geometry/);
+    await button('#st-plot .sd-tools','Tile');
+    await find.fill('❄');await find.press('Enter');
+    assert.equal(await loc('.sd-stage.sd-split .sd-document').count(),2);
+    assert.match(await loc('.sd-tabchip.is-tiled').innerText(),/❄/);
+    await button('#st-plot .sd-tools','Single');
+    await button('#st-plot .sd-tools','Float');
+    await button('#st-plot.sd-detached .sd-tools','Fold');
+    await button('#st-plot.sd-folded .sd-tools','Restore');
+    await button('#st-plot .sd-float-handle','Dock');
+    await selected.press('ArrowRight');
+    assert.match(await selected.innerText(),/Kestrel lighting/);
+    await selected.press('Home');
+    await selected.press('Alt+End');
+    const order=await tabKeys();
+    assert.deepEqual(order,[...original.slice(1),original[0]]);
     await loc('.sd-time-axis').waitFor();
     await click('#st-save');
     await loc('#st-status').filter({hasText:'Saved'}).waitFor();
     await menu('File',/New \/ Open/);
     await click('#st-launch .st-files button');
     await loc('.sd-time-axis').waitFor();
+    assert.deepEqual(await tabKeys(),order);
+    assert.match(await selected.innerText(),/Station geometry/);
     await loc('.sd-lane').first().locator('.sd-event').nth(1).click();
     await loc('.sd-readout').filter({hasText:'Pass 2'}).waitFor();
     await click('#st-files');
@@ -175,6 +204,8 @@ try {
     await loc('.sd-tablist button').filter({hasText:'❄'}).click();
     await loc('.sd-docstatus').filter({hasText:'Frozen'}).waitFor();
     await loc('#st-plot .sd-chart').waitFor();
+    await selected.press('Delete');
+    assert.equal(await loc(strip).count(),2);
     await loc('.sd-tablist button').filter({hasText:'Station geometry'}).click();
     await button('#st-plot','Style…');
     await loc('#sd-reports').getByLabel('Create separate report').check();

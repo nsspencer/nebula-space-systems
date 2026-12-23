@@ -103,6 +103,52 @@ try{
   await page.setViewportSize({width:390,height:840});
   await page.waitForTimeout(150);
   await page.screenshot({path:out+'/mobile.png'});
+
+  // Paste a portable MCP command. Its sole outlier is on the second table
+  // page and must survive the GUI, SVG export, resizing and a round trip.
+  await page.setViewportSize({width:920,height:710});
+  await button('Edit design').click();
+  await pane.getByText('Edit or paste a script',{exact:true}).click();
+  const editor=pane.getByLabel('Report command');
+  await page.waitForFunction(()=>document.querySelector('#sd-designer textarea')?.value.includes('of_design'));
+  const distribution={type:'boxplot',title:'Response time',series:[{field:'delay'}]};
+  const custom={name:'of_design',arguments:{
+    sources:[{id:'bench',dataset:{version:1,columns:[{id:'delay',unit:'ms'}],
+      rows:Array.from({length:251},(_,i)=>[i===250?1000:8+i%5])}}],
+    spec:{version:1},view:{chart:distribution}
+  }};
+  await editor.fill(JSON.stringify(custom));
+  await button('Apply script').click();
+  assert.equal(await pane.locator('[name=xAxis],.rd-axis').count(),0);
+  await button('Run design').click();
+  const customPlot=pane.locator('canvas[data-chart-type="boxplot"]');
+  await customPlot.waitFor({timeout:12000});
+  await pane.locator('.rd-page').getByText('All 251 rows',{exact:true}).waitFor();
+  const hasOutlier=async canvas=>{
+    const {getInstanceByDom}=await import('/vendor/echarts/echarts.esm.min.js');
+    return getInstanceByDom(canvas).getOption().series.some(s=>s.type==='scatter'&&s.data.some(p=>p[1]===1000));
+  };
+  assert.equal(await customPlot.evaluate(hasOutlier),true);
+  const roundTrip=JSON.parse(await file('Export script with private data'));
+  assert.deepEqual(roundTrip.arguments.view.chart,distribution);
+  assert.equal(roundTrip.arguments.view.columns,undefined);
+  assert.match(await file('Plot SVG'),/<title>Response time<\/title>/);
+  await button('Table').click();
+  await button('Next').click();
+  await pane.getByText('251–251 / 251',{exact:true}).waitFor();
+  await button('Graph').click();
+  await customPlot.waitFor();
+  assert.equal(await customPlot.evaluate(hasOutlier),true);
+  const wide=await customPlot.evaluate(canvas=>canvas.width);
+  await page.setViewportSize({width:390,height:840});
+  await page.waitForFunction(width=>document.querySelector('#sd-designer canvas[data-chart-type="boxplot"]')?.width<width,wide);
+  await customPlot.screenshot({path:out+'/custom.png'});
+  await button('Edit design').click();
+  await button('Clear custom chart').click();
+  assert.equal(await pane.locator('[name=xAxis]').count(),1);
+  await button('Run design').click();
+  await pane.locator('.rd-graph canvas[data-renderer="echarts"]:not([data-chart-type])').first().waitFor();
+  assert.equal(await customPlot.count(),0);
   await writeFile(out+'/evidence.json',JSON.stringify({rows:records.length,script,replay:replay.summary,errors},null,2));
   assert.deepEqual(errors,[]);
   console.log('Report Designer · GUI, script, JSONL and CSV ·',records.length,'samples');

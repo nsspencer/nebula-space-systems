@@ -56,7 +56,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/orbit.key" "$RUNNER_TEMP/orbit.hosts"' EXIT
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/orbit.key"
           printf '%s\n' "$HOST_KEY" > "$RUNNER_TEMP/orbit.hosts"
-          tar --exclude=hosting/tools/node_modules -czf - package.json package-lock.json server.mjs elements.mjs catalog-records.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
+          tar --exclude=hosting/tools/node_modules -czf - LICENSE package.json package-lock.json server.mjs elements.mjs catalog-records.mjs lightning.mjs weather.mjs cloud-mosaic.mjs cloud-motion.mjs observer.example.json data hosting public .orbital-release |
             ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/orbit.hosts" -i "$RUNNER_TEMP/orbit.key" "orbit-deploy@$HOST" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
   pages:
     needs: verify
