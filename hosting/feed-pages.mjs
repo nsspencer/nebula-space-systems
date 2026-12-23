@@ -43,7 +43,7 @@ export async function exportFeeds({publicStore,site,parent,previous=null}){
       const path='feeds/blobs/'+entry.sha256+'.gz';
       if(written.has(path))continue;
       const item=await publicStore.get(path);
-      if(!item&&release===previous)continue; // Old release beyond R2 retention.
+      if(!item&&release===previous)continue; // Older than the staged snapshots.
       if(!item)throw Error('Missing '+name+' snapshot');
       const value=await decode(name,item.body,entry);
       if(name==='space'||name==='eop')validateTable(value,name);
@@ -64,19 +64,12 @@ export async function exportFeeds({publicStore,site,parent,previous=null}){
   return dir;
 }
 
-export async function prepareDelivery(env,publicStore,result){
+export async function prepareDelivery(env,publicStore,result,previous){
   const origin=new URL(env.ORBIT_FEED_ORIGIN);
   if(origin.protocol!=='https:'||origin.origin!==env.ORBIT_FEED_ORIGIN||origin.origin===env.ORBIT_SITE_ORIGIN)
     throw Error('Require a dedicated HTTPS data origin');
   if(!result.sequence)throw Error('No deliverable data');
-  // Read only the live public pointer. A failed upload is retried on the
-  // next scheduled job even if all providers have returned unchanged data.
-  let previous=null;
-  if(result.sequence!==1||!result.changed){
-    const r=await fetch(new URL('/'+revision,origin),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
-    if(r.status===200)previous=validateManifest(await r.json());
-    else if(r.status!==404)throw Error('Cannot verify current Pages release');
-  }
+  if(previous===undefined)throw Error('Missing Pages preflight');
   const dir=await exportFeeds({publicStore,site:env.ORBIT_SITE_ORIGIN,parent:env.RUNNER_TEMP,previous});
   if(dir)await appendFile(env.GITHUB_OUTPUT,'directory='+dir+'\n');
   if(result.issues.length)await appendFile(env.GITHUB_OUTPUT,'issues=yes\n');

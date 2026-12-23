@@ -1,6 +1,9 @@
 // Replaced by the file-only build. No hostname or network probes.
 export const staticSite = false;
 export const feedOrigin = '';
+// Local installations keep the full asset set. The Pages build selects
+// individually cleared assets before assembling its upload directory.
+export const releaseAssets = {grab:true,meteosat:true,referenceClouds:true};
 
 export async function launchSites(){
   if(feedOrigin){

@@ -17,9 +17,9 @@ Open [the globe](http://127.0.0.1:4180/), [the map](http://127.0.0.1:4180/?view=
 
 ## Scheduled updates
 
-For a Pages launch without R2, select `ORBIT_DATA_MODE=standalone` and `ORBIT_PUBLISH=disabled`. For shared updates, select `ORBIT_DATA_MODE=scheduled` and follow the release checklist. Public feeds are static files on a second Pages project. R2 is private to the publisher.
+For a Pages launch without a database, select `ORBIT_DATA_MODE=standalone` and `ORBIT_PUBLISH=disabled`. For shared updates, select `ORBIT_DATA_MODE=scheduled` and follow the release checklist. Public feeds are static files on a second Pages project. Only the publisher can access D1. The public Pages workflow runs `npm run build:pages` and checks its own restricted output. Use `build:static` for a local, full-asset preview.
 
-For the [Pages and R2 pipeline](PIPELINE.md), a dedicated Actions workflow updates the catalog, owner and purpose labels, launch sites, Earth orientation and space weather. The site uses a fixed HTTPS feed origin. Browsers check the release pointer every five minutes while visible, verify compressed files and retain good copies. They never request CelesTrak or Above Us directly in this configuration. The packaged catalog and sites still work on a cold start without the data domain. Daily tables need one successful load or a CSV import. Weather imagery, lightning and Earth tiles keep their direct browser paths.
+For the [Pages and D1 pipeline](PIPELINE.md), a dedicated Actions workflow updates the catalog, owner and purpose labels, launch sites, Earth orientation and space weather. The site uses a fixed HTTPS feed origin. Browsers check the release pointer every five minutes while visible, verify compressed files and retain good copies. They never request CelesTrak or Above Us directly in this configuration. The packaged catalog and sites still work on a cold start without the data domain. Daily tables need one successful load or a CSV import. Weather imagery, lightning and Earth tiles keep their direct browser paths.
 
 ## What changes with a standalone static build
 

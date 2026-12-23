@@ -31,9 +31,9 @@ await release();
 const data=await f.serve(files);
 let browser,app;
 try{
-  execFileSync(process.execPath,['--max-old-space-size=192','hosting/static.mjs','--publisher-test'],
-    {env:{...process.env,ORBIT_FEED_ORIGIN:data.url},stdio:'inherit'});
-  app=await preview(0,'.orbital-cache/publisher-preview');
+  execFileSync(process.execPath,['--max-old-space-size=192','hosting/static.mjs','--publisher-test','--public-site'],
+    {env:{...process.env,ORBIT_FEED_ORIGIN:data.url,ORBIT_GRAB_CLEARED:'yes',ORBIT_METEOSAT_CLEARED:'no',ORBIT_CLOUD_ASSETS_CLEARED:'no'},stdio:'inherit'});
+  app=await preview(0,'.orbital-cache/pages-preview');
   f.cors=app.url;
   browser=await chromium.launch(launchOptions);
   const page=await browser.newPage({viewport:{width:920,height:600},reducedMotion:'reduce'});
@@ -46,6 +46,14 @@ try{
     return [app.url,data.url].includes(url.origin)?route.continue():route.abort();
   });
   await page.goto(app.url+'/?view=sky');
+  const options=await page.evaluate(async()=>{
+    const {releaseAssets}=await import('/site-mode.mjs');
+    const {spacecraftFor}=await import('/spacecraft.mjs');
+    return {...releaseAssets,model:spacecraftFor(['46','GRAB-1']).key};
+  });
+  assert.deepEqual(options,{grab:true,referenceClouds:false,meteosat:false,model:'grab-1'});
+  assert.equal((await fetch(app.url+'/orbit-assets/earth-weather-reference.png')).status,404);
+  assert.equal((await fetch(app.url+'/orbit-assets/grab-1.glb',{method:'HEAD'})).status,200);
   await page.locator('canvas[data-propagator]').first().waitFor({state:'attached',timeout:25000});
   for(let i=0;i<75;i++){
     if(await page.evaluate(async url=>Boolean(await caches.match(url+'/feeds/cached/catalog')),data.url))break;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {staticSite} from './site-mode.mjs';
+import {staticSite,releaseAssets} from './site-mode.mjs';
 import { createTerrain, terrainSampling } from './orbit-terrain.mjs';
 import { createRelief, reliefLighting } from './orbit-relief.mjs';
 import { createMoon } from './orbit-moon.mjs';
@@ -1188,8 +1188,10 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   const [day, cityImage, cloudRaster, referenceClouds, waterImage] = await Promise.all([
     reduced ? compactDayRaster() : loadRaster(ASSETS + dayImage, textureLimit, true),
     loadTexture('earth-city-lights-mobile.jpg'),
-    loadRaster(ASSETS + cloudImage, textureLimit, false, reduced?2048:undefined),
-    loadTexture('earth-weather-reference.png'),
+    releaseAssets.referenceClouds ? loadRaster(ASSETS + cloudImage, textureLimit, false, reduced?2048:undefined)
+      : {coverage:new Uint8Array(1),width:1,height:1,thumbnail:new Uint8Array(360*180*4)},
+    releaseAssets.referenceClouds ? loadTexture('earth-weather-reference.png')
+      : new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat),
     loadTexture('earth-ocean.jpg'),
   ]);
   const terrain = new THREE.Texture(day.image);
@@ -1203,6 +1205,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   const clouds = redChannelTexture(cloudRaster);
   const earthshine = earthshineProbe(360, 180, day.thumbnail, overview(waterImage.image), cloudRaster.thumbnail);
   terrain.colorSpace = referenceClouds.colorSpace = THREE.SRGBColorSpace;
+  if(!releaseAssets.referenceClouds)referenceClouds.needsUpdate=true;
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   // Keep the one-time uploads in separate tasks so that input and the
   // existing sky chart can run between large textures on slower machines.

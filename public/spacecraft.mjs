@@ -1,3 +1,4 @@
+import {releaseAssets} from './site-mode.mjs';
 // Both the server's asset allowlist and the browser use this catalog.
 // The slug is a local file name. Never build paths from live element names.
 const models = {
@@ -28,6 +29,7 @@ const models = {
   'debris-honeycomb': 'Honeycomb panel', 'debris-mli-gold': 'Thermal blanket', 'debris-strut': 'Strut',
   'debris-tank-skin': 'Tank fragment', 'debris-solar-shard': 'Solar cell fragment', 'debris-box-chunk': 'Equipment fragment',
 };
+if(!releaseAssets.grab)delete models['grab-1'];
 export const modelFiles = Object.keys(models).map(key => key + '.glb');
 
 const missions = {
@@ -78,6 +80,7 @@ export function spacecraftFor(record) {
   const model = record[16]?.model;
   if (model && Object.hasOwn(models, model)) return describe(model);
   const [id, rawName] = record;
+  if(!releaseAssets.grab && (Number(id)===46 || model==='grab-1'))return describe('lageos',true);
   const [type, owner, orbit, purposes = []] = record.slice(12);
   const name = rawName.trim().toUpperCase();
   // Keep the same stand-in across reloads, even when the element epoch changes.

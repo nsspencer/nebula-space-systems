@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloudRegion } from './orbit-imagery.mjs';
+import { releaseAssets } from './site-mode.mjs';
 import { visibleTiles } from './map-surface.mjs';
 import { directTiles, loadTile, tileBudget, tileImage } from './earth-tiles.mjs';
 
@@ -543,7 +544,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
           const longitude = THREE.MathUtils.radToDeg(tile.longitude);
           const latitude = Math.abs(THREE.MathUtils.radToDeg(tile.latitude));
           const region = cloudRegion(longitude);
-          if (!region || latitude > 62) return;
+          if (!region || latitude > 62 || (!regionalWeather && !releaseAssets.referenceClouds)) return;
           if (regionalWeather) {
             const time = regionalWeather[region.product];
             if (!time) return;

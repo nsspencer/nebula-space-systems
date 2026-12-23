@@ -3,6 +3,7 @@ import {EUMET,get,sectors,candidates,readGibs,readMeteosat,packChannels} from '.
 import {latestRegionalTime,cloudStatus} from './cloud-times.mjs';
 import {CLOUD_REGIONS} from './orbit-imagery.mjs';
 import {coverage} from './cloud-coverage.mjs';
+import {releaseAssets} from './site-mode.mjs';
 
 const minute=60000;
 const history=new Map();
@@ -58,7 +59,7 @@ export async function readStaticScan(id) {
 }
 
 async function acquire(now) {
-  const capabilities=get(EUMET+'?service=WMS&version=1.3.0&request=GetCapabilities',13000)
+  const capabilities=!releaseAssets.meteosat ? Promise.resolve('') : get(EUMET+'?service=WMS&version=1.3.0&request=GetCapabilities',13000)
     .then(r=>r.text()).catch(()=>'');
   const detail=Promise.all(CLOUD_REGIONS.map(async ({product})=>{
     const time=await latestRegionalTime(product,now).catch(()=>null);
@@ -68,6 +69,7 @@ async function acquire(now) {
   // Avoid simultaneous full-resolution MSG decodes. Backfill only after
   // publishing the first image, so a slow prior scan cannot delay first paint.
   for(const s of sectors){
+    if(s.msg&&!releaseAssets.meteosat)continue;
     const scans=(history.get(s.name)??[]).filter(item=>now-item.time<90*minute);
     history.set(s.name,scans);
     const times=await candidates(s,capabilities,now).catch(()=>[]);

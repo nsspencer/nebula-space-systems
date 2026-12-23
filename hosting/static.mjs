@@ -7,7 +7,14 @@ import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {readPublicObserver,checkPublicFile} from './release-privacy.mjs';
 
-const root=process.argv.includes('--publisher-test')?'.orbital-cache/publisher-preview':'.orbital-static';
+const publicSite=process.argv.includes('--public-site');
+const root=process.argv.includes('--publisher-test')?(publicSite?'.orbital-cache/pages-preview':'.orbital-cache/publisher-preview')
+  :publicSite?'.orbital-cache/pages-public':'.orbital-static';
+const releaseAssets={
+  grab:process.env.ORBIT_GRAB_CLEARED==='yes',
+  meteosat:process.env.ORBIT_METEOSAT_CLEARED==='yes',
+  referenceClouds:process.env.ORBIT_CLOUD_ASSETS_CLEARED==='yes',
+};
 const feedOrigin=process.env.ORBIT_FEED_ORIGIN||'';
 if(feedOrigin){
   const url=new URL(feedOrigin);
@@ -26,6 +33,12 @@ for(const name of ['hdf5_hl.js','hdf5_util.js','file_handlers.js'])files.set('ve
 files.set('vendor/h5/LICENSE.txt','node_modules/h5wasm/LICENSE.txt');
 files.set('vendor/csv/sync.js','node_modules/csv-parse/dist/esm/sync.js');
 files.set('vendor/csv/LICENSE.txt','node_modules/csv-parse/LICENSE');
+if(publicSite){
+  if(!releaseAssets.grab)files.delete('orbit-assets/grab-1.glb');
+  if(!releaseAssets.referenceClouds)for(const name of ['earth-cloud-coverage.jpg','earth-cloud-coverage-mobile.jpg','earth-weather-reference.png'])
+    files.delete('orbit-assets/'+name);
+  for(const name of ['earth-clouds.jpg','earth-clouds-hd.jpg','earth-night.jpg'])files.delete('orbit-assets/'+name);
+}
 
 const seed=await readSeeds('data');
 if(!seed.active?.elements.length||!seed.full?.elements.length)throw Error('Missing verified catalog seeds');
@@ -81,8 +94,32 @@ for(const [name,source] of files){
     const [from,to]=transforms[name];
     const text=await readFile(source,'utf8');
     if(!text.includes(from))throw Error('Build input changed: '+source);
-    const result=text.replace(from,to);
-    await writeFile(dest,name==='site-mode.mjs'?result.replace("feedOrigin = ''","feedOrigin = "+JSON.stringify(feedOrigin)):result);
+    let result=text.replace(from,to);
+    if(name==='site-mode.mjs'){
+      result=result.replace("feedOrigin = ''","feedOrigin = "+JSON.stringify(feedOrigin));
+      if(publicSite){
+        result=result.replace('{grab:true,meteosat:true,referenceClouds:true}',JSON.stringify(releaseAssets));
+        if(!result.includes('releaseAssets = '+JSON.stringify(releaseAssets)))throw Error('Public asset selection failed');
+      }
+    }
+    await writeFile(dest,result);
+  }else if(publicSite&&name==='kestrel.zip'){
+    const {zipSync,unzipSync}=await import('../node_modules/three/examples/jsm/libs/fflate.module.js');
+    const site=process.env.ORBIT_SITE_ORIGIN||'';
+    if(site&&(new URL(site).origin!==site||new URL(site).protocol!=='https:'))throw Error('Expected a public HTTPS origin');
+    const archive=unzipSync(await readFile(source));
+    for(const key of Object.keys(archive)){
+      if(!/\.(md|html)$/.test(key))continue;
+      archive[key]=Buffer.from(Buffer.from(archive[key]).toString().replaceAll('http://127.0.0.1:4173/',site+'/'));
+    }
+    await writeFile(dest,zipSync(archive,{level:5,mtime:new Date(2020,0,1)}));
+  }else if(publicSite&&name.endsWith('.html')){
+    let result=(await readFile(source,'utf8')).replaceAll('href="http://127.0.0.1:4173/?studio=', 'href="/?studio=');
+    if(!releaseAssets.grab)result=result.replace('GRAB-1 uses a supplied flight reconstruction.','GRAB-1 uses a representative spherical model.');
+    if(!releaseAssets.meteosat)result=result
+      .replace(/Contains modified <a href="https:\/\/view\.eumetsat\.int\/".*?viewer\)\./,'Live coverage is partial. Meteosat sectors are disabled in this edition.')
+      .replace(/ and modified Meteosat imagery.*?EUMETSAT<\/a>/,' (partial coverage, Meteosat sectors unavailable)');
+    await writeFile(dest,result);
   }else await copyFile(source,dest);
 }
 for(const [file,body] of generated){

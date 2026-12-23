@@ -50,7 +50,18 @@ export async function refreshActive(cache,seed,request,{now=Date.now,store}={}){
   store??=async(key,value)=>{
     const temp=path(key)+'.'+randomUUID()+'.part';
     await fs.writeFile(temp,JSON.stringify(value));
-    await fs.rename(temp,path(key));
+    // On Windows scanners may briefly hold a just-written file open. Retry
+    // only the atomic replacement, keeping the lock and the prior snapshot.
+    for(let n=0;;n++){
+      try{await fs.rename(temp,path(key));return;}
+      catch(e){
+        if(process.platform!=='win32'||n===5||!['EPERM','EACCES','EBUSY'].includes(e.code)){
+          await fs.unlink(temp).catch(()=>{});
+          throw e;
+        }
+        await new Promise(resolve=>setTimeout(resolve,25*2**n));
+      }
+    }
   };
   const lock=join(cache,'active-publisher.lock');
   let handle;

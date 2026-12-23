@@ -1,3 +1,5 @@
+import {releaseAssets} from './site-mode.mjs';
+
 // Source credit stays in the bitmap even when annotations are turned off.
 export function creditLandImage(output,source,height=output.height){
   if(!source?.dataset?.eox)return;
@@ -51,7 +53,7 @@ export function tileSource(layer, z, y, x, weatherTime) {
   }
   if (layer === 'cloud') {
     const region = cloudRegion((x + 0.5) * 360 / (10 * 2 ** (z - 3)) - 180);
-    if (!region) return null;
+    if (!region || (!weatherTime && !releaseAssets.referenceClouds)) return null;
     const observed = weatherTime || region.time;
     return {observed, url: `${base}/${region.product}/default/${observed}/1km/${path}.png`};
   }
@@ -249,6 +251,10 @@ export function cloudReadout(weather, now, rate = 1) {
   const entries = Object.entries(observations ?? {});
   if (!entries.length) {
     const checking = status === 'checking';
+    if (!checking && !releaseAssets.referenceClouds) return {
+      status, label:'Clouds unavailable', short:'No feed',
+      note:'No current observations. Missing clouds do not imply clear skies.',
+    };
     return { status, label: checking ? 'Checking cloud imagery' : 'Reference clouds',
       short: checking ? 'Checking' : 'Reference', note: checking ? 'Loading satellite observations…' : 'Showing bundled reference clouds.' };
   }

@@ -4,13 +4,11 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {buckets} from './r2.mjs';
+
 import {publish} from '../publish.mjs';
-import {guardedStores} from './usage.mjs';
+
 
 const hour=3600000;
-const env={R2_ACCOUNT_ID:'a'.repeat(32),R2_ACCESS_KEY_ID:'demo',R2_SECRET_ACCESS_KEY:'test-only',
-  R2_PUBLIC_BUCKET:'public-data',R2_PRIVATE_BUCKET:'private-data'};
 const start=Date.UTC(2026,11,22,12);
 const iso=t=>new Date(t).toISOString();
 const csv='OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY\n';
@@ -33,30 +31,24 @@ export function fixture(){
   const f={time:start,files,requests,operations,baseline,epoch:start,version:'v1',cors:'*',
     advance:h=>{f.time+=h*hour;},head:()=>JSON.parse(files.get('/public-data/feeds/revision.json').body),
     ledger:()=>JSON.parse(files.get('/private-data/publisher/state.json').body)};
-  async function transport(request){
-    const {method,headers}=request;
-    const {hostname,pathname:key}=new URL(request.url);
-    assert.equal(hostname,env.R2_ACCOUNT_ID+'.r2.cloudflarestorage.com');
-    assert.match(headers.get('authorization'),/^AWS4-HMAC-SHA256 .*\/auto\/s3\/aws4_request/);
-    assert.equal(request.redirect,'error');
-    operations.push([method,key]);
-    if(f.fail?.(method,key))return new Response(null,{status:503});
-    if(new URL(request.url).searchParams.get('list-type')==='2'){
-      const keys=[...files.keys()].filter(k=>k.startsWith(key+'/'));
-      const sizes=keys.map(k=>'<Contents><Size>'+files.get(k).body.length+'</Size></Contents>').join('');
-      return new Response(f.inventory??'<ListBucketResult><IsTruncated>false</IsTruncated><KeyCount>'+keys.length+'</KeyCount>'+sizes+'</ListBucketResult>');
+  const store=prefix=>({
+    async get(path){
+      const key=prefix+path;
+      operations.push(['GET',key]);
+      if(f.fail?.('GET',key))throw Error('503');
+      return files.get(key)??null;
+    },
+    async put(path,bytes,{match}={}){
+      const key=prefix+path;
+      operations.push(['PUT',key]);
+      if(f.fail?.('PUT',key))throw Error('503');
+      const prior=files.get(key);
+      if(match!==undefined&&(prior?.etag??null)!==match)throw Error('412');
+      const etag=String(++index);
+      files.set(key,{etag,body:bytes,headers:{'cache-control':key.endsWith('.json')?'no-store':'immutable'}});
+      return etag;
     }
-    const old=files.get(key);
-    if(method==='GET')return old?new Response(old.body,{headers: {...old.headers,etag:old.etag}}):new Response(null,{status:404});
-    if(method==='DELETE'){files.delete(key);return new Response(null,{status:204});}
-    assert.equal(method,'PUT');
-    if((headers.has('if-match')&&headers.get('if-match')!==old?.etag)||(headers.get('if-none-match')==='*'&&old))
-      return new Response(null,{status:412});
-    const etag='"generation-'+(++index)+'"';
-    files.set(key,{etag,body:Buffer.from(await request.arrayBuffer()),headers:{
-      'content-type':headers.get('content-type'),'cache-control':headers.get('cache-control')}});
-    return new Response(null,{headers:{etag}});
-  }
+  });
   async function load(url,options){
     requests.push(url);
     const override=await f.respond?.(url,options);
@@ -81,8 +73,8 @@ export function fixture(){
     if(url.endsWith('.tsv'))return new Response('#JCAT\tCategory\nS25544\tSCI');
     throw Error('Unexpected provider '+url);
   }
-  f.stores=()=>buckets(env,transport);
-  f.guarded=()=>guardedStores(env,buckets,transport);
+  f.stores=()=>({publicStore:store('/public-data/'),privateStore:store('/private-data/'),
+    prune:async keep=>{for(const k of files.keys())if(k.endsWith('.gz')&&!keep.some(p=>k.endsWith('/'+p)))files.delete(k);}});
   f.run=options=>publish({...f.stores(),baseline,load,now:()=>f.time,...options});
   f.serve=async(staticFiles)=>{
     f.publicReads=[];

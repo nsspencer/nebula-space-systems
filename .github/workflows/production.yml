@@ -30,6 +30,14 @@ jobs:
       - run: node tests/hosting.browser.mjs
       - run: npm run test:static
       - run: npm run test:publisher
+      - run: npm run test:d1
+      - run: npm run build:pages
+        env:
+          ORBIT_GRAB_CLEARED: ${{ vars.ORBIT_GRAB_CLEARED }}
+          ORBIT_METEOSAT_CLEARED: ${{ vars.ORBIT_METEOSAT_CLEARED }}
+          ORBIT_CLOUD_ASSETS_CLEARED: ${{ vars.ORBIT_CLOUD_ASSETS_CLEARED }}
+          ORBIT_SITE_ORIGIN: ${{ vars.ORBIT_SITE_ORIGIN }}
+          ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
       - name: Check hosting target
         if: vars.ORBIT_DEPLOY == 'enabled' && vars.ORBIT_PAGES == 'enabled'
         run: exit 1
@@ -67,6 +75,9 @@ jobs:
         working-directory: hosting/tools
       - name: Build the selected static site
         env:
+          ORBIT_GRAB_CLEARED: ${{ vars.ORBIT_GRAB_CLEARED }}
+          ORBIT_METEOSAT_CLEARED: ${{ vars.ORBIT_METEOSAT_CLEARED }}
+          ORBIT_CLOUD_ASSETS_CLEARED: ${{ vars.ORBIT_CLOUD_ASSETS_CLEARED }}
           ORBIT_DATA_MODE: ${{ vars.ORBIT_DATA_MODE }}
           ORBIT_PUBLISH: ${{ vars.ORBIT_PUBLISH }}
           ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
@@ -81,7 +92,7 @@ jobs:
             scheduled) node hosting/preflight.mjs ;;
             *) echo 'Select standalone or scheduled in ORBIT_DATA_MODE'; exit 1 ;;
           esac
-          npm run build:static
+          npm run build:pages
       - name: Upload verified site to Cloudflare Pages
         env:
           WRANGLER_SEND_METRICS: 'false'
@@ -91,4 +102,4 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]+$ && -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]
-          node hosting/tools/node_modules/wrangler/bin/wrangler.js pages deploy .orbital-static --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+          node hosting/tools/node_modules/wrangler/bin/wrangler.js pages deploy .orbital-cache/pages-public --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {collect,assemble} from './feeds.mjs';
+import {validateManifest} from '../public/published-feeds.mjs';
 
 const control='publisher/state.json',head='feeds/revision.json';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -9,20 +10,21 @@ const day=86400000;
 const publicPath=sha=>'feeds/blobs/'+sha+'.gz';
 const privatePath=sha=>'publisher/inputs/'+sha+'.gz';
 
-async function checkedPut(bucket,key,bytes,match){
-  await bucket.put(key,bytes,{match,immutable:true});
-  const stored=await bucket.get(key);
+async function checkedPut(store,key,bytes,match){
+  await store.put(key,bytes,{match});
+  const stored=await store.get(key);
   if(!stored?.body.equals(bytes))throw Error('Upload verification failed for '+key);
 }
 
-// R2 evaluates If-Match and If-None-Match atomically. A short lease also
+// D1 conditionally updates the single control row. A short lease also
 // protects runs outside Actions. The workflow timeout is shorter than the
 // lease. Every checkpoint fails closed if its writer lost ownership.
-export async function publish({publicStore,privateStore,now=Date.now,resume, ...options}){
+export async function publish({publicStore,privateStore,prune,now=Date.now,resume,live=null, ...options}){
   const ledger=await privateStore.get(control);
-  const state=ledger?JSON.parse(ledger.body):{schema:1,next:{},changed:{},inputs:{},paused:{},retired:{}};
+  const state=ledger?JSON.parse(ledger.body):{schema:1,next:{},changed:{},inputs:{},paused:{},previous:[]};
   if(state.schema!==1)throw Error('Unexpected publisher state');
   if(state.lockedUntil>now())throw Error('Publisher already running');
+  if(!ledger&&live)throw Error('Recover the D1 ledger before updating an existing site');
   if(!ledger && await publicStore.get(head))throw Error('Restore the matching private ledger before publishing');
   let etag=ledger?.etag??null;
   const save=async()=>{
@@ -34,10 +36,21 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
   try{
     const current=await publicStore.get(head);
     const prior=current?JSON.parse(current.body):null;
+    if(prior)validateManifest(prior);
+    if(live&&(!prior||live.sequence>prior.sequence||live.sequence===prior.sequence&&
+       Object.keys(prior.files).some(k=>live.files[k]?.sha256!==prior.files[k].sha256)))
+      throw Error('D1 does not match the live release. Recover the publisher first.');
     if(prior && (!ledger||prior.schema!==1||!Number.isSafeInteger(prior.sequence)))
       throw Error('Restore the matching private ledger before publishing');
     if(!current && state.sequence)throw Error('Missing public revision. Restore the last publication.');
     if(prior && (prior.sequence<state.sequence||prior.publishedAt>now()))throw Error('Refusing release rollback');
+    const priorPaths=Object.values(prior?.files??{}).map(item=>publicPath(item.sha256));
+    const keep=new Set([...Object.values(state.inputs).map(privatePath),...priorPaths,...state.previous]);
+    await prune([...keep],etag,!!state.initialized);
+    if(!state.initialized){
+      state.initialized=true;
+      await save();
+    }
     if(resume){
       if(!['celestrak','spacetrack'].includes(resume))throw Error('Invalid provider');
       delete state.paused[resume];
@@ -59,7 +72,6 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
       if(old===id)return;
       try{
         await checkedPut(privateStore,privatePath(id),bytes);
-        if(old)state.retired[privatePath(old)]=now();
         state.inputs[name]=id;
         state.changed[name]=now();
         await save();
@@ -95,23 +107,9 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
       await save();
       await publicStore.put(head,bytes,{match:current?.etag??null});
       if(!(await publicStore.get(head))?.body.equals(bytes))throw Error('Release readback failed');
-      for(const item of Object.values(prior?.files??{}))state.retired[publicPath(item.sha256)]=now();
+      state.previous=priorPaths;
     }
     state.sequence=(prior?.sequence??0)+Number(changed);
-    const retained=new Set([...Object.values(state.inputs).map(privatePath),...Object.values(files).map(f=>publicPath(f.sha256))]);
-    // Drain a backlog over several runs so cleanup cannot starve the
-    // checkpoint, lease release and Pages export of storage requests.
-    let deletesLeft=24;
-    for(const [key,time] of Object.entries(state.retired)){
-      if(!retained.has(key)){
-        if(now()-time<7*day)continue;
-        if(!deletesLeft)break;
-        deletesLeft--;
-        if(!/^(feeds\/blobs|publisher\/inputs)\/[a-f0-9]{64}\.gz$/.test(key))throw Error('Invalid retired object path');
-        await (key.startsWith('feeds/')?publicStore:privateStore).remove(key);
-      }
-      delete state.retired[key];
-    }
     return {changed,sequence:state.sequence,issues,full:assets.catalog.full.publishedAt,active:assets.catalog.active.publishedAt};
   }finally{
     state.lockedUntil=0;
@@ -122,23 +120,23 @@ export async function publish({publicStore,privateStore,now=Date.now,resume, ...
 if(import.meta.main){
   const env=process.env;
   if(process.argv[2]!=='--publish'||env.GITHUB_ACTIONS!=='true'||env.GITHUB_REF!=='refs/heads/main'||
-     env.ORBIT_DATA_MODE!=='scheduled'||env.ORBIT_PUBLISH!=='enabled'||env.ORBIT_DATA_REVIEWED!=='yes')
+     env.ORBIT_D1_FREE_CONFIRMED!=='yes'||env.ORBIT_DATA_MODE!=='scheduled'||env.ORBIT_PUBLISH!=='enabled'||env.ORBIT_DATA_REVIEWED!=='yes')
     throw Error('Remote publishing disabled. Run npm run test:publisher for local verification.');
-  const {buckets}=await import('./tools/r2.mjs');
-  const {guardedStores}=await import('./tools/usage.mjs');
+  const {d1Stores,remoteQuery}=await import('./tools/d1.mjs');
   const {prepareDelivery}=await import('./feed-pages.mjs');
   if(!env.RUNNER_TEMP||!env.GITHUB_OUTPUT||!env.ORBIT_SITE_ORIGIN||!env.ORBIT_FEED_ORIGIN)
     throw Error('Missing Pages delivery configuration');
   const credentials=env.SPACE_TRACK_IDENTITY&&env.SPACE_TRACK_PASSWORD?
     {identity:env.SPACE_TRACK_IDENTITY,password:env.SPACE_TRACK_PASSWORD}:undefined;
   if(!credentials&&(env.SPACE_TRACK_IDENTITY||env.SPACE_TRACK_PASSWORD))throw Error('Incomplete Space-Track credentials');
-  const stores=await guardedStores(env,buckets);
-  const result=await publish({...stores,credentials,resume:env.ORBIT_RESUME});
+  const live=env.ORBIT_CURRENT_RELEASE==='empty'?null:validateManifest(JSON.parse(env.ORBIT_CURRENT_RELEASE));
+  const stores=await d1Stores(remoteQuery(env));
+  const result=await publish({...stores,credentials,live,resume:env.ORBIT_RESUME});
   console.log(result);
   for(const key of ['active','full']){
     if(Date.now()-Date.parse(result[key])>day)
       console.warn('::warning::'+key+' publication is over 24 hours old. Check source freshness.');
   }
-  await prepareDelivery(env,stores.publicStore,result);
-  console.log('Private R2 usage including conservative write reservations',stores.usage());
+  await prepareDelivery(env,stores.publicStore,result,live);
+  console.log('Private D1 refresh usage',stores.usage());
 }

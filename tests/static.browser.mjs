@@ -10,8 +10,9 @@ import {launchOptions,globeReady} from './live-navigation-fixture.mjs';
 
 guardGraphics(import.meta.url);
 const local=process.env.ORBIT_TEST_GLOBE==='local';
+const pages=process.env.ORBIT_TEST_GLOBE==='pages';
 const app=local?await (await import('../server.mjs')).start({host:'127.0.0.1',port:0,
-  offline:true,preloadCatalog:false,cache:'.orbital-cache/hosting-test'}):await preview();
+  offline:true,preloadCatalog:false,cache:'.orbital-cache/hosting-test'}):await preview(0,pages?'.orbital-cache/pages-public':undefined);
 const browser=await chromium.launch(launchOptions);
 const errors=[], requests=[];
 try {
@@ -24,8 +25,8 @@ try {
   page.on('request',r=>{if(r.url().startsWith(app.url))requests.push(new URL(r.url()).pathname);});
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR|403 \(Forbidden\)/.test(m.text()))console.log(m.text().slice(0,200));});
   await page.route('**/*',r=>r.request().url().startsWith(app.url+'/')?r.continue():r.abort());
-  if(local || process.env.ORBIT_TEST_GLOBE==='1') {
-    const mode=local?'local':'static';
+  if(local || pages || process.env.ORBIT_TEST_GLOBE==='1') {
+    const mode=local?'local':pages?'pages':'static';
     const now=Date.UTC(2026,11,22,15),publishedAt=new Date(now).toISOString();
     await page.clock.setFixedTime(now);
     const seed={publishedAt,fetchedAt:publishedAt,elements:[]};
@@ -40,6 +41,11 @@ try {
     for(const view of ['globe','map']) {
       await page.goto(app.url+'/?earthMemory=compact&view='+view);
       await globeReady(page);
+      if(pages)assert.ok(await page.evaluate(async()=>{
+        const {releaseAssets}=await import('/site-mode.mjs');
+        const {cloudReadout}=await import('/orbit-imagery.mjs');
+        return releaseAssets.referenceClouds||cloudReadout({status:'reference'},Date.now()).label==='Clouds unavailable';
+      }));
       if(view==='map')await page.locator('#world-map').waitFor({timeout:15000});
       await page.waitForTimeout(1600);
       await page.screenshot({path:'output/static-preview/'+mode+'-'+view+'.png'});

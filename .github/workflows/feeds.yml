@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && vars.ORBIT_DATA_MODE == 'scheduled' && vars.ORBIT_PUBLISH == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes' && vars.ORBIT_FEED_PROJECT != '' && vars.ORBIT_PAGES_PROJECT != '' && vars.ORBIT_FEED_PROJECT != vars.ORBIT_PAGES_PROJECT
+    if: github.ref == 'refs/heads/main' && vars.ORBIT_DATA_MODE == 'scheduled' && vars.ORBIT_D1_FREE_CONFIRMED == 'yes' && vars.ORBIT_D1_ID != '' && vars.ORBIT_PUBLISH == 'enabled' && vars.ORBIT_DATA_REVIEWED == 'yes' && vars.ORBIT_FEED_PROJECT != '' && vars.ORBIT_PAGES_PROJECT != '' && vars.ORBIT_FEED_PROJECT != vars.ORBIT_PAGES_PROJECT
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -31,20 +31,27 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: hosting/tools
+      - name: Check the existing data project before polling
+        id: current
+        env:
+          PROJECT: ${{ vars.ORBIT_FEED_PROJECT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node hosting/pages-state.mjs
       - name: Refresh private snapshots and prepare data files
         id: feeds
         env:
           ORBIT_SITE_ORIGIN: ${{ vars.ORBIT_SITE_ORIGIN }}
           ORBIT_FEED_ORIGIN: ${{ vars.ORBIT_FEED_ORIGIN }}
+          ORBIT_CURRENT_RELEASE: ${{ steps.current.outputs.release }}
           ORBIT_PUBLISH: ${{ vars.ORBIT_PUBLISH }}
           ORBIT_DATA_MODE: ${{ vars.ORBIT_DATA_MODE }}
+          ORBIT_D1_FREE_CONFIRMED: ${{ vars.ORBIT_D1_FREE_CONFIRMED }}
           ORBIT_DATA_REVIEWED: ${{ vars.ORBIT_DATA_REVIEWED }}
           ORBIT_RESUME: ${{ inputs.resume != 'none' && inputs.resume || '' }}
-          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
-          R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ORBIT_D1_ID: ${{ vars.ORBIT_D1_ID }}
+          ORBIT_D1_TOKEN: ${{ secrets.ORBIT_D1_TOKEN }}
           SPACE_TRACK_IDENTITY: ${{ secrets.SPACE_TRACK_IDENTITY }}
           SPACE_TRACK_PASSWORD: ${{ secrets.SPACE_TRACK_PASSWORD }}
         run: node hosting/publish.mjs --publish

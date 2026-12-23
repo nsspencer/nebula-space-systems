@@ -4,55 +4,51 @@ import {mkdtemp,readdir,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fixture} from './fixture.mjs';
-import {inventory,maximumRequests} from './usage.mjs';
-import {exportFeeds,feedHeaders} from '../feed-pages.mjs';
+
+import {exportFeeds,feedHeaders,prepareDelivery} from '../feed-pages.mjs';
+import {currentRelease} from '../pages-state.mjs';
 import {preflight} from '../preflight.mjs';
 
 const site='https://www.example.org';
+test('empty Pages bootstrap, authenticated project check, retry and ledger reset protection',async t=>{
+  const f=fixture(),parent=await workspace(t);
+  const env={PROJECT:'test-feeds',CLOUDFLARE_ACCOUNT_ID:'0'.repeat(32),CLOUDFLARE_API_TOKEN:'sample',
+    ORBIT_FEED_ORIGIN:'https://data.example.org',ORBIT_SITE_ORIGIN:site,RUNNER_TEMP:parent,GITHUB_OUTPUT:join(parent,'results')};
+  const project={name:env.PROJECT,production_branch:'main',subdomain:'test-feeds.pages.dev'};
+  let down=false;
+  const lookup=async(url,options)=>{
+    assert.equal(options.redirect,'error');
+    if(new URL(url).hostname==='api.cloudflare.com'){
+      assert.equal(options.headers.Authorization,'Bearer sample');
+      return Response.json({success:true,result:project});
+    }
+    assert.equal(options.headers,undefined);
+    assert.equal(url,'https://test-feeds.pages.dev/feeds/revision.json');
+    return down?new Response(null,{status:404}):Response.json(f.head());
+  };
+  assert.equal(await currentRelease(env,lookup),'empty');
+  const first=await f.run();
+  await prepareDelivery(env,f.stores().publicStore,first,null);
+  assert.match(await readFile(env.GITHUB_OUTPUT,'utf8'),/^directory=/);
+  project.canonical_deployment={id:'first'};
+  const live=JSON.parse(await currentRelease(env,lookup));
+  const fresh=fixture();
+  await assert.rejects(fresh.run({live}),/ledger/);
+  assert.equal(fresh.requests.length,0);
+  env.GITHUB_OUTPUT=join(parent,'unchanged');
+  await prepareDelivery(env,f.stores().publicStore,await f.run({live}),live);
+  await assert.rejects(readFile(env.GITHUB_OUTPUT),{code:'ENOENT'});
+  down=true;
+  await assert.rejects(currentRelease(env,lookup),/Cannot verify/);
+});
 const workspace=async t=>{
   const dir=await mkdtemp(join(tmpdir(),'orbital-feeds-test-'));
   t.after(()=>rm(dir,{force:true,recursive:true}));
   return dir;
 };
-const xml=n=>'<ListBucketResult><IsTruncated>false</IsTruncated><KeyCount>1</KeyCount><Contents><Size>'+n+'</Size></Contents></ListBucketResult>';
-
-test('billing guards reject uncertain inventories, oversized writes and excess operations before dispatch',async()=>{
-  const f=fixture();
-  assert.deepEqual(inventory(xml(78)),{count:1,bytes:78});
-  for(const bad of ['bad',xml('abc'),xml(0).replace('false','true'),xml(0).replace('>1<','>0<')])
-    assert.throws(()=>inventory(bad));
-  f.inventory=xml(960000000);
-  await assert.rejects(f.guarded(),/storage safety/);
-  assert.ok(f.operations.every(([m])=>m==='GET'));
-  f.inventory=xml(935999999);
-  const tight=await f.guarded();
-  await assert.rejects(tight.publicStore.put('feeds/test',Buffer.alloc(3)),/safety/);
-  assert.equal(f.files.size,0);
-  f.inventory=null;f.operations.length=0;
-  const stores=await f.guarded();
-  for(let i=2;i<maximumRequests;i++)await stores.privateStore.get('publisher/state.json');
-  await assert.rejects(stores.privateStore.get('publisher/state.json'),/request safety/);
-  assert.equal(f.operations.length,maximumRequests);
-});
-
-test('large cleanup queues drain across runs without locking the publisher',async()=>{
-  const f=fixture();
-  await f.run(await f.guarded());
-  const state=f.ledger();
-  for(let i=0;i<53;i++)state.retired['feeds/blobs/'+String(i).padStart(64,'0')+'.gz']=f.time-8*86400000;
-  f.files.get('/private-data/publisher/state.json').body=Buffer.from(JSON.stringify(state));
-  for(const count of [29,5,0]){
-    const stores=await f.guarded();
-    await f.run(stores);
-    assert.ok(stores.usage().requests<maximumRequests);
-    assert.equal(f.ledger().lockedUntil,0);
-    assert.equal(Object.keys(f.ledger().retired).length,count);
-  }
-});
-
-test('cached public snapshots survive outages, failed delivery, traffic and integrity errors with no R2 reads per visitor',async t=>{
+test('cached public snapshots survive outages, failed delivery, traffic and integrity errors with no database reads per visitor',async t=>{
   const f=fixture(),parent=await workspace(t);
-  const stores=await f.guarded();
+  const stores=f.stores();
   const args={...stores,site,parent};
   assert.deepEqual((await f.run(stores)).issues,[]);
   const first=await exportFeeds(args);
@@ -92,5 +88,5 @@ test('cached public snapshots survive outages, failed delivery, traffic and inte
   f.files.get(path).body=Buffer.from('damage');
   await assert.rejects(exportFeeds(args),/integrity/);
   assert.equal(await preflight(data.url,site,{local:true}),2);
-  assert.ok(stores.usage().requests<maximumRequests);
+
 });

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {parse} from 'yaml';
 import {fixture} from './fixture.mjs';
 import {preflight} from '../preflight.mjs';
-import {buckets} from './r2.mjs';
+import {remoteQuery} from './d1.mjs';
 
 const asset=(f,key)=>JSON.parse(gunzipSync(f.files.get('/public-data/feeds/blobs/'+f.head().files[key].sha256+'.gz').body));
 const state='/private-data/publisher/state.json';
@@ -37,14 +37,17 @@ test('only reviewed, explicitly enabled main jobs can write, no data publish on 
   for(const job of [app.jobs.verify,pages]){
     assert.doesNotMatch(JSON.stringify(job.steps.slice(0,-1)),/secrets\./);
   }
-  assert.doesNotMatch(JSON.stringify(data.steps.slice(0,-3)),/secrets\./);
+  assert.doesNotMatch(JSON.stringify(data.steps.slice(0,-4)),/secrets\./);
+  assert.doesNotMatch(JSON.stringify(data.steps.at(-4)),/ORBIT_D1_TOKEN|SPACE_TRACK/);
   assert.doesNotMatch(JSON.stringify(data.steps.at(-3)),/CLOUDFLARE_API_TOKEN/);
-  assert.doesNotMatch(JSON.stringify(data.steps.at(-2)),/R2_|SPACE_TRACK/);
+  assert.doesNotMatch(JSON.stringify(data.steps.at(-2)),/ORBIT_D1_TOKEN|SPACE_TRACK/);
   assert.match(data.if,/ORBIT_FEED_PROJECT != vars.ORBIT_PAGES_PROJECT/);
-  assert.throws(()=>buckets({}),/distinct/);
+  assert.match(data.if,/ORBIT_D1_FREE_CONFIRMED == 'yes'/);
+  assert.doesNotMatch(JSON.stringify(feeds),/R2_/);
+  assert.throws(()=>remoteQuery({}),/configuration/);
 });
 
-test('signed publication, source schedules across runners, 304, no unchanged uploads and seven-day cleanup',async()=>{
+test('conditional publication, source schedules across runners, 304, no unchanged uploads and previous release retention',async()=>{
   const f=fixture();
   await first(f);
   assert.equal(f.head().sequence,1);
@@ -53,7 +56,7 @@ test('signed publication, source schedules across runners, 304, no unchanged upl
   assert.equal(asset(f,'provenance').version,'v1');
   const old='/public-data/feeds/blobs/'+f.head().files.catalog.sha256+'.gz';
   for(const k of f.files.keys())assert.match(k,/^\/(public-data\/feeds\/|private-data\/publisher\/)/);
-  assert.equal(f.files.get(old).headers['cache-control'],'public, max-age=31536000, immutable');
+  assert.equal(f.files.get(old).headers['cache-control'],'immutable');
   f.requests.length=0;f.operations.length=0;
   assert.equal((await f.run()).changed,false);
   assert.equal(f.requests.length,0);
@@ -70,7 +73,7 @@ test('signed publication, source schedules across runners, 304, no unchanged upl
   assert.ok(f.files.has(old));
   f.advance(24*7);
   await first(f);
-  assert.ok(!f.files.has(old));
+  assert.ok(f.files.has(old));
   assert.equal(calls(f,'launch.tsv'),0);
   assert.equal(calls(f,'active.tsv'),1);
   assert.equal(calls(f,'EOP-'),1);
