@@ -219,7 +219,7 @@ export const terrainSampling = /* glsl */ `
     }
     // Crossfade refinements against the resident overview instead of briefly
     // exposing the coarse world texture as every new tile arrives.
-    if (layer < 3 && coverage < 1.0) {
+    if (coverage < 1.0) {
       vec2 parent = entry.ba;
       if (parent.x > 0.0) {
         float factor = exp2(parent.y - page.y);
@@ -233,7 +233,7 @@ export const terrainSampling = /* glsl */ `
         if (layer == 1) {
           vec4 halo = sampleDetail(slot, local, border, vec3(0.0), scale, min(4.0, lod + 2.6));
           coarse = vec4(sqrt(coarse.r * coarse.a), sqrt(halo.r * halo.a), 0.0, 1.0);
-        } else if (layer == 2) {
+        } else if (layer >= 2) {
           vec3 mean = sampleDetail(slot, local, border, vec3(0.0), scale, min(4.0, lod + 3.2)).rgb;
           lowpass = mix(mean, lowpass, fraction);
         }
@@ -405,10 +405,15 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     scanSun = directions;
     if (JSON.stringify(regionalWeather) === JSON.stringify(regions)) return;
     regionalWeather = regions;
-    for (const [key, entry] of resident) if (entry.layer === 3) {
+    // Independent scans can arrive seconds apart. Invalidate only pages
+    // whose own observation has changed, including in-flight requests.
+    const obsolete = entry => entry.layer === 3 &&
+      (regionalWeather ? !entry.observed || regionalWeather[entry.product] !== entry.observed : !!entry.observed);
+    for (const [key, entry] of resident) if (obsolete(entry)) {
       changed.add(entry);
       resident.delete(key);
     }
+    for (const [key, entry] of wanted) if (obsolete(entry)) wanted.delete(key);
     viewTime = forecastAt = -Infinity;
   }
 
@@ -492,7 +497,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       surface.minZoom, surface.maxZoom);
 
     function visit(tile, layer, index) {
-      if (lowDetail && index === 3) return;
+      if (lowDetail && index === 3 && globe) return;
       const { normal, bounds, zoom } = tile;
       const land = layer === surface;
       const visible = riding && zoom >= layer.minZoom ? area(tile, land) : 1;
@@ -513,6 +518,9 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       // pixel before subdividing into smaller Sentinel-2 pages.
       const threshold = urban && zoom >= 8 ? TILE_PIXELS : layer.threshold * (smallScreen ? 0.90 : 1);
       const base = riding && index < 2;
+      // One z4 cloud page spans up to sixteen z6 pages. It also covers
+      // nearby sightlines when the viewer starts turning the camera.
+      const cloudOverview = riding && index === 3 && zoom === layer.minZoom;
       const native = close && land;
       const foundation = native && target >= surface.minZoom + 2 && zoom === target - 2;
       const refine = screenSize > threshold && (!riding || visible > (expanded ? 0.018 : 0.034));
@@ -526,10 +534,10 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
         for (const child of children) visit(child, layer, index);
         // Large atlases can resolve nearly the entire view at z7. Keep a
         // continuous overview, skipping redundant intermediate levels.
-        if (!foundation && (!base || zoom < overview || (expanded && zoom === 6 && visible > 0.006))) return;
+        if (!foundation && !cloudOverview && (!base || zoom < overview || (expanded && zoom === 6 && visible > 0.006))) return;
       }
       if (zoom >= layer.minZoom) {
-        let suffix = '';
+        let suffix = '', product, observed;
         if (layer.name === 'surface' || layer.name === 'night') {
           tile.land ??= touchesLand(tile);
           if (!tile.land) {
@@ -549,12 +557,13 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
           const latitude = Math.abs(THREE.MathUtils.radToDeg(tile.latitude));
           const region = cloudRegion(longitude);
           if (!region || latitude > 62 || (!regionalWeather && !releaseAssets.referenceClouds)) return;
+          product = region.product;
           if (regionalWeather) {
-            const time = regionalWeather[region.product];
-            if (!time) return;
-            const direction = scanSun?.get(region.product);
+            observed = regionalWeather[product];
+            if (!observed) return;
+            const direction = scanSun?.get(product);
             if (direction && normal.dot(direction) + bounds.radius < 0.05) return;
-            suffix = `?observed=${encodeURIComponent(time)}`;
+            suffix = `?observed=${encodeURIComponent(observed)}`;
           }
         }
         projected.copy(bounds.center).project(camera);
@@ -568,7 +577,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
           if (base && zoom === overview) priority = 1000 + visible * 1000;
           else {
             const weight = base ? (zoom === layer.maxZoom ? 1.4 : 1.05 / (1 + (visible / 0.017) ** 3))
-              : index === 3 ? 0.40 : 0.82;
+              : cloudOverview ? 1.6 : index === 3 ? 1.05 : 0.82;
             // Foreshortening makes each distant page cover few pixels,
             // yet it can span a long, very visible strip of the horizon.
             const range = expanded ? Math.min(2.7, Math.max(1, distance * 9)) : 1;
@@ -592,7 +601,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
         }
         const key = `${layer.name}/${tile.key}${suffix}`;
         if (!tilePresent(key)) return;
-        choices.push({ tile, layer: index, key, urban,
+        choices.push({ tile, layer: index, key, urban, product, observed,
           priority: urban ? priority * tile.peak / 360 : priority });
       }
     }
@@ -601,6 +610,17 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       for (const root of layer === surface ? landRoots : roots) visit(root, layer, index);
     });
     choices.sort((a, b) => b.priority - a.priority);
+    if (riding) {
+      // Day overview and cloud tiles share the same origin and connection
+      // budget. Interleave the largest cloud footprints with the overview
+      // so even a two-connection device can start both layers at once.
+      let next = 1;
+      for (let i = 0; i < choices.length && next < 11; i++) {
+        if (choices[i].layer !== 3) continue;
+        if (i > next) choices.splice(next, 0, choices.splice(i, 1)[0]);
+        next += 3;
+      }
+    }
     let budget = expanded ? 26 : smallScreen ? 6 : 10;
     return choices.filter(choice => !choice.urban || budget-- > 0);
   }
@@ -640,20 +660,45 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       view.updateMatrixWorld(true);
     }
     const choices = choicesFor(view, height, sun, lowDetail, zoomDistance != null);
+    const riding = zoomDistance == null;
     const anticipate = !lowDetail && (!directTiles || tileBudget() > 2);
     const reserve = !anticipate ? 0 : expanded && velocity && lead > 0 ? 14 : 4;
     let baseLeft = slots.length, landLeft = landSlots.length;
     const reservePerPool = Math.ceil(reserve / 2);
+    // A turn often passes through empty sky. Protect recent cloud pages
+    // and let a few started downloads finish. Never start offscreen work
+    // for this grace period or grow the atlas to hold it.
+    const warm = [];
+    if (riding) {
+      const visible = new Set(choices.filter(entry => entry.layer === 3).map(entry => entry.key));
+      const limit = Math.ceil(slots.length / 10);
+      let inflight = smallScreen || tileBudget() <= 2 ? 1 : 3;
+      for (const entry of wanted.values()) {
+        if (entry.layer !== 3 || entry.seen == null || now - entry.seen > 6000 || visible.has(entry.key)) continue;
+        if (!resident.has(entry.key)) {
+          if (!pending.has(entry.key) || !inflight) continue;
+          inflight--;
+        }
+        warm.push(entry);
+        if (warm.length === limit) break;
+      }
+    }
+    const held = Math.max(reservePerPool, warm.length);
     wanted = new Map();
     for (const entry of choices) {
       if (entry.layer === 2) {
         if (landLeft <= reservePerPool) continue;
         landLeft--;
       } else {
-        if (baseLeft <= reservePerPool) continue;
+        if (baseLeft <= held) continue;
         baseLeft--;
       }
+      if (riding && entry.layer === 3) entry.seen = now;
       wanted.set(entry.key, entry);
+    }
+    for (const entry of warm) {
+      wanted.set(entry.key, { ...entry, retained: true });
+      baseLeft--;
     }
     // Extrapolate the orbital frame a short distance along the ground track.
     // Predicted pages can occupy spare slots only, behind all visible pages.
@@ -688,9 +733,9 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       wanted.set(entry.key, { ...entry, predicted: true });
       if (--spare === 0) break;
     }
-    for (const key of wanted.keys()) {
+    for (const [key, choice] of wanted) {
       const entry = resident.get(key);
-      if (entry) entry.used = now;
+      if (entry && !choice.retained) entry.used = now;
     }
   }
 
@@ -727,7 +772,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   }
 
   async function receiveBatch(keys) {
-    const batch = { waiting: new Set(keys), controller: new AbortController() };
+    const batch = { waiting: new Set(keys), controller: new AbortController(), center: rideTerrain.value && keys.length <= 6 };
     streams.add(batch);
     const query = new URLSearchParams();
     for (const key of keys) query.append('tile', key);
@@ -759,7 +804,8 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     for (const batch of streams) {
       let useful = 0;
       for (const key of batch.waiting) if (wanted.has(key)) useful++;
-      if (!useful || useful * 2 < batch.waiting.size) batch.controller.abort();
+      // Let the small initial ride batch finish through a brief turn.
+      if (!useful || (!batch.center && useful * 2 < batch.waiting.size)) batch.controller.abort();
     }
     for (const queue of [compressed, decoded]) {
       for (let i = queue.length - 1; i >= 0; i--) {
@@ -799,7 +845,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     const windowSize = Math.min(budget * 2, moving ? 4 : smallScreen ? 8 : 18);
     if (downloads.size >= windowSize || pending.size >= windowSize + 8) return;
     for (const [key, choice] of wanted) {
-      if (resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
+      if (choice.retained || resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
       if (choice.predicted && (moving || budget <= 2 || downloads.size >= 2)) break;
       void receiveDirect(key, choice.predicted);
       if (downloads.size >= windowSize || pending.size >= windowSize + 8) break;
@@ -816,10 +862,11 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
       // Limit speculative traffic while the destination keeps changing.
       // Keep the first center pages independent of the screen edges so
       // canceling an obsolete batch cannot stall the area in focus.
-      let size = moving ? 4 : lastZoom != null && lastZoom < 1.2 && !streams.size ? 8 : smallScreen ? 32 : 64;
+      let size = moving ? 4 : rideTerrain.value && !streams.size ? 6 :
+        lastZoom != null && lastZoom < 1.2 && !streams.size ? 8 : smallScreen ? 32 : 64;
       let keys = [];
       for (const [key, choice] of wanted) {
-        if (resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
+        if (choice.retained || resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
         if (moving && choice.predicted) break;
         pending.add(key);
         keys.push(key);
@@ -839,7 +886,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     if (loading >= limit || pending.size >= limit * 2) return;
     for (const [key, choice] of wanted) {
       if (loading >= limit || pending.size >= limit * 2 || (choice.predicted && pending.size)) break;
-      if (resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
+      if (choice.retained || resident.has(key) || pending.has(key) || failedUntil.get(key)?.until > now) continue;
       pending.add(key);
       loading++;
       const image = new Image();

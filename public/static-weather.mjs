@@ -6,9 +6,6 @@ import {coverage} from './cloud-coverage.mjs';
 import {releaseAssets} from './site-mode.mjs';
 
 const minute=60000;
-const history=new Map();
-let next=0, regions={}, backfill=false, pending;
-const published=new Map();
 
 async function checkedPNG(response,width,height) {
   const blob=await response.blob();
@@ -96,39 +93,49 @@ export async function packMeteosat(blobs,width,height){
   }finally{canvas.width=canvas.height=1;}
 }
 
-async function observe(s,time,scale=1) {
-  let raw;
-  if(s.msg){
-    // Wait for both requests to settle before starting another pair. A late
-    // or interrupted mask must never get paired with a different IR scan.
-    const pair=await Promise.allSettled([false,true].map(async mask=>
-      checkedPNG(await requestMeteosat(s,time,mask,scale),s.width/scale,HEIGHT/scale)));
-    for(const result of pair)if(result.status==='rejected')throw result.reason;
-    raw=await packMeteosat(pair.map(r=>r.value),s.width,HEIGHT);
-  } else raw=await readGibs(decodePNG,resize,s,time);
+async function observe(s,time,scale=1,decode=task=>task()) {
   const id=sectors.indexOf(s).toString(16)+scale+time.toString(16).padStart(22,'0');
-  return {id,time,scale,data:coverage(s,raw)};
+  const classify=raw=>({id,time,scale,data:coverage(s,raw)});
+  if(!s.msg)return classify(await readGibs(decodePNG,resize,s,time));
+  // A late or interrupted mask must never get paired with another IR scan.
+  const pair=await Promise.allSettled([false,true].map(async mask=>
+    checkedPNG(await requestMeteosat(s,time,mask,scale),s.width/scale,HEIGHT/scale)));
+  for(const result of pair)if(result.status==='rejected')throw result.reason;
+  return decode(async()=>classify(await packMeteosat(pair.map(r=>r.value),s.width,HEIGHT)));
 }
 
-export async function readStaticScan(id) {
-  if(published.has(id))return published.get(id);
-  throw Error('Expired observation');
-}
+const liveSources={
+  candidates,observe,latestRegionalTime,
+  parallelPreviews:!globalThis.navigator?.connection?.saveData &&
+    !/2g|3g/.test(globalThis.navigator?.connection?.effectiveType),
+  capabilities:()=>get(EUMET+'?service=WMS&version=1.3.0&request=GetCapabilities',13000).then(r=>r.text()),
+};
 
-async function acquire(now) {
-  const capabilities=!releaseAssets.meteosat ? Promise.resolve('') : get(EUMET+'?service=WMS&version=1.3.0&request=GetCapabilities',13000)
-    .then(r=>r.text()).catch(()=>'');
+async function acquire({now,history,regions,backfill,ready,source}) {
+  const capabilities=!releaseAssets.meteosat ? Promise.resolve('') : source.capabilities().catch(()=>'');
   const detail=Promise.all(CLOUD_REGIONS.map(async ({product})=>{
-    const time=await latestRegionalTime(product,now).catch(()=>null);
-    if(time && now-Date.parse(time)<60*minute)regions[product]=time;
-    else delete regions[product];
+    const time=await source.latestRegionalTime(product,now).catch(()=>null);
+    // A transient catalog failure must not evict a current observation.
+    // Both times are ISO seconds in UTC, so a lagging catalog cannot roll back.
+    if(time && (!regions[product] || time>regions[product]))regions[product]=time;
+    if(now-Date.parse(regions[product])>=60*minute)delete regions[product];
   }));
-  // One sector at a time per provider. Never stall the Pacific on an
-  // Atlantic map request, or let older scans delay the latest observations.
+  // Overlap small time-index requests, but keep the much larger scan
+  // downloads and their decode buffers serialized per provider.
+  const available=new Map(sectors.filter(s=>!s.msg || releaseAssets.meteosat)
+    .map(s=>[s,source.candidates(s,capabilities,now).catch(()=>[])]));
+  // Both small preview pairs can be on the wire together. Pack and classify
+  // only one at a time so only one set of full-sized scratch planes exists.
+  let decoding=Promise.resolve();
+  function decode(task){
+    const result=decoding.then(task);
+    decoding=result.then(()=>{},()=>{});
+    return result;
+  }
   async function update(s,priors){
     const scans=(history.get(s.name)??[]).filter(item=>now-item.time<90*minute);
     history.set(s.name,scans);
-    const times=await candidates(s,capabilities,now).catch(()=>[]);
+    const times=await available.get(s);
     for(const time of times){
       const same=time===scans[0]?.time;
       if(time<scans[0]?.time || (same && scans[0].scale===1))break;
@@ -137,9 +144,9 @@ async function acquire(now) {
       // for its own higher-resolution replacement.
       const scale=s.msg&&!scans.length&&!backfill?4:1;
       try {
-        const scan=await observe(s,time,scale).catch(error=>{
+        const scan=await source.observe(s,time,scale,decode).catch(error=>{
           if(!s.msg || same || scale!==1)throw error;
-          return observe(s,time,4);
+          return source.observe(s,time,4);
         });
         if(same)scans[0]=scan;
         else { scans.splice(1);scans.unshift(scan); }
@@ -147,6 +154,7 @@ async function acquire(now) {
       } catch { /* Newly indexed scans may not yet be complete. */ }
     }
     if(scans.length===2 && scans[0].time-scans[1].time>30*minute) scans.pop();
+    if(scans.length)ready();
     if(backfill && scans.length===1) {
       const prior=times.find(t=>scans[0].time-t>=5*minute && scans[0].time-t<=30*minute);
       if(prior)priors.push({s,prior,scans});
@@ -154,33 +162,23 @@ async function acquire(now) {
   }
   async function group(msg){
     const priors=[];
+    if(msg && !backfill && source.parallelPreviews){
+      await Promise.all(sectors.filter(s=>s.msg).map(s=>update(s,priors)));
+      return;
+    }
     for(const s of sectors)if(s.msg===msg)await update(s,priors);
     for(const {s,prior,scans} of priors){
-      try {scans.push(await observe(s,prior,scans[0].scale));}catch { /* Retry on next update. */ }
+      try {scans.push(await source.observe(s,prior,scans[0].scale));}catch { /* Retry on next update. */ }
     }
   }
   await Promise.all([detail,group(false),releaseAssets.meteosat && group(true)]);
 }
 
-export async function staticWeather() {
-  if(!pending && Date.now()>=next){
-    pending=acquire(Date.now()).finally(()=>{
-      next=Date.now()+(backfill?5*minute:8000);
-      backfill=true;
-      pending=null;
-    });
-  }
-  // Publish complete sectors as they arrive. Polling shares the same work,
-  // even when the provider takes longer than one polling interval.
-  if(pending){
-    let timer;
-    try { await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(resolve,6000);})]); }
-    finally { clearTimeout(timer); }
-  }
+function manifest({history,regions,published,serverTime,next,acquisitionPending}) {
   // Pin the exact buffers in this manifest through the tracking call, even
   // if another sector finishes or rotates its history in the meantime.
   published.clear();
-  const pairs=[],observations={},previews=[],serverTime=Date.now();
+  const pairs=[],observations={},previews=[];
   for(const s of sectors){
     const [current,prior]=history.get(s.name)??[];
     if(!current || serverTime-current.time>=90*minute)continue;
@@ -191,11 +189,47 @@ export async function staticWeather() {
     pairs.push({...s,time:current.time,current:current.id,coverage:true,
       ...(prior && {from:prior.time,prior:prior.id,priorCoverage:true})});
   }
-  const refreshing=!!pending||next-serverTime<=8000;
-  if(!pairs.length)return {status:pending?'checking':'reference',serverTime,refreshing};
+  const refreshing=acquisitionPending||next-serverTime<=8000;
+  if(!pairs.length)return {status:acquisitionPending?'checking':'reference',serverTime,refreshing,acquisitionPending};
   const epoch=Math.max(...Object.values(observations));
   const revision=pairs.map(s=>s.current).join('.');
   const tracking={native:true,pairs,epoch,revision:revision+'-'+pairs.map(s=>s.prior??'').join('.')};
-  return {serverTime,regions,observations,previews,revision,tracking,native:true,
-    refreshing,status:cloudStatus(observations,serverTime,false)};
+  return {serverTime,regions:{...regions},observations,previews,revision,tracking,native:true,
+    refreshing,acquisitionPending,status:cloudStatus(observations,serverTime,false)};
 }
+
+export function createStaticWeather(source=liveSources,clock=()=>Date.now()) {
+  const history=new Map(), published=new Map(), regions={};
+  let next=0, backfill=false, pending;
+
+  async function readStaticScan(id) {
+    if(published.has(id))return published.get(id);
+    throw Error('Expired observation');
+  }
+
+  async function staticWeather() {
+    const now=clock();
+    if(!pending && now>=next){
+      // Only a cold start waits. Wake on the first usable sector, even if
+      // another provider or the regional detail catalog is still downloading.
+      let ready;
+      const first=new Promise(resolve=>{ready=resolve;});
+      pending=acquire({now,history,regions,backfill,ready,source}).finally(()=>{
+        next=clock()+(backfill?5*minute:8000);
+        backfill=true;
+        pending=null;
+      });
+      let timer;
+      if(published.size)ready();
+      else timer=setTimeout(ready,6000);
+      try { await Promise.race([pending,first]); }
+      finally { clearTimeout(timer); }
+    }
+    // Re-polls only snapshot the current buffers. Never wait again on the
+    // same request or start a second provider pass while a scan is in flight.
+    return manifest({history,regions,published,serverTime:clock(),next,acquisitionPending:!!pending});
+  }
+  return {staticWeather,readStaticScan};
+}
+
+export const {staticWeather,readStaticScan}=createStaticWeather();

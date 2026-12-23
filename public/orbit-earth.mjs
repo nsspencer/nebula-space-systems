@@ -350,7 +350,9 @@ const cloudSampling = /* glsl */ `
     #ifdef ORBIT_STARTUP
       return globalCoverage;
     #else
-    if (lowDetail || (useWeather && globalCoverage <= 0.10)) return globalCoverage;
+    // The relief and shadow passes already scale down on slow frames. Keep
+    // sampling resident cloud imagery when steering trips that threshold.
+    if ((lowDetail && !rideTerrain) || (useWeather && globalCoverage <= 0.10)) return globalCoverage;
     float longitude = fract(uv.x) * 360.0 - 180.0;
     float latitude = (uv.y - 0.5) * 180.0;
     vec4 region = satelliteCloudRegion(longitude);
@@ -1185,6 +1187,12 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   const compact = smallScreen || textureLimit < 8192;
   const cloudImage = compact ? 'earth-cloud-coverage-mobile.jpg' : 'earth-cloud-coverage.jpg';
   const dayImage = compact || (navigator.deviceMemory ?? 8) < 8 ? 'earth-day-mobile.jpg' : 'earth-day.jpg';
+  // A static release without reference imagery starts with a clear texture.
+  // Fetch observations in the same worker we use for tracking while the
+  // base images load. Defer raster assembly until the renderer is ready.
+  let tracker, trackedRevision, stopTracking;
+  let acquisition = !DISCONNECTED && staticSite && !releaseAssets.referenceClouds
+    ? trackClouds({acquire:true}) : null;
   const [day, cityImage, cloudRaster, referenceClouds, waterImage] = await Promise.all([
     reduced ? compactDayRaster() : loadRaster(ASSETS + dayImage, textureLimit, true),
     loadTexture('earth-city-lights-mobile.jpg'),
@@ -1193,7 +1201,11 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
     releaseAssets.referenceClouds ? loadTexture('earth-weather-reference.png')
       : new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat),
     loadTexture('earth-ocean.jpg'),
-  ]);
+  ]).catch(error => {
+    if (stopTracking) stopTracking();
+    else tracker?.terminate();
+    throw error;
+  });
   const terrain = new THREE.Texture(day.image);
   terrain.flipY = !day.southFirst;
   terrain.needsUpdate = true;
@@ -1301,21 +1313,23 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   let checking;
   let nextCheck = -Infinity;
   let fadeStart = -Infinity;
+  let fadeDuration = 1250;
   let lastDepthTime = -Infinity;
   let cloudMode = 'estimate', replayStart = 0, cloudsVisible = true;
   const detailTimes = [0, 0, 0];
 
-  let tracker, trackedRevision;
   function trackClouds(tracking, publish) {
     // refreshWeather serializes calls, including transfers. If the worker
     // stalls, discard it and retry on a later poll while the image stays live.
     return new Promise(resolve => {
       const stop = () => {
         clearTimeout(timeout);
+        stopTracking = null;
         tracker?.terminate();
         tracker = null;
         resolve(null);
       };
+      stopTracking = stop;
       const timeout = setTimeout(stop, tracking.acquire ? 180000 : 90000);
       try {
         tracker ??= new Worker(new URL('./weather-tracker.mjs', import.meta.url), { type: 'module' });
@@ -1326,6 +1340,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
             return;
           }
           clearTimeout(timeout);
+          stopTracking = null;
           tracker.onmessage = tracker.onerror = tracker.onmessageerror = null;
           resolve(data);
         };
@@ -1334,13 +1349,14 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
     });
   }
 
-  function fadeFlow(flow) {
+  function fadeFlow(flow, firstObservation = false) {
     const previous = uniforms.oldFlow.value;
     if (previous !== stillFlow && previous !== uniforms.cloudFlow.value) previous.dispose();
     uniforms.oldFlow.value = uniforms.cloudFlow.value;
     uniforms.oldClock.value.copy(uniforms.cloudClock.value);
     uniforms.cloudFlow.value = flow;
     uniforms.weatherBlend.value = 0;
+    fadeDuration = firstObservation ? 240 : 1250;
     fadeStart = performance.now();
   }
 
@@ -1373,7 +1389,9 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         if (!offlineCloud) { weather={status:'reference'}; return; }
         latest={...offlineCloud,serverTime:Date.now(),offline:true,regions:{},status:'cached'};
       } else if (staticSite) {
-        latest = (await trackClouds({acquire:true}))?.weather;
+        const scan = acquisition ?? trackClouds({acquire:true});
+        acquisition = null;
+        latest = (await scan)?.weather;
         if (!latest) throw Error('Browser cloud acquisition unavailable');
       } else {
         const response = await fetch(`/api/weather?quality=${quality}`, { signal: AbortSignal.timeout(18000) });
@@ -1382,7 +1400,10 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         latest.serverTime += (Number(response.headers?.get('age')) || 0)*1000;
       }
       latest.receivedAt = performance.now();
-      if (latest.refreshing) nextCheck = now + 8000;
+      // A pending browser acquisition shares the current provider requests.
+      // Pick up newly complete sectors without waiting a full retry cycle.
+      if (staticSite && latest.acquisitionPending) nextCheck = latest.receivedAt + 1250;
+      else if (latest.refreshing) nextCheck = now + 8000;
       if (!latest.revision) {
         weather = revision ? { ...weather, status: 'cached' } : latest;
         return;
@@ -1391,7 +1412,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         const {polar}=(await trackClouds({polar:true}))??{};
         if(polar){
           latest.polar=polar;
-          if(polar.refreshing)nextCheck=now+8000;
+          if(polar.refreshing)nextCheck=Math.min(nextCheck,now+8000);
           latest.revision+=':airs:'+polar.serial;
           latest.tracking.revision+=':airs:'+polar.serial;
         }
@@ -1401,6 +1422,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
       const samePair = latest.tracking && latest.tracking.revision === weather.tracking?.revision;
       latest.motion = samePair ? weather.motion : null;
       const publish = raster => {
+        const fromEmpty = !uniforms.useWeather.value && !releaseAssets.referenceClouds;
         if (newImage) {
           latest.footprint=raster.footprint;
           if(renderer.domElement?.dataset){
@@ -1431,7 +1453,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
           revision = latest.revision;
         }
         if (!samePair) trackedRevision = null;
-        if (newImage || (!samePair && weather.motion)) fadeFlow(samePair ? uniforms.cloudFlow.value : stillFlow);
+        if (newImage || (!samePair && weather.motion)) fadeFlow(samePair ? uniforms.cloudFlow.value : stillFlow, fromEmpty);
         for (const [index, { product }] of CLOUD_REGIONS.entries()) {
           const date = latest.regions[product];
           detailTimes[index] = date ? Date.parse(date) : 0;
@@ -1476,6 +1498,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   // are ready, so cloud tops and their shadows change detail together.
   let readyStages;
   async function prepare(camera) {
+    refreshWeather(performance.now());
     // Compact sessions cannot afford two complete sets of GPU programs
     // while the spacecraft is loading. Compile the final shaders once.
     if (reduced || !renderer.extensions.has('KHR_parallel_shader_compile')) {
@@ -1547,7 +1570,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
       refreshWeather(now);
       advanceWeather(now, cloudLead);
       if (uniforms.weatherBlend.value < 1) {
-        uniforms.weatherBlend.value = Math.min(1, Math.max(0, (now - fadeStart) / 1250));
+        uniforms.weatherBlend.value = Math.min(1, Math.max(0, (now - fadeStart) / fadeDuration));
         if (uniforms.weatherBlend.value === 1) {
           const previous = uniforms.previousWeatherClouds.value;
           if (previous !== uniforms.weatherClouds.value) previous.dispose();

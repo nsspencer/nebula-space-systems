@@ -672,8 +672,11 @@ export async function createOrbitScene(canvas) {
     if (phase === 'departing' && progress < .93)
       destination = flightPose(position, velocity, camera.aspect, 1, shot.seconds, controls, fill, shot.bearing, frame);
     const detail = phase !== 'returning' || progress < .47;
+    // A ride destination already describes the final camera. A zoom target
+    // would switch the tile planner to globe mode until the very last frame.
+    const globeZoom = phase === 'pullback' ? destination.position.length() : undefined;
     earth.update(sun, camera, height * pixelRatio, now, detail, velocity, phase === 'orbit' ? (accelerated ? 75 : 18) : 0,
-      destination?.position.length(), cloudLead, undefined, destination ? destinationCamera(destination) : undefined, destination?.fov);
+      globeZoom, cloudLead, undefined, destination ? destinationCamera(destination) : undefined, destination?.fov);
     if (analysisLayer) analysisLayer.group.visible=false;
     drawEarth(sun, time, now, light);
     vehicleDepth=vehicleCamera.position.lengthSq()<2350**2;
