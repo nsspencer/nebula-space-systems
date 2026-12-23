@@ -1,0 +1,46 @@
+{
+  "origin": "https://www.nebulaspacesystems.com",
+  "browser": "159.0.8154.113",
+  "experimentalPlatform": true,
+  "codexTestAdapter": true,
+  "revoked": true,
+  "bridgeRequests": [],
+  "mapWithoutCharts": true,
+  "chartRenderer": "echarts",
+  "calls": 98,
+  "discovered": 53,
+  "exercised": [
+    "of_status",
+    "of_catalog",
+    "of_new",
+    "of_commands",
+    "of_run",
+    "of_wait",
+    "of_results",
+    "of_passes",
+    "of_workflow",
+    "of_query",
+    "of_validate",
+    "of_export",
+    "of_stream",
+    "of_transfer",
+    "of_design",
+    "of_render",
+    "of_view",
+    "of_live"
+  ],
+  "angleSamples": 361,
+  "calibratedWatts": [
+    4,
+    6,
+    7
+  ],
+  "hashes": {
+    "csv": "6ddaa4392b5df0d384a85b95d144f54f5220642723d7b5bac151321c716c3fb2",
+    "jsonl": "1b30c7ae7eaeeb7ced0d6a86c273402ebccd8be2f4a2047b5bdad71c86c565b3",
+    "svg": "b25cfbe802e00cf38fb5794b6081ee13d50b3dbace00b03a6fff9dccb8decbe6",
+    "geography": "c91aae50938e86579067e9d3c2c081427738017b72c1afc9ef755d4051e1c371",
+    "png": "589ac63276d4634dc12e1aeb7243801c62283db0e21e78dccd4a4446e643b2ca",
+    "webm": "ebfa2a1ade4e718d1dca6934b8932d9bf346a76a65e7b8d594f6c12849c5e54b"
+  }
+}

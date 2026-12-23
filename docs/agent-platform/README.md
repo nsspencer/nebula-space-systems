@@ -8,7 +8,17 @@ The current [registry audit](MCP-COVERAGE.md) covers 53 tools, 27 commands, 19 o
 
 Run `node tests/site-tools.browser.mjs` locally with installed development dependencies. Set `NSS_BUNDLE` to a disconnected site directory to block external requests, or `NEBULA_CHART_OUTAGE=yes` to exercise a missing chart asset. Set `NEBULA_LIVE_SITE=yes` only for a production verification with synthetic data. With `NEBULA_SITE_CODEX=yes`, an installed Codex app-server uses a temporary test adapter between its MCP client and browser-native tool invocations. This verifies the protocol and the browser tools. It does not verify the desktop product's own browser handoff, model selection or prompt interpretation.
 
-### Production release check
+### Public release and result windows
+
+On 23 December 2026 [the production workflow](https://github.com/nsspencer/orbital-field/actions/runs/51377970352) published `6e33c52`. The public domain and the Cloudflare deployment matched after propagation. An anonymous GitHub request returned the repository, commit and Apache-2.0 license. [Desktop and mobile link checks](../../tests/public-links.browser.mjs) confirmed that showing the source link makes no GitHub request.
+
+The installed Codex client discovered 53 site tools. The [live plotting run](windows-live.json) exercised all eleven chart types, two SVG exports, a six-panel PNG, presentation in Studio tabs, paging, comparison, replacing one result, selecting Earth windows, releasing jobs and revoking tools. The [test](../../tests/plot-mcp.browser.mjs) made 79 calls using Chrome 159 with the experimental WebMCP flag and the temporary Codex adapter described above. Local, disconnected and production runs had identical export hashes. The browser job peaked at 1,462.9 MiB on production.
+
+The [Studio journey](../../tests/field-journey.browser.mjs) built a station and lighting scenario, verified four contacts, 347 samples and 61 lighting events, and exercised the tab picker, reorder, save, reopen and import. The [editor check](../../tests/window-editor-check.browser.mjs) used the local stdio bridge to dock, minimize and restore a tool, verified protection against remote closure, and checked that a background chart released its canvas buffer and restored the selected zoom. The Windows guard stopped an earlier run of the Studio journey. Its final run used compact Earth settings and omitted the unused live catalog, with the same memory guard. The focused Node suite passed 209 tests.
+
+The [live mission run](windows-mission.json) made another 98 calls using the same adapter. It checked a 361-sample look-angle report, event intervals, formula results, tabular output, geographic rendering, animation and switching between live 2D and 3D views. It made no bridge download requests. This verifies the Codex MCP client and site tools. The native Codex app handoff from a natural-language prompt was not tested.
+
+### Earlier production release check
 
 On 23 December 2026 [production checks and the Pages upload](https://github.com/nsspencer/orbital-field/actions/runs/51351520976) passed for `4586482`. Cloudflare confirmed that revision on `www.nebulaspacesystems.com`. A fresh session loaded the deployed modules over HTTPS. The installed Codex client discovered 52 authorized tools and made 98 calls across 18 of them using the temporary adapter. The [record of the run](site-live.json) includes the tool names and file digests. No local bridge or skill was downloaded. Revocation removed all registrations.
 

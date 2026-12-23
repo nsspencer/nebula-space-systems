@@ -1,0 +1,28 @@
+{
+  "browser": "159.0.8154.113",
+  "origin": "https://www.nebulaspacesystems.com",
+  "portableBundle": false,
+  "codexTestAdapter": true,
+  "discovered": 53,
+  "revoked": true,
+  "charts": [
+    "line",
+    "scatter",
+    "area",
+    "step",
+    "bar",
+    "boxplot",
+    "histogram",
+    "cdf",
+    "heatmap",
+    "pie",
+    "donut"
+  ],
+  "calls": 79,
+  "hashes": {
+    "plot-mcp-boxplot.svg": "fc55b563ce46a6158495e43a3c86a9d022b96f8e25f773265762a1de456c04be",
+    "plot-mcp-bar.svg": "52bed813d63af4b72d334dde20eaa6b4163058a1a9eca85d442e63f47624baab",
+    "plot-mcp-dashboard.png": "6c130dbf68431345052bf59d472026cb528a1adff4e9693d3e3aaf2110e55576"
+  },
+  "windows": true
+}
