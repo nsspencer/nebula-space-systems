@@ -66,8 +66,8 @@ if(process.argv.includes('--refresh')){
   seed.active=await activeSnapshot(seed.active);
   const source=await fetchFull(seed.full);
   if(source && Date.parse(source.publishedAt)>Date.parse(seed.full.publishedAt)){
-    const {elements,version,publishedAt,fetchedAt,provider}=source;
-    seed.full={elements,version,publishedAt,fetchedAt,provider};
+    const {elements,identities,version,publishedAt,fetchedAt,provider}=source;
+    seed.full={elements,identities,version,publishedAt,fetchedAt,provider};
     manifest=source.manifest;
   }
   for(const key of ['full','active'])console.log(key,seed[key].publishedAt,seed[key].elements.length);
@@ -93,6 +93,10 @@ const generated=new Map([
 `],
   ['404.html','<!doctype html><title>Not found</title>Resource unavailable.']
 ]);
+// On hosted builds an older remote snapshot can replace the bundled rows.
+// Let a user opening the details panel recover just the ID/date index
+// without downloading and parsing the full bootstrap catalog again.
+if(feedOrigin&&seed.full.identities)generated.set('feeds/identities.json',JSON.stringify(seed.full.identities));
 // All static builds can be opened on loopback. The browser still checks
 // the installation's bridge policy and requires the operator's approval.
 const bridge=await webBridge();

@@ -67,6 +67,14 @@ self.onmessage = async ({ data }) => {
       self.postMessage({id:data.id,result:{record:layers.record(data.satelliteId,true),metadata:{version,sources,offline}}});
     } else if(data.type==='live-records'){
       self.postMessage({id:data.id,result:data.ids.map(id=>layers.record(id,true))});
+    } else if (data.type === 'satellite-info') {
+      const id=String(data.satelliteId);
+      let info=layers.identity(id);
+      if(staticSite&&!info.launchDate&&/^[1-9]\d{0,8}$/.test(id)){
+        const {bundledIdentity}=await import('./static-catalog.mjs');
+        info=layers.identity(id,await bundledIdentity(id));
+      }
+      self.postMessage({id:data.id,result:info});
     } else if (data.type === 'ride-elements' || data.type === 'live-elements') {
       self.postMessage({ id: data.id, result: layers.record(data.satelliteId, data.type === 'live-elements') });
     } else if (data.type === 'orbit-frame') {

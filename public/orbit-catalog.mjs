@@ -320,7 +320,10 @@ export function catalogLayers(library) {
         const candidate = next.get(id);
         const state = candidate && stateAt(candidate.satrec, candidate.epoch, library);
         const finite = v => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
-        if (finite(state?.position) && finite(state?.velocity)) continue;
+        if (finite(state?.position) && finite(state?.velocity)) {
+          if(objects?.[id]?.[5])candidate.identity=objects[id][5];
+          continue;
+        }
         rejected++;
         next.delete(id);
         rows.delete(id);
@@ -329,6 +332,7 @@ export function catalogLayers(library) {
         if (!fallback) continue;
         const restored = prepareCatalog([fallback], library, objects).get(id);
         if (restored) {
+          if(fallback===prior)restored.identity=live.get(id).identity;
           next.set(id, restored);
           rows.set(id, fallback);
         }
@@ -356,6 +360,17 @@ export function catalogLayers(library) {
       isolated = only;
       overlay = next;
       return merged();
+    },
+    identity(id, fallback) {
+      const [code,date,status,site]=(live.get(id)?.identity??'').split('|');
+      const [prior,launch]=(fallback??'').split('|');
+      const matches=!code||!prior||code===prior;
+      const info={};
+      if(code||prior)info.designator=code||prior;
+      if(date||matches&&launch)info.launchDate=date||launch;
+      if(status)info.status=status;
+      if(site)info.site=site;
+      return info;
     },
     record(id, liveOnly = false) {
       if (!liveOnly && pinned.has(id)) return pinned.get(id);

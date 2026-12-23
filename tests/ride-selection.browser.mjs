@@ -79,10 +79,18 @@ try {
     assert.match(await l('orbit-name').textContent(),/ISS/);
   };
   await select();
+  await click('ride-target-details');
+  await l('sat-detail-name').filter({hasText:'HST'}).waitFor();
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  assert.match(await l('orbit-name').textContent(),/ISS/);
+  await page.keyboard.press('Escape');
+  assert.ok(await l('satellite-panel').isHidden());
+  assert.ok(await l('ride-target').isVisible());
   await page.keyboard.press('Escape');
   assert.ok(await l('ride-target').isHidden());
   await ride.waitFor();
   // A drag which ends right where it began is still a drag.
+  await page.mouse.move(x,y);
   await page.mouse.down();
   await page.mouse.move(x+18,y);
   await page.mouse.move(x,y);
@@ -102,6 +110,10 @@ try {
   await ride.waitFor();
   await l('orbit-map').waitFor();
   assert.ok(await l('ride-target').isHidden());
+  await click('ride-altitude-details');
+  await l('sat-detail-name').filter({hasText:'HST'}).waitFor();
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  await click('sat-detail-close');
   const phases=await page.evaluate(()=>window.phases);
   assert.ok(phases.includes('boarding'));
   assert.ok(!phases.includes('globe'));

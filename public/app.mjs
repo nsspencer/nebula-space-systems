@@ -1,5 +1,6 @@
 import { createTimeline } from './timeline.mjs';
 import { createPanelController } from './panel-controller.mjs';
+import { createSatellitePanel } from './satellite-panel.mjs';
 import { configureTiles } from './earth-tiles.mjs';
 import {staticSite,DISCONNECTED} from './site-mode.mjs';
 import {plotCSV} from './figures.mjs';
@@ -60,6 +61,10 @@ let flightLoading, timeline, projects, skyRecord, personalObserver;
 const scenarioWindow = () => projects?.active ?? null;
 const isLive = () => !lap;
 const playbackRate = () => lap?.rate ?? 1;
+const satellitePanel=createSatellitePanel({
+  panels:interfacePanels,owners:()=>metadata?.owners??{},timeNow,isLive,rate:playbackRate,
+  lookup:satelliteId=>talk('satellite-info',{satelliteId})
+});
 const currentRecord = () => flight?.active ? flight.record : skyRecord;
 const elevation = () => Number(el('analysis-mask').value);
 const selectionChanged = () => queueMicrotask(() => {
@@ -633,6 +638,7 @@ async function loadCatalog() {
       if (flight?.satelliteId) {
         await talk('ride-elements', { satelliteId: flight.satelliteId }).then(record => flight.updateRecord(record)).catch(() => {});
       }
+      if(chosen)void refreshSkySelection();
     }).finally(() => { refresh = null; });
   }
   await refresh;
@@ -653,6 +659,7 @@ function mode(name, state) {
 
 function updateView(result) {
   view = result;
+  satellitePanel.sky(result.time);
   suggested = chosen ? undefined : result.featured?.id;
   art.render(result, appearance);
   paintReadouts(result);
@@ -826,17 +833,23 @@ function skyActions(time) {
     (time < bounds.start || time > bounds.end || row[16].illustrative && time < bounds.analysisStart);
 }
 
+let skyRequest=0;
+async function refreshSkySelection(){
+  const satelliteId=chosen,request=++skyRequest;
+  const record=await talk('ride-elements',{satelliteId}).catch(()=>null);
+  if(chosen!==satelliteId||request!==skyRequest)return;
+  skyRecord=record??projectRecord(satelliteId)??null;
+  satellitePanel.select('sky',film?null:skyRecord);
+  selectionChanged();
+}
 function select(point) {
   chosen = point?.id;
   skyRecord = null;
-  if (chosen) {
-    const satelliteId = chosen;
-    void talk('ride-elements', { satelliteId }).then(record => {
-      if (chosen !== satelliteId) return;
-      skyRecord = record;
-      selectionChanged();
-    }).catch(() => {});
-  } else selectionChanged();
+  if(chosen)void refreshSkySelection();
+  else {
+    satellitePanel.select('sky',null);
+    selectionChanged();
+  }
   suggested = undefined;
   invalidateSky();
   skyActions(timeNow());
@@ -865,7 +878,7 @@ for(const button of [earthButton,el('open-world'),el('fly-alongside'),...shortcu
 }
 function loadFlight() {
   flightLoading ??= import('/flight.mjs').then(module => module.createFlight({
-    timeNow, openLocation, enterSky: id => select(id ? { id } : null), playbackRate, isLive, scenarioWindow, selectionChanged, setPlaybackRate, limitPlayback, wakeSky, onError: showFlightError,
+    timeNow, openLocation, enterSky: id => select(id ? { id } : null), playbackRate, isLive, scenarioWindow, selectionChanged, setPlaybackRate, limitPlayback, wakeSky, onError: showFlightError,satellitePanel,
     loadObjects: options => talk('orbit-frame', options), showTrails: () => pressed('trails'),
     loadRecord: satelliteId => talk('ride-elements', { satelliteId }),loadPins,queryGroups,groupFacets,catalogUpdates,
     findObjects: (filters,live=false) => talk('catalog-page', { filters,live }),

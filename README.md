@@ -409,6 +409,12 @@ The [GeoJSON snapshot](public/orbit-assets/spaceports/sites.geojson) groups the 
 
 Run `node build-spaceports.mjs --refresh` to fetch the two public GCAT tables and rebuild the assets. Without the flag the builder uses previously downloaded tables. It stops for review if a launch code points to an unmapped site. Restart the server after adding model filenames. The catalog is a dated snapshot independent of live satellite tracking.
 
+### Satellite details
+
+Select a satellite in **3D Earth**, **2D map** or **Sky** and open **Details**. During a ride, tap the altitude to open the same panel. You can also inspect another satellite before flying over to it. Close the panel with **Esc** or **×**.
+
+Altitude above the WGS84 ellipsoid, inertial speed, ground-track latitude and longitude, and element age follow the viewer clock, including pause and time-lapse. Positions are propagated estimates. **Element age** measures time since the orbit epoch, independent of when the catalog was downloaded. The catalog supplies the country or owner and launch date when known. Expand **Mean elements** for the orbital parameters. Original TLE lines are available when the source includes them. OMM feeds provide the elements in structured form.
+
 ## Fly alongside a satellite
 
 Select an object on the chart or in **Above horizon**, then choose **Fly alongside**. The camera zooms into the selected mark, picks up the spacecraft in Three.js, and tilts down toward Earth. **Above horizon** also offers direct flights to the [ISS](https://www.nebulaspacesystems.com/?fly=25544), [Hubble](https://www.nebulaspacesystems.com/?fly=20580), [GRAB-1](https://www.nebulaspacesystems.com/?fly=46) and [Tiangong](https://www.nebulaspacesystems.com/?fly=48274) anywhere in their orbits. A shortcut leaves your sky filters and selection intact. The ride-along requires WebGL 2.

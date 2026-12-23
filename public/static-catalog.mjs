@@ -1,5 +1,5 @@
 // Static sites have no push endpoint. Coordinate refreshes across open tabs.
-import {parseElements} from './elements.mjs';
+import {catalogElements} from './elements.mjs';
 import {catalogRecords} from './catalog-records.mjs';
 import {feedOrigin,DISCONNECTED} from './site-mode.mjs';
 import {published} from './published-feeds.mjs';
@@ -46,7 +46,15 @@ async function download(key,prior) {
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==file.sha256) throw Error('Invalid archive checksum');
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return {elements:parseElements(await new Response(stream).text()),version:manifest.version,publishedAt,manifest};
+  return {...catalogElements(await new Response(stream).text()),version:manifest.version,publishedAt,manifest};
+}
+
+let bundled;
+export async function bundledIdentity(id){
+  if(!feedOrigin||DISCONNECTED)return;
+  // One same-origin, optional lookup shared by all subsequent selections.
+  bundled??=get('/feeds/identities.json').then(r=>r.json()).catch(()=>null);
+  return (await bundled)?.[id];
 }
 
 async function refresh(key,base={},initial=false) {

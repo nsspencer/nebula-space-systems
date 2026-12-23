@@ -3,7 +3,7 @@
 import {promises as fs} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {parseElements} from '../elements.mjs';
+import {catalogElements} from '../elements.mjs';
 
 const hour=3600000;
 const base='https://celestrak.org/NORAD/elements/';
@@ -19,12 +19,17 @@ async function read(path) {
 export function publicActive(source){
   if(!Number.isFinite(Date.parse(source.publishedAt))||!Number.isFinite(Date.parse(source.fetchedAt))||
       !Array.isArray(source.elements)||!source.elements.length)throw Error('Invalid Active snapshot');
+  const identities=Object.create(null);
   const elements=source.elements.map(row=>{
     if(!Array.isArray(row)||row.length!==12||!/^\d{1,9}$/.test(row[0])||
        typeof row[1]!=='string'||!row.slice(2).every(Number.isFinite))throw Error('Invalid Active GP row');
+    // Keep only the published international designator, never arbitrary
+    // overlay text or extra fields from a local cached snapshot.
+    const code=source.identities?.[row[0]];
+    if(typeof code==='string'&&/^\d{4}-\d{3}[A-Z0-9]{0,4}\|\|\|$/.test(code))identities[row[0]]=code;
     return row;
   });
-  return {elements,publishedAt:new Date(source.publishedAt).toISOString(),fetchedAt:new Date(source.fetchedAt).toISOString(),
+  return {elements,...(Object.keys(identities).length&&{identities}),publishedAt:new Date(source.publishedAt).toISOString(),fetchedAt:new Date(source.fetchedAt).toISOString(),
     version:new Date(source.publishedAt).toISOString().slice(0,19).replace('T',' ')+' UTC'};
 }
 
@@ -100,10 +105,10 @@ export async function pollActive(previous,poll,request,store,now=Date.now){
     next=now()+2*hour;
     await store('active-poll',{next});
     const response=await checked(await request(base+'gp.php?GROUP=active&FORMAT=csv'),'Active');
-    const elements=parseElements(await response.text());
+    const records=catalogElements(await response.text());
     const fetched=now();
     next=fetched+2*hour;
-    const source={elements,version,publishedAt:new Date(stamp).toISOString(),fetchedAt:new Date(fetched).toISOString(),next};
+    const source={...records,version,publishedAt:new Date(stamp).toISOString(),fetchedAt:new Date(fetched).toISOString(),next};
     await store('active',source);
     return {source,next};
   }catch(error){

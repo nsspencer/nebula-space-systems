@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {readSeeds,fetchAbove} from '../server.mjs';
 import {refreshBroad} from './broad-catalog.mjs';
-import {parseElements} from '../elements.mjs';
+import {catalogElements} from '../elements.mjs';
 import {pollActive,publicActive} from './active.mjs';
 import {catalogSources,ownerNames,satelliteLabels,catalogMissions,combineLabels} from '../build-metadata.mjs';
 import {sources as launchSources,parseTable,buildSites} from '../build-spaceports.mjs';
@@ -48,7 +48,7 @@ export async function bundled(){
 
 // Send credentials only to Space-Track's fixed HTTPS login endpoint. Never
 // forward redirects, store cookies, log an upstream response or expose GP_IDs
-// and account fields. Only the allowlisted orbital columns are serialized.
+// and account fields. Only allowlisted orbital and SATCAT identity fields are serialized.
 async function directGP(credentials,load,now,previous){
   const query='https://www.space-track.org/basicspacedata/query/class/gp/decay_date/null-val/epoch/%3Enow-10/orderby/NORAD_CAT_ID/format/csv';
   const response=await load('https://www.space-track.org/ajaxauth/login',{
@@ -59,7 +59,8 @@ async function directGP(credentials,load,now,previous){
   const version=createHash('sha256').update(bytes).digest('hex');
   if(previous?.version===version)return null;
   const fetchedAt=iso(now());
-  return {elements:parseElements(bytes).map(row=>row.slice(0,12)),version,fetchedAt,publishedAt:fetchedAt,provider:'space-track',
+  const {elements,identities}=catalogElements(bytes);
+  return {elements:elements.map(row=>row.slice(0,12)),...(identities&&{identities}),version,fetchedAt,publishedAt:fetchedAt,provider:'space-track',
     manifest:{version,origin:'USSPACECOM / Space-Track.org',query,fetchedAt,epochWindowDays:10}};
 }
 

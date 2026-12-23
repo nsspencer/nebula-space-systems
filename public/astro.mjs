@@ -469,9 +469,9 @@ export function prepareCatalog(records, library, objects = {}, storeOrbit) {
     if (!satrec.error && Number.isFinite(satrec.jdsatepoch)) {
       const [id, catalogName, epoch] = record;
       const name = id === '46' ? 'GRAB-1' : catalogName;
-      const [owner, suppliedType, purposes, orbit] = objects[id] ?? [record[13], record[12], record[15], record[14]];
+      const [owner, suppliedType, purposes, orbit, identity] = objects[id] ?? [record[13], record[12], record[15], record[14]];
       const type = Object.hasOwn(TYPES, suppliedType) ? suppliedType : 'unknown';
-      satellites.set(id, { id, name, epoch, satrec:storeOrbit?storeOrbit(satrec):satrec, owner: owner || '', type, purposes: purposes ?? [], orbit: orbitClass(satrec, orbit) });
+      satellites.set(id, { id, name, epoch, satrec:storeOrbit?storeOrbit(satrec):satrec, owner: owner || '', type, purposes: purposes ?? [], orbit: orbitClass(satrec, orbit), identity });
     }
   }
   return satellites;

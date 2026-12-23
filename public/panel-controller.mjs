@@ -21,6 +21,7 @@ const widgets=[
   ['telemetry','Selection & status','.orbit-identity',orbit,'bottom-left'],
   ['legend','Orbit legend','#globe-legend',globe,'bottom-right'],
   ['readouts','Flight readouts','.orbit-readouts',['ride'],'bottom-right'],
+  ['satellite','Satellite details','#satellite-panel',[...orbit,'sky'],'top-right',large(344,494,272,180)],
   ['ground-track','Ground track','#orbit-map',['ride'],'bottom-right',large(425,320)],
   ['access','Access analysis','#analysis-panel',globe,'left',large(335,470)],
   ['signals','Signal plots','#live-link',globe,'bottom',large(590,260)],

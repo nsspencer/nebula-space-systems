@@ -79,7 +79,7 @@ export async function refreshBroad(previous,primary,load,now){
       origin:'USSPACECOM / Space-Track via Above Us',manifest:source.manifest};
     const version=digest(JSON.stringify(elements));
     const mirror={url:base+'catalog.tle',sha256:hash,publishedAt:stamp,records:rows.length,recent,updated,unmatched};
-    return {provider:'supplemented',elements,version,etag:source.etag,publishedAt:stamp,
+    return {provider:'supplemented',elements,...(source.identities&&{identities:source.identities}),version,etag:source.etag,publishedAt:stamp,
       fetchedAt:new Date(now).toISOString(),manifest:{version,origin:supplementalLabel,primary:primaryInfo,mirror}};
   }catch(error){
     if(latest)return latest;

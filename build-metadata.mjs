@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parse } from 'csv-parse/sync';
+import { catalogIdentity } from './elements.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 export const catalogSources = {
@@ -68,7 +69,9 @@ export function satelliteLabels(satcat) {
     if (!/^[1-9]\d{0,8}$/.test(id ?? '')) continue;
     const owner = /^[A-Z0-9]{2,5}$/.test(row.OWNER) && !['UNK', 'TBD'].includes(row.OWNER) ? row.OWNER : '';
     const type = types[row.OBJECT_TYPE] ?? '';
-    if (owner || type) objects[id] = [owner, type];
+    const info = catalogIdentity(row);
+    if (info) objects[id] = [owner, type, null, info];
+    else if (owner || type) objects[id] = [owner, type];
   }
   if (Object.keys(objects).length < 10000) throw new Error('The SATCAT download does not contain a full catalog');
   return objects;
@@ -79,7 +82,7 @@ export function combineLabels(objects,missions){
   for (const [id, groups] of missions) {
     const record = objects[id] ?? ['', 'payload'];
     if (record[1] && record[1] !== 'payload') continue;
-    objects[id] = [record[0], 'payload', groups];
+    objects[id] = [record[0], 'payload', groups, ...record.slice(3)];
   }
   return objects;
 }

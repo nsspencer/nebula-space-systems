@@ -1,0 +1,103 @@
+/* Satellite identity controls keep the existing HUD and panel preferences. */
+.orbit-kicker { flex-wrap:wrap; row-gap:0 }
+.orbit-hud #orbit-satellite-details {
+  gap:5px; min-height:29px; font:11px var(--mono); color:#b9dcea;
+  letter-spacing:.015em;
+}
+#orbit-satellite-details svg { width:16px; height:16px }
+.orbit-hud #ride-altitude-details {
+  gap:4px; position:relative; color:inherit; font:inherit; letter-spacing:inherit; min-height:0;
+  font-variant-numeric:tabular-nums;
+}
+#ride-altitude-details::before { content:''; position:absolute; inset:-9px -5px }
+#ride-altitude-details svg { color:#f0ca93; width:15px; height:15px; stroke-width:1.6 }
+#ride-altitude-details[aria-expanded=true] svg { transform:rotate(180deg) }
+body [data-sat-details]:is(:hover,:focus-visible,[aria-expanded=true]) { color:var(--gold)!important }
+#satellite-panel {
+  --edge:clamp(20px,3vw,76px);
+  position:fixed; top:max(88px,10vh,calc(70px + env(safe-area-inset-top))); right:var(--edge);
+  z-index:10; width:min(346px,calc(100vw - 28px)); max-height:min(560px,calc(100dvh - 192px));
+  display:flex; flex-direction:column; color:#eff6fa;
+  border:1px solid #adccdf45; border-radius:10px;
+  background:linear-gradient(152deg,#102438f7,#071421f8 45%,#06111ff7);
+  box-shadow:0 14px 50px #01081670; overflow:hidden;
+  font:11px/1.5 var(--mono); font-variant-numeric:tabular-nums;
+  text-align:left; letter-spacing:0; pointer-events:auto;
+}
+#satellite-panel:not([data-nss-placed])[data-subject=sky] { right:clamp(245px,22vw,394px) }
+body:has(.globe-mode:not([hidden])) #satellite-panel:not([data-nss-placed]) {
+  left:calc(var(--edge) + 90px); right:auto;
+  max-height:min(560px,calc(100dvh - 263px));
+}
+body:has(#orbit-map:not([hidden])) #satellite-panel:not([data-nss-placed]) { right:auto; left:var(--edge) }
+#satellite-panel :is(p,h2,dl,dt,dd,pre) { margin:0 }
+#satellite-panel header {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:8px; padding:15px 12px 13px 18px; border-bottom:1px solid #9dcce22d;
+}
+#satellite-panel header > div { min-width:0 }
+#satellite-panel .sat-label { color:#efc68e; font-size:10px; text-transform:uppercase; letter-spacing:.09em }
+#satellite-panel h2 {
+  font:400 27px/1.1 var(--serif); letter-spacing:0; color:#fff4de;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:4px;
+}
+#sat-detail-close {
+  flex:none; display:grid; place-items:center; width:34px; height:34px;
+  font:22px var(--mono); cursor:pointer; color:#c8dfeb; border:1px solid #b4d5ea2c;
+  border-radius:7px; background:#9acff008;
+}
+#sat-detail-close:hover { background:#9acff022; color:white }
+#satellite-panel .sat-content {
+  min-height:0; flex:1 1 auto; padding:0 18px 10px;
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#809db280 transparent;
+}
+#satellite-panel :focus-visible { outline:1px solid var(--gold); outline-offset:-2px }
+.sat-stamp { display:flex; align-items:center; justify-content:space-between; color:#b4cbdc; gap:4px; padding:12px 0; font-size:10px; flex-wrap:wrap }
+#sat-clock-mode { display:inline-flex; align-items:center; gap:7px; color:#f0cb90; letter-spacing:.07em; text-transform:uppercase }
+#sat-clock-mode[data-mode=Live] { color:#93e8cc }
+#sat-clock-mode::before { content:''; height:5px; width:5px; border-radius:50%; background:currentColor; box-shadow:0 0 7px currentColor }
+#satellite-panel .sat-vitals { display:grid; grid-template-columns:1fr 1fr; gap:13px 14px; padding-bottom:16px }
+#satellite-panel .sat-vitals dt { color:#a6c0d2; font-size:10px; margin-bottom:2px }
+#satellite-panel .sat-vitals dd { font-size:15px; line-height:1.3 }
+#satellite-panel #sat-height { color:#9ae5f6 }
+#satellite-panel #sat-note { color:#f5cd97; margin:0 0 10px }
+#satellite-panel .sat-rows { border-top:1px solid #9dcce22b; padding:9px 0 }
+.sat-rows > div { display:flex; gap:10px; align-items:baseline; justify-content:space-between; padding:3px 0 }
+#satellite-panel .sat-rows dt { flex:none; color:#9db4c8 }
+#satellite-panel .sat-rows dd { min-width:0; overflow-wrap:anywhere; text-align:right }
+.sat-muted { color:#99a9b6 }
+#satellite-panel details { border-top:1px solid #9dcce22b }
+#satellite-panel details dl.sat-rows { padding:0 0 8px; border:none }
+#satellite-panel summary { cursor:pointer; color:#f3ce9a; padding:10px 0; user-select:none }
+#satellite-panel summary:hover { color:white }
+#satellite-panel pre { font:11px/1.9 var(--mono); user-select:text; overflow-x:auto; padding:6px 9px; background:#020917; scrollbar-width:thin }
+#satellite-panel :is(h2,dt,dd,time) { user-select:text }
+body.wall #satellite-panel,.studio-open #satellite-panel,body:has(.orbit-view:is(.picking,.clear-view):not([hidden])) #satellite-panel { display:none!important }
+@media(max-width:850px),(max-height:570px) {
+  #satellite-panel:not([data-nss-placed]),body:has(.globe-mode:not([hidden])) #satellite-panel:not([data-nss-placed]),
+  #satellite-panel:not([data-nss-placed])[data-subject=sky],body:has(#orbit-map:not([hidden])) #satellite-panel:not([data-nss-placed]){
+    left:auto; right:max(10px,env(safe-area-inset-right));
+    top:max(84px,calc(env(safe-area-inset-top) + 78px)); max-height:min(53dvh,calc(100dvh - 170px));
+  }
+  #satellite-panel header { padding:10px 10px 9px 14px }
+  #satellite-panel .sat-content { padding-inline:14px }
+  #satellite-panel h2 { font-size:23px }
+  #satellite-panel .sat-vitals dd { font-size:13px }
+  .orbit-hud #orbit-satellite-details { font-size:10px; min-height:30px }
+}
+@media(max-height:480px) {
+  body #satellite-panel:not([data-nss-placed]) { top:8px!important; max-height:calc(100dvh - 16px)!important }
+}
+@media(max-width:510px) {
+  #ride-target:not([hidden]) { flex-wrap:wrap; justify-content:flex-end }
+  #ride-target div { flex:1 1 100%; padding:6px 0 0 }
+  #ride-target #ride-target-details { margin-right:auto }
+  #satellite-panel:not([data-nss-placed])[data-subject=target] { top:175px; max-height:calc(100dvh - 196px) }
+  #orbit-view .orbit-kicker { column-gap:10px }
+}
+@media(max-width:600px) and (orientation:portrait) {
+  body #satellite-panel:not([data-nss-placed]) {
+    inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px!important;
+    width:auto; max-height:clamp(220px,35dvh,360px)!important;
+  }
+}

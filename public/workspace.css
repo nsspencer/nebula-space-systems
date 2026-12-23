@@ -37,6 +37,10 @@ body:has(.orbit-view.globe-mode[data-phase="departing"]) { background:#010309 }
   }
   .globe-mode .mission-home .repo-link[href]:is(:hover,:focus-visible) { border-color:#e9bc8180; background-color:#102337 }
 }
+@media (min-width:1150px) and (max-width:1370px) {
+  .globe-mode .mission-home { gap:8px }
+  .globe-mode .mission-home button.brand { font-size:clamp(18px,calc(4vw - 28px),26px); gap:6px }
+}
 #orbit-sources .repo-link { margin-left:auto; margin-right:8px }
 @media (pointer:coarse) { .repo-link { min-height:44px } }
 .orbit-view:not(.globe-mode) .brand, .globe-mode #orbit-back,

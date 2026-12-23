@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {start} from '../server.mjs';
+import {preview} from '../hosting/preview.mjs';
+import {guardGraphics} from './guard-graphics.mjs';
+import {launchOptions,livePage,globeReady} from './live-navigation-fixture.mjs';
+guardGraphics(import.meta.url);
+const remote=process.env.NEBULA_LIVE_SITE==='yes';
+const localStatic=process.env.NEBULA_PANEL_STATIC==='yes';
+const server=remote?null:localStatic?await preview(0,'.orbital-cache/pages-public'):
+  await start({host:'127.0.0.1',port:0,offline:true,preloadCatalog:false});
+const origin=server?.url??'https://www.nebulaspacesystems.com';
+let browser,page;
+const errors=[];
+try{
+  browser=await chromium.launch(launchOptions);
+  page=await livePage(browser);
+  page.setDefaultTimeout(remote?40000:15000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.context().route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const now=Date.now(),publishedAt=new Date(now).toISOString();
+  const year=new Date(now).getUTCFullYear(),midnight=Date.UTC(year,0,1);
+  const days=(now-midnight)/86400000;
+  const epoch=String(year).slice(-2)+(days+1).toFixed(8).padStart(12,'0');
+  const checked=line=>line+[...line].reduce((sum,c)=>sum+(c==='-'?1:Number(c)||0),0)%10;
+  const lines=[checked('1 91872U 98067A   '+epoch+'  .00000000  00000-0 -12345-3 0  042'),
+    checked('2 91872  51.6000  50.0000 0001000   0.0000  70.0000 15.5000000012345')];
+  const elements=[['25544','ISS (ZARYA)',now-3600000,15.2,.002,51.5,40,0,20,0,0,0,'payload','US','LEO'],
+    ['91872','TLE Fixture',now,...lines]];
+  const version=now,owners={US:'United States'},active={publishedAt,fetchedAt:publishedAt,elements:[]};
+  await page.route('**/api/catalog',r=>r.fulfill({json:{version,elements,owners,sources:[],offline:true,
+    objects:{25544:['US','payload',['Research'],'LEO','1998-067A|1998-11-20|+|']}}}));
+  // Older published feeds carry no date. The bundled index should fill it.
+  await page.route('**/feeds/catalog.json',r=>r.fulfill({json:{active,version,full:{...active,elements},
+    labels:{objects:{25544:['US','payload',['Research']]},owners}}}));
+  await page.setViewportSize({width:1260,height:760});
+  const l=id=>page.locator('#'+id),click=id=>l(id).click(),read=id=>l(id).innerText();
+  const shot=name=>page.screenshot({path:'.orbital-cache/telemetry-'+name+'.jpg',quality:90});
+  const panel=l('satellite-panel');
+  await page.goto(origin+'/?sat=25544&earthMemory=compact',{waitUntil:'domcontentloaded'});
+  await globeReady(page);
+  await l('orbit-norad').filter({hasText:'25544'}).waitFor();
+  assert.ok(await panel.isHidden());
+  await click('orbit-satellite-details');
+  await l('sat-identity').filter({hasText:'1998-11-20'}).waitFor();
+  assert.match(await read('sat-identity'),/United States/);
+  assert.match(await read('sat-detail-source'),/25544.*OMM/i);
+  assert.ok(await l('sat-lines').isHidden());
+  assert.match(await read('sat-elements'),/Mean motion/);
+  assert.match(await read('sat-age'),/1 h/);
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  const start=await read('sat-lat');
+  await page.waitForFunction(v=>document.querySelector('#sat-lat').textContent!==v,start);
+  await shot('globe');
+  const choose=async id=>{
+    await click('globe-find');
+    await l('globe-query').fill(id);
+    await l('globe-query').press('Enter');
+    await l('sat-detail-source').filter({hasText:id}).waitFor();
+  };
+  await choose('91872');
+  await l('sat-lines').locator('summary').click();
+  assert.equal(await l('sat-lines').locator('pre').textContent(),lines.join('\n'));
+  assert.match(await read('sat-identity'),/1998-067A/);
+  await choose('25544');
+  await l('sat-identity').filter({hasText:'1998-11-20'}).waitFor();
+  assert.ok(await l('sat-lines').isHidden());
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  await click('orbit-custom-rate');
+  await page.getByRole('button',{name:'Pause here',exact:true}).click();
+  await l('sat-clock-mode').filter({hasText:'Paused'}).waitFor();
+  const frozen=await read('sat-clock');
+  const altitude=await read('sat-height');
+  await click('world-view');await l('world-map').waitFor();
+  assert.equal(await read('sat-clock'),frozen);
+  assert.equal(await read('sat-height'),altitude);
+  await page.keyboard.press('Escape');
+  await panel.waitFor({state:'hidden'});
+  await click('globe-fly');
+  await page.locator('#orbit-view:not(.globe-mode)[data-phase=orbit]').waitFor();
+  await l('orbit-altitude').filter({hasText:/km/}).waitFor();
+  assert.ok(Math.abs(parseFloat(await read('orbit-altitude'))-parseFloat(altitude))<.051);
+  await shot('ride');
+  await click('ride-altitude-details');
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  assert.equal(await read('sat-height'),altitude);
+  await shot('ride-open');
+  await page.setViewportSize({width:390,height:844});
+  await shot('mobile');
+  const rect=await panel.boundingBox();
+  assert.ok(rect.x>=0&&rect.x+rect.width<=390&&rect.y>844/2&&rect.y+rect.height<844);
+  assert.ok(await panel.locator('.sat-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await click('sat-detail-close');
+  await shot('mobile-closed');
+  await page.setViewportSize({width:1260,height:760});
+  await click('orbit-back');await l('world-map').waitFor();
+  await click('view-sky');await click('apply-location');
+  await l('orbit-view').waitFor({state:'hidden'});
+  await click('sky-satellite-details');
+  await l('sat-height').filter({hasText:/km/}).waitFor();
+  assert.equal(await read('sat-height'),altitude);
+  await shot('sky');
+  await click('sky-dismiss');
+  assert.ok(await panel.isHidden());
+  assert.deepEqual(errors,[]);
+  console.log('Live, pause, satellite metadata and altitude across 3D, map, ride, mobile and sky passed',origin);
+}catch(e){
+  console.error(errors,await page?.locator('#satellite-panel').innerText().catch(()=>null));
+  await page?.screenshot({path:'.orbital-cache/telemetry-error.jpg',quality:88,timeout:3000}).catch(()=>{});
+  throw e;
+}finally{await browser?.close();await server?.close()}

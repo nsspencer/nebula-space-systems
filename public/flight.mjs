@@ -26,7 +26,7 @@ const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const boardingMs = 1620;
 const timestamp = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
 
-export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError }) {
+export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError,satellitePanel }) {
   const get = id => document.getElementById(id);
   const shell = get('orbit-view');
   const windowLayer = get('orbit-window');
@@ -508,6 +508,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
 
   function clearView(value) {
+    if(value)satellitePanel?.hide();
     if (value && get('site-browser').matches(':popover-open')) get('site-browser').hidePopover();
     if (search.matches(':popover-open')) search.hidePopover();
     if (sources.matches(':popover-open')) sources.hidePopover();
@@ -569,6 +570,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function readouts(state, time) {
     const date = new Date(time);
+    satellitePanel?.orbit(time,globe?state.focus:state);
     if(selectedRecord&&!selectedRecord[16]){
       const label=get('orbit-norad'),source=catalogCaption(selectedRecord,time,globe);
       if(label.textContent!==source)label.textContent=source;
@@ -611,7 +613,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
         const source = time < selectedRecord[16].insertion ? 'PROJECT · Recorded ascent' : identity(selectedRecord);
         if (get('orbit-norad').textContent !== source) get('orbit-norad').textContent = source;
       }
-      get('orbit-altitude').textContent = `${number.format(state.altitude)} km`;
+      get('orbit-altitude').textContent = `${state.altitude.toFixed(1)} km`;
       get('orbit-velocity').textContent = `${state.speed.toFixed(2)} km/s`;
       get('orbit-ground-track').textContent = `${degrees(state.latitude, 'N', 'S')} · ${degrees(state.longitude, 'E', 'W')}`;
     }
@@ -822,6 +824,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function finish() {
     dismissRideTarget();
+    satellitePanel?.select('orbit',null);
     scene.cancelModel();
     pendingSwap?.(false);pendingSwap=null;
     dissolve?.cancel();preload?.cancel();
@@ -1079,6 +1082,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function setMode(earth) {
     dismissRideTarget();
+    satellitePanel?.closeView('sky');
     if (!earth) followFootprint(false);
     analysis.show(false);
     stopPicking();
@@ -1111,6 +1115,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     }
     coverage.hidden = true;
     selectedRecord = record;
+    satellitePanel?.select('orbit',record);
     selectionChanged();
     if (analysis.visible) analysis.update();
     satelliteId = record?.[0] ?? null;
@@ -1250,8 +1255,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   async function selectGlobe(id, locate = false, fit = false) {
     const version = ++selectionVersion;
-    selectRecord(null);
-    if (!id) return;
+    // Replace the selection in one step so open inspectors follow it.
+    if (!id) { selectRecord(null); return; }
     try {
       const record = await loadRecord(id);
       if (version !== selectionVersion) return;
@@ -1272,6 +1277,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   // until the new model and its trajectory are both ready.
   function dismissRideTarget() {
     if(!rideTarget)return;
+    satellitePanel?.select('target',null);
     rideTarget=null;
     scene.cancelModel();
     if(targetCard.contains(document.activeElement))canvas.focus({preventScroll:true});
@@ -1305,6 +1311,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if(rideTarget!==target)return;
       if(!record||String(record[0])!==String(id))throw Error('This satellite left the catalog.');
       target.record=record;
+      satellitePanel?.select('target',record);
       targetName.textContent=record[1];
       reticle.style.borderColor=record[16]?.color||'';
       updateTargetStatus(timeNow());
@@ -1835,6 +1842,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     back.querySelector('span').textContent = !globeView ? 'Sky map' : globeView.flat ? '2D map' : '3D Earth';
     selectedRecord = record;
     satelliteId = record[0];
+    satellitePanel?.select('orbit',record);
+    lastUpdate=-Infinity;
     selectionChanged();
     controls.yaw = controls.pitch = controls.zoom = 0;
     orbit.reset(true);
@@ -2375,6 +2384,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if (!satelliteId || record?.[0] !== satelliteId) return;
       if (selectedRecord?.[0] === satelliteId) {
         selectedRecord = record;
+        satellitePanel?.select('orbit',record);
+        lastUpdate=-Infinity;
         selectionChanged();
         if (analysis.visible) analysis.update();
       }

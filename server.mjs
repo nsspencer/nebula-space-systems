@@ -8,7 +8,7 @@ import { networkInterfaces } from 'node:os';
 import { createGzip, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
-import { mergeElements, parseElements } from './elements.mjs';
+import { mergeElements, catalogElements } from './elements.mjs';
 import { catalogRecords } from './catalog-records.mjs';
 import { tileArgs, tileSource } from './public/orbit-imagery.mjs';
 import { createWeather, liveCloudTime } from './weather.mjs';
@@ -97,6 +97,9 @@ export const assets = new Map([
   ['/vendor/echarts/echarts.esm.min.js',['node_modules/echarts/dist/echarts.esm.min.js','text/javascript; charset=utf-8']],
   ['/worker.mjs', ['public/worker.mjs', 'text/javascript; charset=utf-8']],
   ['/flight.mjs', ['public/flight.mjs', 'text/javascript; charset=utf-8']],
+  ['/satellite-panel.mjs', ['public/satellite-panel.mjs', 'text/javascript; charset=utf-8']],
+  ['/satellite-telemetry.mjs', ['public/satellite-telemetry.mjs', 'text/javascript; charset=utf-8']],
+  ['/satellite-panel.css', ['public/satellite-panel.css', 'text/css; charset=utf-8']],
   ['/workspace.css', ['public/workspace.css', 'text/css; charset=utf-8']],
   ['/panel-layout.css',['public/panel-layout.css','text/css; charset=utf-8']],
   ...['world-map', 'earth-picking', 'surface-geodesy', 'geographiclib-geodesic', 'analysis-panel', 'orbit-analysis', 'analysis-worker',
@@ -260,7 +263,7 @@ export async function fetchAbove(previous, load) {
   if (download.status !== 200) throw responseError(download, 'Above Us catalog');
   const gzip = Buffer.from(await download.arrayBuffer());
   if (digest(gzip) !== archive.sha256) throw new Error('Space-Track archive checksum mismatch');
-  return { provider:'above', elements: parseElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version, manifest,
+  return { provider:'above', ...catalogElements(gunzipSync(gzip).toString('utf8')), etag: response.headers.get('etag'), version: manifest.version, manifest,
     publishedAt: manifest.sources?.spaceTrack?.fetchedAt ?? manifest.generatedAt, fetchedAt: new Date().toISOString() };
 }
 
@@ -279,14 +282,14 @@ export async function readSeeds(directory) {
     const archive = await fs.readFile(fullPath);
     const expected = manifest?.files?.find(file => file.name === 'spacetrack.csv.gz')?.sha256;
     if (!expected || digest(archive) !== expected) throw new Error('Bundled Space-Track archive checksum mismatch');
-    catalogs.full = { elements: parseElements(gunzipSync(archive).toString('utf8')), version: manifest.version,
+    catalogs.full = { ...catalogElements(gunzipSync(archive).toString('utf8')), version: manifest.version,
       publishedAt: manifest.sources?.spaceTrack?.fetchedAt ?? manifest.generatedAt, fetchedAt: manifest.generatedAt };
   } catch (error) { if (error.code !== 'ENOENT') console.error(error.message); }
   try {
     const active = await fs.readFile(activePath, 'utf8');
     const activeInfo = await readJson(join(directory, 'active-seed.json'));
     const fetchedAt = activeInfo?.fetchedAt ?? (await fs.stat(activePath)).mtime.toISOString();
-    catalogs.active = { elements: parseElements(active), fetchedAt, publishedAt: activeInfo?.publishedAt ?? fetchedAt };
+    catalogs.active = { ...catalogElements(active), fetchedAt, publishedAt: activeInfo?.publishedAt ?? fetchedAt };
   } catch (error) { if (error.code !== 'ENOENT') console.error(error.message); }
   return catalogs;
 }
@@ -469,7 +472,7 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
 
   function publish() {
     version += 1;
-    snapshots.publish(catalogRecords(sources,labels,offline,version),production);
+    snapshots.publish(catalogRecords(sources,labels,offline,version,seed.full?.identities),production);
     for (const client of listeners) if (!client.write(`event: catalog\ndata: ${version}\n\n`)) client.destroy();
   }
   publish();
@@ -555,11 +558,20 @@ export async function start({ port = Number(process.env.PORT ?? 4173), offline =
           if (size > maxInput) return json(res, { error: 'Element upload exceeds 25 MiB' }, 413);
           chunks.push(chunk);
         }
-        let elements;
-        try { elements = parseElements(Buffer.concat(chunks).toString('utf8'), { strict: true }); }
+        let elements, identities;
+        try { ({elements,identities} = catalogElements(Buffer.concat(chunks).toString('utf8'), { strict: true })); }
         catch (error) { return json(res, { error: error.message }, 400); }
         const update = pushQueue.catch(() => {}).then(async () => {
           const next = { elements: mergeElements(sources.push.elements, elements), publishedAt: new Date().toISOString() };
+          if(identities||sources.push.identities){
+            next.identities={...sources.push.identities};
+            const received=new Set(elements);
+            for(const row of next.elements)if(received.has(row)){
+              const id=row[0];
+              if(identities?.[id])next.identities[id]=identities[id];
+              else delete next.identities[id];
+            }
+          }
           await store('push', next);
           Object.assign(sources.push, next);
           publish();

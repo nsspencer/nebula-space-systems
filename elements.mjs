@@ -20,7 +20,19 @@ function numeric(value) {
     typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()) && Number.isFinite(Number(value));
 }
 
-function ommRecord(row) {
+// Keep identity separate from the fixed-width element records used by SGP4,
+// scenario exports and overlays. Decode only the satellite a viewer selects.
+export function catalogIdentity(row) {
+  const code = String(row.OBJECT_ID || row.cospar || '').trim().toUpperCase();
+  const designator = /^\d{4}-\d{3}[A-Z0-9]{0,4}$/.test(code) ? code : '';
+  const value = String(row.LAUNCH_DATE || row.launchDate || '').trim();
+  const date = /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(utcEpoch(value+'T00:00:00Z')) ? value : '';
+  const status = /^[+\-PBDXS]$/.test(row.OPS_STATUS_CODE ?? '') ? row.OPS_STATUS_CODE : '';
+  const site = /^[A-Z0-9-]{2,8}$/.test(row.SITE ?? '') && !['UNK','TBD'].includes(row.SITE) ? row.SITE : '';
+  return designator || date || status || site ? [designator,date,status,site].join('|') : '';
+}
+
+function ommRecord(row, identities) {
   if (!row || typeof row !== 'object') return null;
   const id = String(row.NORAD_CAT_ID ?? '').trim().replace(/^0+/, '');
   const epoch = utcEpoch(row.EPOCH);
@@ -37,6 +49,10 @@ function ommRecord(row) {
   const record = [id, cleanName(row.OBJECT_NAME, id), epoch, ...values.map(Number), ...fit.map(Number)];
   if (row.objectType || row.countryCode || row.orbitClass) {
     record.push(String(row.objectType ?? ''), String(row.countryCode ?? ''), String(row.orbitClass ?? ''));
+  }
+  if (identities) {
+    const info = catalogIdentity(row);
+    if (info) identities[id] = info;
   }
   return record;
 }
@@ -106,15 +122,15 @@ function parseTles(raw) {
   return records;
 }
 
-export function parseElements(raw, { strict = false } = {}) {
+export function parseElements(raw, { strict = false, identities } = {}) {
   const trimmed = raw.trimStart();
   let records;
   if (/^[\[{]/.test(trimmed)) {
     const parsed = JSON.parse(trimmed);
     const rows = Array.isArray(parsed) ? parsed : [parsed];
-    records = rows.map(ommRecord);
+    records = rows.map(row=>ommRecord(row,identities));
   } else if (/^"?(?:OBJECT_NAME|noradId|CCSDS_OMM_VERS|NORAD_CAT_ID)"?,/i.test(trimmed)) {
-    records = parse(trimmed, { columns: true, bom: true, skip_empty_lines: true }).map(ommRecord);
+    records = parse(trimmed, { columns: true, bom: true, skip_empty_lines: true }).map(row=>ommRecord(row,identities));
   } else {
     records = parseTles(trimmed);
   }
@@ -122,6 +138,12 @@ export function parseElements(raw, { strict = false } = {}) {
   records = records.filter(Boolean);
   if (!records.length) throw new Error('No valid TLE or OMM records in the input');
   return records;
+}
+
+export function catalogElements(raw, options) {
+  const identities=Object.create(null);
+  const elements=parseElements(raw,{...options,identities});
+  return {elements,...(Object.keys(identities).length && {identities})};
 }
 
 export function mergeElements(...catalogs) {

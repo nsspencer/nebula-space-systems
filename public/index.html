@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="/validation-desk.css">
 <link rel="stylesheet" href="/compute-panel.css">
 <link rel="stylesheet" href="/panel-layout.css">
+<link rel="stylesheet" href="/satellite-panel.css">
 <script type="importmap">
   {"imports":{"three":"/vendor/three/three.module.js"}}
 </script>
@@ -90,6 +91,7 @@
           <p id="selected-attributes" class="subtle" hidden></p>
           <button id="fly-alongside" class="fly-alongside" type="button" hidden><span id="fly-label">Fly alongside</span> <span aria-hidden="true">↗</span></button>
           <button id="sky-analysis" type="button" class="fly-alongside" title="Access and lighting at this location" hidden>Access</button>
+          <button id="sky-satellite-details" type="button" class="fly-alongside" data-sat-details="sky" aria-controls="satellite-panel" aria-expanded="false" hidden>Details</button>
           <p id="fly-error" class="subtle" role="status" hidden></p>
         </div>
         <div id="chart-coordinates" class="map-coordinates"></div>
@@ -121,6 +123,7 @@
       <div id="globe-reticle" hidden aria-hidden="true"></div>
       <div id="ride-target" role="group" aria-label="Selected satellite" hidden>
         <div role="status" aria-atomic="true"><strong id="ride-target-name"></strong><span id="ride-target-info"></span></div>
+        <button id="ride-target-details" type="button" data-sat-details="target" aria-controls="satellite-panel" aria-expanded="false" hidden>Details</button>
         <button id="ride-target-fly" type="button">Fly alongside ↗</button>
         <button id="ride-target-close" type="button" aria-label="Dismiss selected satellite" title="Dismiss (Esc)">×</button>
       </div>
@@ -303,6 +306,9 @@
         <div class="orbit-identity">
           <div class="orbit-kicker">
             <p id="orbit-norad" class="eyebrow"></p>
+            <button id="orbit-satellite-details" data-sat-details="orbit" type="button" aria-controls="satellite-panel" aria-expanded="false" title="Live position, element age and satellite information" hidden>
+              <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M1 10h4l2.5-7L11 15l2.2-5H17"/></svg>Details
+            </button>
             <button id="orbit-attitude-button" type="button" aria-label="Spacecraft attitude and camera controls" popovertarget="orbit-sources"><span id="orbit-attitude-mode">Auto</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></button>
             <button id="orbit-info" type="button" aria-label="Weather, lightning and imagery credits" popovertarget="orbit-sources">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18h11a4 4 0 1 0-1-8A6.3 6.3 0 0 0 5 10.5 3.9 3.9 0 0 0 7 18Z"/></svg>
@@ -414,13 +420,46 @@
           <div id="globe-path-key" hidden><span>Past</span><span>Ahead</span><span id="globe-span"></span></div>
         </div>
         <dl class="orbit-readouts">
-          <div><dt>Altitude</dt><dd id="orbit-altitude">—</dd></div>
+          <div><dt>Altitude</dt><dd><button id="ride-altitude-details" type="button" data-sat-details="orbit" aria-controls="satellite-panel" aria-expanded="false" title="Altitude above the WGS84 ellipsoid · Satellite details"><span id="orbit-altitude">—</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4"/></svg></button></dd></div>
           <div><dt>Orbital speed</dt><dd id="orbit-velocity">—</dd></div>
           <div><dt>Ground track</dt><dd id="orbit-ground-track">—</dd></div>
         </dl>
       </footer>
     </div>
   </section>
+
+  <aside id="satellite-panel" aria-labelledby="sat-detail-name" hidden>
+    <header>
+      <div>
+        <p class="sat-label"><span id="sat-detail-source"></span></p>
+        <h2 id="sat-detail-name"></h2>
+      </div>
+      <button type="button" id="sat-detail-close" title="Close (Esc)" aria-label="Close satellite details">×</button>
+    </header>
+    <div class="sat-content" tabindex="0" role="region" aria-label="Spacecraft measurements and orbit">
+      <div class="sat-stamp"><span id="sat-clock-mode"></span><time id="sat-clock"></time></div>
+      <dl class="sat-vitals">
+        <div><dt title="Height above the WGS84 ellipsoid">Altitude</dt><dd id="sat-height"></dd></div>
+        <div><dt>Inertial speed</dt><dd id="sat-speed"></dd></div>
+        <div><dt>Latitude</dt><dd id="sat-lat"></dd></div>
+        <div><dt>Longitude</dt><dd id="sat-lon"></dd></div>
+      </dl>
+      <p id="sat-note" hidden></p>
+      <dl class="sat-rows sat-epoch">
+        <div><dt id="sat-age-label">Element age</dt><dd id="sat-age"></dd></div>
+        <div><dt>Epoch UTC</dt><dd id="sat-epoch"></dd></div>
+      </dl>
+      <dl class="sat-rows" id="sat-identity"></dl>
+      <details id="sat-orbit" open>
+        <summary>Orbit</summary>
+        <dl class="sat-rows" id="sat-elements"></dl>
+      </details>
+      <details id="sat-lines" hidden>
+        <summary>Original TLE</summary>
+        <pre tabindex="0" aria-label="Original two-line elements"></pre>
+      </details>
+    </div>
+  </aside>
 
   <dialog id="filters-dialog" class="view-dialog" aria-labelledby="filters-title">
     <form id="filter-form">

@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as satellite from 'satellite.js';
-import { parseElements, catalogInputs } from '../elements.mjs';
+import { parseElements, catalogElements, catalogInputs, catalogIdentity } from '../elements.mjs';
+import { catalogRecords } from '../catalog-records.mjs';
+import { combineLabels } from '../build-metadata.mjs';
+import { publicActive } from '../hosting/active.mjs';
+import { catalogDelta } from '../hosting/catalog.mjs';
+import { applyDelta } from '../public/catalog-delivery.mjs';
 import { catalogLayers } from '../public/orbit-catalog.mjs';
 
 const parse = text => parseElements(text, { strict: true });
@@ -19,6 +24,55 @@ const tle = (epoch = '26079.50000000', id = '00001') => [
   check('1 '+id+'U 26001A   '+epoch+'  .00000000  00000-0  00000-0 0  000'),
   check('2 '+id+'   0.1000  50.0000 0001000   0.0000  70.0000 15.5000000000000')
 ];
+
+test('identity lookup combines GP, SATCAT and classifications without changing rows or leaking a catalog to the UI',()=>{
+  const full=catalogElements(JSON.stringify({...omm,cospar:'2001-001A',launchDate:'2001-01-01',countryCode:'US',apiKey:'secret'}));
+  const active=catalogElements(JSON.stringify({...omm,EPOCH:'2026-03-21',OBJECT_ID:'2001-001A'}));
+  const satcat=catalogIdentity({OBJECT_ID:'2001-001A',OPS_STATUS_CODE:'+',SITE:'AFETR'});
+  const labels={owners:{US:'United States'},objects:combineLabels({'1':['US','payload',null,satcat]},[['1',['Science']]])};
+  const sources={full,active,push:{elements:[]}};
+  const first=catalogRecords(sources,labels,true,1);
+  const layers=catalogLayers(satellite);
+  layers.refresh(first);
+  assert.equal(layers.record('1').length,16);
+  assert.deepEqual(layers.record('1').slice(0,12),active.elements[0]);
+  assert.deepEqual(layers.record('1')[15],['Science']);
+  assert.deepEqual(layers.identity('1'),{launchDate:'2001-01-01',designator:'2001-001A',status:'+',site:'AFETR'});
+  assert.doesNotMatch(JSON.stringify([full,first,layers.metadata]),/secret/);
+  assert.doesNotMatch(JSON.stringify(layers.metadata),/2001-001A|AFETR/);
+  labels.objects['1'][3]=catalogIdentity({OBJECT_ID:'2001-001A',OPS_STATUS_CODE:'-'});
+  const next=catalogRecords(sources,labels,true,2);
+  const patch=catalogDelta(first,next);
+  assert.equal(patch.changed.length,0);
+  layers.refresh(applyDelta(first,patch));
+  assert.equal(layers.identity('1').status,'-');
+  assert.equal(layers.identity('1').site,undefined);
+  const pushed={...omm,OBJECT_ID:'2002-123A',LAUNCH_DATE:'2002-07-05',EPOCH:'2026-03-22'};
+  sources.push=catalogElements(JSON.stringify({...pushed,MEAN_MOTION:35}));
+  layers.refresh(catalogRecords(sources,labels,true,3));
+  assert.equal(layers.metadata.rejectedPushes,1);
+  assert.equal(layers.identity('1').launchDate,'2001-01-01');
+  sources.push=catalogElements(JSON.stringify(pushed));
+  layers.refresh(catalogRecords(sources,labels,true,4));
+  assert.deepEqual(layers.identity('1'),{designator:'2002-123A',launchDate:'2002-07-05'});
+});
+
+test('older local and hosted snapshots can use bundled launch dates only for matching designators',()=>{
+  const labels={owners:{},objects:{}};
+  const sources={full:{elements:[]},active:catalogElements(JSON.stringify({...omm,OBJECT_ID:'2001-001A'})),push:{elements:[]}};
+  const layers=catalogLayers(satellite);
+  const fallback={'1':'2001-001A|2001-01-05||'};
+  layers.refresh(catalogRecords(sources,labels,false,1,fallback));
+  assert.equal(layers.identity('1').launchDate,'2001-01-05');
+  layers.refresh(catalogRecords(sources,labels,false,2));
+  assert.deepEqual(layers.identity('1'),{designator:'2001-001A'});
+  assert.equal(layers.identity('1',fallback['1']).launchDate,'2001-01-05');
+  assert.equal(layers.identity('1','2002-111C|2002-01-05||').launchDate,undefined);
+  assert.deepEqual(layers.identity('999'),{});
+  assert.equal(catalogIdentity({OBJECT_ID:'invalid',LAUNCH_DATE:'2001-02-29',SITE:'bad/path',OPS_STATUS_CODE:'UNK'}),'');
+  const published=publicActive({...sources.active,publishedAt:omm.EPOCH,fetchedAt:omm.EPOCH,identities:{1:'private',2:'2002-111C|||'}});
+  assert.equal(published.identities,undefined);
+});
 
 test('catalog ingestion is independent of all propagation libraries', () => {
   const source = readFileSync(new URL('../elements.mjs',import.meta.url),'utf8');
