@@ -93,8 +93,12 @@ const generated=new Map([
 `],
   ['404.html','<!doctype html><title>Not found</title>Resource unavailable.']
 ]);
+// All static builds can be opened on loopback. The browser still checks
+// the installation's bridge policy and requires the operator's approval.
+const bridge=await webBridge();
+generated.set('nebula-mcp.mjs',bridge);
+generated.set('nebula-mcp.sha256',createHash('sha256').update(bridge).digest('hex')+'  nebula-mcp.mjs\n');
 if(publicSite){
-  const bridge=await webBridge();
   const {zipSync}=await import('../node_modules/three/examples/jsm/libs/fflate.module.js');
   const archive={};
   for(const path of ['SKILL.md','agents/openai.yaml','references/tracking.json']){
@@ -104,8 +108,6 @@ if(publicSite){
   const skill=zipSync(archive,{level:5,mtime:new Date(2020,0,1)});
   generated.set('nebula-mission-analysis.zip',skill);
   generated.set('nebula-mission-analysis.sha256',createHash('sha256').update(skill).digest('hex')+'  nebula-mission-analysis.zip\n');
-  generated.set('nebula-mcp.mjs',bridge);
-  generated.set('nebula-mcp.sha256',createHash('sha256').update(bridge).digest('hex')+'  nebula-mcp.mjs\n');
 }
 const transforms={
   'site-mode.mjs':['staticSite = false','staticSite = true'],

@@ -16,14 +16,15 @@ export function suggestedCode(bridge,platform=''){
   return '/usr/share/code/code';
 }
 
-export function codexConfig({bridge,executable,origin}){
+export function codexConfig({bridge,executable,origin,offline=false}){
   const script=path(bridge), command=path(executable);
   if(!absolute.test(script)||!/^.+\/[^/]+\.mjs$/i.test(script))
     throw Error('Enter the full path to your saved .mjs bridge file.');
   const node=command==='node'||/\/node(?:\.exe)?$/i.test(command);
   if(command!=='node'&&(!absolute.test(command)||!/(?:\/(?:code(?: - insiders|-insiders)?|electron|node)(?:\.exe)?)$/i.test(command)))
     throw Error('Use the full path to the VS Code application executable or enter node.');
-  const args=[script,'--port','0'];
+  // Portable Studio explicitly authorizes only this loopback bridge port.
+  const args=[script,'--port',offline?'4174':'0'];
   if(origin){
     const u=new URL(origin);
     if(u.origin!==origin||u.protocol!=='http:'||u.hostname!=='127.0.0.1')

@@ -22,6 +22,8 @@ test('other platforms, editor location overrides, local Studio and Node fallback
   const result=codexConfig({bridge,executable:'node',origin});
   assert.doesNotMatch(result,/ELECTRON/);
   assert.ok(result.includes('"--origin", "'+origin+'"'));
+  const portable=codexConfig({bridge,executable:linux,origin,offline:true});
+  assert.ok(portable.includes('"--port", "4174", "--origin", "'+origin+'"'));
   assert.ok(codexConfig({bridge:'/home/a"b/main.mjs',executable:'/custom/Code - Insiders.exe'}).includes('a\\"b'));
 });
 

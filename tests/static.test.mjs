@@ -46,6 +46,8 @@ test('static export preserves all served assets except transport switches',{skip
     assert.equal(await hash(dest),await hash(file.replace(/^output\//,'examples/bundled/')),url);
   }
   const root='.orbital-static/feeds/';
+  const bridgeHash=await hash('.orbital-static/nebula-mcp.mjs');
+  assert.equal((await readFile('.orbital-static/nebula-mcp.sha256','utf8')).trim(),bridgeHash+'  nebula-mcp.mjs');
   const manifest=JSON.parse(await readFile(root+'aboveus-manifest.json'));
   const catalog=JSON.parse(await readFile(root+'catalog.json'));
   assert.equal(manifest.version,catalog.full.version);

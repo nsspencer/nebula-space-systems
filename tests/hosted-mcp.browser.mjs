@@ -21,7 +21,9 @@ const executable=process.env.NEBULA_VSCODE;
 const vscode=!!(extension||executable);
 if(vscode)assert.ok(isAbsolute(extension??'') && isAbsolute(executable??''),
   'Set NEBULA_VSCODE_CODEX to the extension binary and NEBULA_VSCODE to the VS Code executable, both absolute paths');
-const root=resolve('.orbital-cache/pages-public');
+const local=process.env.NEBULA_VSCODE_LOCAL==='yes';
+if(local)assert.ok(vscode&&!live&&process.env.NEBULA_AGENT_MISSIONS!=='yes','Local export requires the VS Code profile without hosted assets');
+const root=resolve(local?'.orbital-static':'.orbital-cache/pages-public');
 const file=join(root,'nebula-mcp.mjs');
 const home=await mkdtemp(resolve('.orbital-cache/codex-test-'));
 const missions=process.env.NEBULA_AGENT_MISSIONS==='yes';
@@ -40,7 +42,9 @@ const command=extension || (process.platform==='win32'?'codex.exe':'codex');
 const env={...process.env,CODEX_HOME:home};
 for(const k of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL'])delete env[k];
 const options={env,cwd:home,windowsHide:true};
-const toml=vscode ? codexConfig({bridge:file,executable}) : '';
+let server=local?await preview(0,root):null;
+const origin=server?.url??webOrigin;
+const toml=vscode ? codexConfig({bridge:file,executable,origin:server?.url}) : '';
 if(vscode){
   // Supply exactly the snippet the user copies. The extension launches
   // Code's runtime with no CLI registration or Node/desktop app on PATH.
@@ -53,7 +57,7 @@ if(vscode){
   execFileSync(command,['mcp','add','nebula','--','node',file,'--port','0'],{...options,timeout:15000});
 }
 const cli=spawn(command,['app-server','--listen','stdio://'],{...options,stdio:['pipe','pipe','ignore']});
-let sequence=0,threadId,browser,server;
+let sequence=0,threadId,browser;
 const pending=new Map();
 const send=msg=>cli.stdin.write(JSON.stringify(msg)+'\n');
 createInterface({input:cli.stdout}).on('line',line=>{
@@ -102,16 +106,16 @@ try{
   console.log(vscode?'VS Code extension discovery (isolated PATH)':'Codex discovery',tools.length);
   assert.ok(tools.includes('orbital_pairing') && tools.includes('of_run'));
   const pairing=await call('orbital_pairing');
-  assert.equal(pairing.origin,webOrigin);
+  assert.equal(pairing.origin,origin);
   assert.equal((await call('of_status')).code,'PAIR_REQUIRED');
   if(process.env.NEBULA_DISCOVERY_ONLY!=='yes'){
     browser=await chromium.launch(launchOptions);
     const page=await browser.newPage({serviceWorkers:'block',viewport:{width:890,height:650},reducedMotion:'reduce'});
     page.setDefaultTimeout(18000);
-    await page.context().grantPermissions(['local-network-access'],{origin:webOrigin});
+    if(!local)await page.context().grantPermissions(['local-network-access'],{origin});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message.slice(0,100)));
-    if(!live){
+    if(!live&&!local){
       server=await preview(0,root);
       await page.route(webOrigin+'/**',async r=>{
         const u=new URL(r.request().url());
@@ -119,7 +123,7 @@ try{
         try{await r.fulfill({response});}finally{await response.dispose();}
       });
     }
-    await page.goto(webOrigin+'/?mode=analysis&tool=agent&earthMemory=compact'+(vscode?'&client=vscode':''),{waitUntil:'domcontentloaded'});
+    await page.goto(origin+'/?mode=analysis&tool=agent&earthMemory=compact'+(vscode?'&client=vscode':''),{waitUntil:'domcontentloaded'});
     const panel=page.locator('#of-pair');
     await panel.waitFor();
     if(vscode){
@@ -141,8 +145,8 @@ try{
     if(!vscode)await panel.locator('[data-setup] summary').click();
     const link=panel.locator((vscode?'[data-vscode] ':'[data-setup] ')+'a[download="nebula-mcp.mjs"]');
     assert.ok(await link.isVisible());
-    if(live){
-      const response=await fetch(new URL(await link.getAttribute('href'),webOrigin));
+    if(live||local){
+      const response=await fetch(new URL(await link.getAttribute('href'),origin));
       assert.ok(response.ok);
       const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
       assert.equal(digest(Buffer.from(await response.arrayBuffer())),digest(await readFile(file)));
@@ -238,7 +242,7 @@ try{
     assert.deepEqual(errors,[]);
     await mkdir('output/launch-review',{recursive:true});
     await page.screenshot({path:'output/launch-review/paired-studio.jpg',quality:80});
-    console.log(live?'Live site':'Candidate','Codex MCP access, 361 samples, CSV, Studio handoff and revocation OK');
+    console.log(live?'Live site':local?'Loopback export':'Candidate','Codex MCP access, 361 samples, CSV, Studio handoff and revocation OK');
   }
 }finally{
   cli.stdin.end();

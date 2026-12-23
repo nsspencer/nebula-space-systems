@@ -79,7 +79,7 @@ export function connector({form,scenario,privacy}){
         f.vsExecutable.value=suggested;
       }
       if(!f.vsBridge.value)return;
-      snippet.textContent=codexConfig({bridge:f.vsBridge.value,executable:f.vsExecutable.value,origin});
+      snippet.textContent=codexConfig({bridge:f.vsBridge.value,executable:f.vsExecutable.value,origin,offline:policy.offline});
       copy.disabled=snippet.hidden=false;
     }catch(e){error.textContent=e.message}
   }
