@@ -84,7 +84,7 @@ const rfSources={
     ...csv('ids start end pool gate legConstraints overloadScope axis levels oscillator observationMode')]]
 };
 const role=n=>n.op==='vehicleBus'?'spacecraft-systems':['engineering','radiation','pnt'].includes(n.domain)?n.domain:null;
-const instrumentKeys=[...gimbalKeys,...csv('mountModel obstructions acceleration limitFrame parent target law mask maxRangeKm availability command reference halfCone halfHeight frequencyMHz gainDb txPowerW noiseK beamwidthDeg maxLossDb tiltDeg clockDeg rollDeg gimbalDeg rateDegS stepSeconds shape pattern fieldProfile gainProfile horizon site attitude')];
+const instrumentKeys=[...gimbalKeys,...csv('mountModel obstructions acceleration limitFrame parent target law pointingRules mask maxRangeKm availability command reference halfCone halfHeight frequencyMHz gainDb txPowerW noiseK beamwidthDeg maxLossDb tiltDeg clockDeg rollDeg gimbalDeg rateDegS stepSeconds shape pattern fieldProfile gainProfile horizon site attitude')];
 const endpoints=n=>n.point||n.record;
 function settingsKeys(n){
   if(Object.hasOwn(rfSources,n.id))return rfSources[n.id][2].filter(k=>k!=='id');

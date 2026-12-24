@@ -181,9 +181,10 @@ function prepareComponent(node,objects) {
     'Choose a Moon orbiter and Moon station from Lunar mission.');
   if(node.op==='vehicleValue'||node.op==='vehicleAxis')
     check(objects.get(node.refs?.bus)?.op==='vehicleBus','Choose the spacecraft systems object as the model source.');
-  if(['mountX','mountRate','mountError'].includes(node.op))
+  if(node.op==='directionRule')check(objects.get(node.refs.vector)?.op==='selectDirection','Choose a conditional direction.');
+  if(['mountX','mountRate','mountError','mountAcceleration'].includes(node.op))
     check(objects.get(node.refs.vector)?.op==='mountMotion','Choose a limited mount motion.');
-  if(Object.hasOwn(mountSignals,node.op)||node.op==='mountService'||node.op==='mountClearance'||node.op==='mountClear'){
+  if((Object.hasOwn(mountSignals,node.op)&&node.op!=='mountAcceleration')||node.op==='mountService'||node.op==='mountClearance'||node.op==='mountClear'){
     const mount=objects.get(node.refs.vector);
     check(mount?.op==='mountMotion'&&mount.params.mountModel==='joints','Choose a mechanical mount.');
   }
@@ -513,6 +514,45 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     }
     return cache.get(id);
   }
+  // Keep the selected command separate from the physical pose. A direction
+  // jump is a change in setpoint, never a target velocity or an instant slew.
+  function selectedRule(node,t){
+    let ordinal=1;
+    const owner=node.owner;
+    while(node.op==='selectDirection'&&node.owner===owner){
+      const active=at(node.refs.when,t);
+      if(active==null)return null;
+      if(active)return ordinal;
+      node=prepare(node.refs.no);
+      ordinal++;
+    }
+    return 0;
+  }
+  function switchingCommand(primary){
+    let root=prepare(primary);
+    if(root.op==='mountAxis')root=prepare(root.refs.primary);
+    if(root.op!=='selectDirection')return null;
+    const cuts=new Set(),seen=new Set();
+    function visit(node){
+      if(seen.has(node.id))return;
+      seen.add(node.id);
+      if(node.op==='window'){
+        for(const s of [node.params.startSeconds,node.params.endSeconds])cuts.add(start+Math.round(s*1000));
+      }
+      if(node.type==='interval'||node.op==='selectDirection')
+        for(const id of Object.values(node.refs))if(id)visit(prepare(id));
+    }
+    visit(root);
+    return {cuts,selection(t){
+      let node=root;
+      while(node.op==='selectDirection'){
+        const active=at(node.refs.when,t);
+        if(active==null)return null;
+        node=prepare(active?node.refs.yes:node.refs.no);
+      }
+      return node.id;
+    }};
+  }
   function mountSample(id,t){
     const n=prepare(id),r=n.refs;
     function base(time){
@@ -528,11 +568,15 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     }
     if(!mountPaths.has(id)){
       const build=n.params.mountModel==='joints'?gimbalPath:slewPath;
+      const switching=build===slewPath&&switchingCommand(r.primary);
       mountPaths.set(id,build(n.start,n.end,n.params,time=>{
+        if(switching)time=Math.floor(time);
         const z=at(r.primary,time),x=at(r.reference,time),frame=base(time);
         const desired=z&&x&&mountedAxes(z,x,z);
-        return desired&&frame&&desired.map(axis=>resolve(frame,axis));
-      },build===gimbalPath?busDriveTasks(prepare(r.object).orbit,library,n.params):undefined));
+        if(!desired||!frame)return null;
+        const axes=desired.map(axis=>resolve(frame,axis));
+        return switching?{axes,selection:switching.selection(time)}:axes;
+      },build===gimbalPath?busDriveTasks(prepare(r.object).orbit,library,n.params):switching?.cuts));
     }
     const cache=context(t).mounts??=new Map();
     if(!cache.has(id)){
@@ -545,12 +589,14 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
   function attitudePath(id){
     if(!attitudePaths.has(id)){
       const n=prepare(id),refs=n.refs;
-      const path=createAttitudePath({start:n.start,end:n.end,epoch:start,params:n.params,
+      const switching=n.params.mode==='law'?switchingCommand(refs.primary):null;
+      const path=createAttitudePath({start:n.start,end:n.end,epoch:start,params:n.params,events:switching?.cuts,
         initial:t=>{const frame=axes(refs.satellite,'LVLH',t);return frame&&axesQuaternion(frame);},
         command:t=>{
+          if(switching)t=Math.floor(t);
           const z=at(refs.primary,t),x=at(refs.reference,t);
           const frame=z&&x&&mountedAxes(z,x,z);
-          return frame?{q:axesQuaternion(frame),hinge:0}:null;
+          return frame?{q:axesQuaternion(frame),hinge:0,selection:switching?.selection(t)}:null;
         }});
       attitudePaths.set(id,path);
     }
@@ -654,7 +700,7 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       } else if (!isNative) {
         for(const slot of node.slots) {
           const dep=prepare(node.refs[slot.key]);
-          if (node.op==='rfEnvironment'||node.type==='interval'||node.op==='property'||node.op==='modelInput'||node.op==='available'||(node.op==='pointing'&&slot.key==='target'&&node.params.law!=='target')||
+          if (node.op==='selectDirection'||node.op==='directionRule'||node.op==='rfEnvironment'||node.type==='interval'||node.op==='property'||node.op==='modelInput'||node.op==='available'||(node.op==='pointing'&&slot.key==='target'&&node.params.law!=='target')||
             (node.op==='attitudePath'&&node.params.mode!=='law'&&slot.key!=='satellite')) continue;
           node.start=Math.max(node.start,dep.start); node.end=Math.min(node.end,dep.end);
         }
@@ -935,6 +981,10 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     if(op==='pointingPhase')return time<end&&pointingStatus(node.id,time)===p.phase;
     if(op==='mountMotion')return mountSample(node.id,time)?.axes[2]??null;
     if(op==='mountX')return mountSample(r.vector,time)?.axes[0]??null;
+    if(op==='mountAcceleration'){
+      const sample=mountSample(r.vector,time);
+      return sample?.acceleration??null;
+    }
     if(Object.hasOwn(mountSignals,op)){
       const sample=mountSample(r.vector,time);
       return sample?.joints?mountSignals[op][2](sample):null;
@@ -963,6 +1013,13 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       return physical.get(r.object).get(p.key)??null;
     }
     if(op==='available')return at(r.value,time)==null?-1:1;
+    if(op==='directionRule')return selectedRule(prepare(r.vector),time);
+    if(op==='selectDirection'){
+      const active=at(r.when,time);
+      if(active==null)return null;
+      const direction=at(active?r.yes:r.no,time,EXCLUDED);
+      return direction===EXCLUDED||direction==null?direction:unit(direction);
+    }
     if(node.type==='interval'){
       if(time>=end)return false;
       if(op==='mountService'){

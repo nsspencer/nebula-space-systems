@@ -28,6 +28,8 @@ export function attachDevice(project,spec,insertId){
   const {shape='circle',halfHeight=15,fieldProfile=fieldDefault,pattern='flat',beamwidthDeg=30,maxLossDb=40,gainProfile=gainDefault,
     tiltDeg=0,clockDeg=0,rollDeg=0,gimbalDeg=0,rateDegS=0,acceleration=0,limitFrame='body',stepSeconds=2,command='',reference='',horizon='',site=''}=spec;
   const base=g.objects.get(parent),other=g.objects.get(target);
+  const rules=spec.pointingRules??[];
+  if(!Array.isArray(rules))throw Error('Use an ordered array of pointing rules.');
   const id=spec.id??insertId??'instrument-'+newId().slice(0,12);
   if(insertId&&(spec.id||g.items.has(insertId)))throw Error('Choose a new device ID.');
   if(!Object.hasOwn(deviceKinds,kind)||!name?.trim())throw new Error('Choose a device class and name.');
@@ -41,8 +43,26 @@ export function attachDevice(project,spec,insertId){
     throw new Error('Check the mask and half-cone angles.');
   if(!Number.isFinite(gainDb)||![frequencyMHz,txPowerW,noiseK].every(v=>Number.isFinite(v)&&v>0))
     throw new Error('Check the frequency, gain, power and noise temperature.');
-  for(const field of [command,reference])if(field&&(g.objects.get(field)?.type!=='vector'||g.walk(field).has(id)))
+  const independent=key=>g.objects.get(key)?.owner!==id&&!g.walk(key).has(id);
+  for(const field of [command,reference])if(field&&(g.objects.get(field)?.type!=='vector'||!independent(field)))
     throw new Error('Choose an independent pointing vector.');
+  if(rules.length&&spec.attitude&&spec.attitude.mode!=='law')
+    throw Error('Use generated pointing or a direct mount for conditional directions. A shared or recorded attitude supplies its own command.');
+  const gates=new Set();
+  for(const [i,rule] of rules.entries()){
+    const fail=why=>{throw Error('Pointing rule '+(i+1)+' · '+why);};
+    if(!rule||typeof rule!=='object'||Object.keys(rule).some(k=>!['when','law','command'].includes(k)))
+      fail('Use when with either law or command.');
+    if(rule.when!=='@visible'&&(!isEvent(g.objects.get(rule.when))||!independent(rule.when)))
+      fail('Choose @visible or an independent condition or interval.');
+    if(gates.has(rule.when))fail('This condition is already handled by a higher rule.');
+    gates.add(rule.when);
+    if(rule.command!=null){
+      if(rule.law!=null||g.objects.get(rule.command)?.type!=='vector'||!independent(rule.command))
+        fail('Choose one independent Workbench vector or a pointing law.');
+    }else if(base.point?!['target','zenith'].includes(rule.law):!Object.hasOwn(laws,rule.law))
+      fail('Choose a compatible pointing law.');
+  }
   if(!Number.isFinite(rateDegS)||rateDegS<0)throw new Error('Use a positive tracking rate, or 0 to disable the rate limit.');
   lab.nodes=lab.nodes.filter(n=>n.id!==id&&n.owner!==id);
   const root=name.trim().slice(0,64);
@@ -53,14 +73,26 @@ export function attachDevice(project,spec,insertId){
   }
   const refs={from:parent,to:target};
   const ray=part('ray','vector',nadir?'Nadir direction to Earth center':'Line of sight',refs);
-  const primary=command||(base.record?part('command','pointing','Primary direction',{satellite:parent,target},{law}):
-    law==='zenith'?part('command','axis','Local up',{object:parent},{frame:'ENU',axis:'z'}):
-    part('command','unitVector','Tracking direction',{vector:ray}));
+  function direction(key,law,label){
+    return base.record?part(key,'pointing',label,{satellite:parent,target},{law}):
+      law==='zenith'?part(key,'axis',label,{object:parent},{frame:'ENU',axis:'z'}):
+      part(key,'unitVector',label,{vector:ray});
+  }
+  let primary=command||direction('command',law,rules.length?'Fallback direction':'Primary direction');
+  // Select before applying motion limits. Geometric visibility is
+  // independent of the eventual beam, settle state and availability.
+  const geometric=id+(horizon.trim()?'-unobstructed':'-visible');
+  for(let i=rules.length;i>0;i--){
+    const rule=rules[i-1],when=rule.when==='@visible'?geometric:rule.when;
+    const yes=rule.command||direction('rule-'+i,rule.law,'Rule '+i+' direction');
+    primary=part('switch-'+i,'selectDirection','Rule '+i+' selection',{when,yes,no:primary});
+  }
+  if(rules.length)part('rule','directionRule','Selected rule · 0 fallback',{vector:primary});
   const guidance=g.objects.get(command);
   const guide=reference||(guidance?.op==='missionPointing'?
     part('guide','missionReference','Mission roll reference',{satellite:guidance.refs.satellite}):
     part('guide','axis','Roll reference',{object:parent},{frame:base.record?'LVLH':'ENU',axis:law==='velocity'?'z':'x'}));
-  const mount={primary,reference:guide,direction:ray},angles={tiltDeg,clockDeg,rollDeg,gimbalDeg};
+  const mount={primary,reference:guide,direction:rules.length?primary:ray},angles={tiltDeg,clockDeg,rollDeg,gimbalDeg};
   let history;
   if(spec.attitude){
     if(!base.record||kind!=='sensor')throw Error('Attach a sensor to a spacecraft to use attitude histories.');
@@ -87,6 +119,8 @@ export function attachDevice(project,spec,insertId){
   if(limited){
     part('mount-rate','mountRate','Mount rate',{vector:axis});
     part('mount-error','mountError','Mount error',{vector:axis});
+    if(acceleration||joint)part('mount-acceleration','mountAcceleration','Mount acceleration',{vector:axis});
+    part('command-error','angle','Boresight tracking error',{a:axis,b:commanded});
   }
   if(joint){
     for(const [op,[label]] of Object.entries(mountSignals))
@@ -149,7 +183,19 @@ export function deviceOptions(graph,id){
   const mount=k=>get('desired-x',k)??get('horizontal',k);
   const history=n.device.history;
   const attitude=history&&(history===id+'-history'?graph.objects.get(history).params:{mode:'shared',source:history});
-  return {...n.device,...gimbalOptions(graph.objects.get(id+'-axis')?.params??{}),name:n.name,id,attitude,mask:get('visible','mask'),maxRangeKm:get('visible','maxRangeKm'),
+  // Reconstruct from owned graph edges so copies, recipes and remapped
+  // object IDs never rely on a second, stale list of rule references.
+  const pointingRules=[];
+  for(let i=1;;i++){
+    const branch=graph.objects.get(id+'-switch-'+i);
+    if(branch?.owner!==id||branch.op!=='selectDirection')break;
+    const {when,yes}=branch.refs;
+    const gate=when===id+'-visible'||when===id+'-unobstructed'?'@visible':when;
+    const target=graph.objects.get(yes);
+    pointingRules.push({when:gate,...(target?.owner===id?
+      {law:target.op==='axis'?'zenith':target.params.law??'target'}:{command:yes})});
+  }
+  return {...n.device,...(pointingRules.length&&{pointingRules}),...gimbalOptions(graph.objects.get(id+'-axis')?.params??{}),name:n.name,id,attitude,mask:get('visible','mask'),maxRangeKm:get('visible','maxRangeKm'),
     tiltDeg:mount('tiltDeg'),clockDeg:mount('clockDeg'),rollDeg:mount('rollDeg'),gimbalDeg:mount('gimbalDeg'),
     rateDegS:get('axis','rateDegS'),acceleration:get('axis','acceleration'),
     limitFrame:get('axis','limitFrame')??(get('axis','rateDegS')?'inertial':'body'),stepSeconds:get('axis','stepSeconds'),
@@ -177,6 +223,54 @@ export function childEditor(ctx,prior={},recovered){
   const relative=select(left,'Access reference','target',{});
   const law=select(left,'Boresight','law',{});
   const referenceHint=el(left,'p','','sd-source');
+  const behavior=el(left,'details');
+  const heading=el(behavior,'summary','Pointing rules');
+  el(behavior,'p','The first true condition selects a direction. Otherwise the default boresight applies. Visibility uses the access reference, mask, range and horizon before steering. Availability only gates service.','sd-source');
+  const rulesHost=el(behavior,'div');
+  const ruleButtons=el(behavior,'div','','sd-actions');
+  const gates={'@visible':'Access reference is visible',...entries(editable.filter(isEvent))};
+  const directions=Object.fromEntries(editable.filter(n=>n.type==='vector').map(n=>['vector:'+n.id,'Vector · '+n.name]));
+  let rules=structuredClone(prior.pointingRules??[]);
+  behavior.open=!!rules.length;
+  function drawRules(){
+    rulesHost.replaceChildren();
+    const options=g.objects.get(owner.value)?.record?laws:{target:'Track target',zenith:'Local zenith'};
+    const choices={...Object.fromEntries(Object.entries(options).map(([k,v])=>['law:'+k,v])),...directions};
+    rules.forEach((rule,i)=>{
+      const row=el(rulesHost,'div');
+      const when=select(row,'Rule '+(i+1)+' · when','pointWhen'+i,gates,rule.when,true);
+      const value=rule.command?'vector:'+rule.command:'law:'+rule.law;
+      if(!Object.hasOwn(gates,rule.when))when.add(new Option('Missing condition · choose another',rule.when,true,true));
+      const direction=select(row,'Point toward','pointDirection'+i,choices,value,true);
+      if(!Object.hasOwn(choices,value))direction.add(new Option('Incompatible direction · choose another',value,true,true));
+      const change=()=>{rules[i]={when:when.value,...(direction.value.startsWith('vector:')?
+        {command:direction.value.slice(7)}:{law:direction.value.slice(4)})};};
+      when.onchange=direction.onchange=change;
+      const controls=el(row,'div','','sd-actions');
+      if(i)btn(controls,'Move up',()=>{[rules[i-1],rules[i]]=[rules[i],rules[i-1]];changedRules();});
+      if(i+1<rules.length)btn(controls,'Move down',()=>{[rules[i+1],rules[i]]=[rules[i],rules[i+1]];changedRules();});
+      btn(controls,'Remove rule',()=>{rules.splice(i,1);changedRules();});
+    });
+    heading.textContent='Pointing rules'+(rules.length?' · '+rules.length:'');
+    law.parentNode.firstChild.textContent=rules.length?'Fallback boresight':'Boresight';
+    quick.hidden=!!rules.length||!g.objects.get(owner.value)?.record||relative.value==='earth';
+  }
+  function changedRules(){
+    drawRules();
+    form.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  const quick=btn(ruleButtons,'Track when visible, otherwise nadir',()=>{
+    command.value='';law.value='nadir';
+    rules=[{when:'@visible',law:'target'}];
+    mounting.open=true;
+    changedRules();
+  });
+  btn(ruleButtons,'Add rule',()=>{
+    const when=Object.keys(gates).find(key=>!rules.some(r=>r.when===key));
+    if(!when)throw Error('Create another independent condition or interval in the Workbench first.');
+    rules.push({when,law:'target'});changedRules();
+  });
+  el(behavior,'p','Set angular speed, acceleration and the tracking step under Mount and tracking. Use a step shorter than brief events. The rule number reports the request. The beam shows the realized direction.','sd-source');
   const shape=select(left,'Field of view','shape',{circle:'Circular',rectangle:'Rectangular',ellipse:'Elliptical',custom:'Radial profile'},prior.shape);
   const fields={};
   const field=(host,key,label,value)=>fields[key]=input(host,label,key,prior[key]??value,'number');
@@ -218,6 +312,7 @@ export function childEditor(ctx,prior={},recovered){
   preview.setAttribute('aria-label','Instrument angular field and antenna response');
   const caption=el(right,'p');
   const mounting=el(right,'details');el(mounting,'summary','Mount and tracking');
+  if(rules.length)mounting.open=true;
   const vectors=entries(editable.filter(n=>n.type==='vector'));
   const command=select(mounting,'Primary direction','command',{'':'Use boresight law',...vectors},prior.command);
   const missionOption=new Option('Mission pointing · follow attached spacecraft','@mission');
@@ -268,6 +363,7 @@ export function childEditor(ctx,prior={},recovered){
     previousStation=current;
     horizon.hidden=!current;
     mask.parentNode.hidden=!current&&relative.value!=='earth';
+    drawRules();
     updateDetails();
   }
   function updateDetails(){
@@ -279,7 +375,7 @@ export function childEditor(ctx,prior={},recovered){
     terrain.disabled=!!station()?.geometry;
     path.textContent=g.objects.get(owner.value).name+' / '+name.value;
     const kind=classes.value;
-    referenceHint.textContent=relative.value==='earth'?
+    referenceHint.textContent=rules.length?'Rules take priority over the fallback. The same mount slews between directions.':relative.value==='earth'?
       'The timeline tests the surface directly below the spacecraft. Coverage tests each grid location using the same mount.':
       law.value==='target'&&!command.value?'The sensor or antenna tracks this object.':
       'The timeline checks this object against the beam. The boresight follows the selected pointing law.';
@@ -326,7 +422,7 @@ export function childEditor(ctx,prior={},recovered){
         d.beginPath();curve.forEach((value,i)=>d.lineTo(192+i*157/180,28+(hi-value)/(hi-lo)*93));
         d.strokeStyle='#ffc17d';d.lineWidth=1.5;d.stroke();
       }
-      const aligned=law.value==='nadir'&&!command.value&&!reference.value&&!fields.tiltDeg.valueAsNumber&&
+      const aligned=!rules.length&&law.value==='nadir'&&!command.value&&!reference.value&&!fields.tiltDeg.valueAsNumber&&
         !fields.rollDeg.valueAsNumber&&!fields.gimbalDeg.valueAsNumber;
       caption.textContent=(aligned?'X is along track and Y is cross track. ':'Angular radius from boresight. ')+
         'Select the saved device to see its beam on the 3D globe.';
@@ -336,7 +432,7 @@ export function childEditor(ctx,prior={},recovered){
   owner.onchange=relative.onchange=update;form.oninput=updateDetails;update();
   restoreFields(form,recovered?.data.values);
   const checkpoint=ctx.recovery.track('device',()=> 'Device · '+name.value,form,()=>({
-    prior:{...prior,kind:classes.value,parent:owner.value},values:readFields(form)
+    prior:{...prior,kind:classes.value,parent:owner.value,pointingRules:rules},values:readFields(form)
   }),recovered);
   const insertId=prior.id?undefined:'instrument-'+newId().slice(0,12);
   function prepare(){
@@ -346,7 +442,7 @@ export function childEditor(ctx,prior={},recovered){
     Object.assign(params,mechanism.read());
     params.limitFrame=params.mountModel==='joints'?'body':limitFrame.value;
     const result=attachDevice(ctx.project,{...params,id:prior.id,name:name.value,kind:classes.value,parent:owner.value,target:relative.value,
-      law:law.value,availability:availability.value,command:command.value,reference:reference.value,shape:shape.value,
+      law:law.value,pointingRules:rules,availability:availability.value,command:command.value,reference:reference.value,shape:shape.value,
       fieldProfile:profile.value,pattern:pattern.value,gainProfile:gainProfile.value,horizon:values.value,site},insertId);
     return {project:{...ctx.snapshot(),lab:result.lab},id:result.id};
   }

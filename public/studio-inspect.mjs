@@ -124,6 +124,14 @@ export function selectionInspector(ctx,time){
       const row=el(host,'div','','sd-actions');
       if(n.device?.kind==='sensor'&&ctx.graph.objects.get(n.device.parent)?.record)
         btn(row,'Create coverage…',()=>ctx.ui.coverage(null,n.id)).id='sd-sensor-coverage';
+      if(n.device&&ctx.graph.objects.get(n.id+'-rule')?.owner===n.id){
+        btn(row,'Pointing history…',()=>manager('reports',{owner:n.device.parent,domain:'',
+          title:(n.name+' · Pointing history').slice(0,100),
+          channels:['unobstructed','visible','rule','mount-rate','mount-acceleration','command-error','angle']
+            .map(k=>n.id+'-'+k).filter(id=>ctx.graph.objects.get(id)?.owner===n.id).concat(n.id)
+        }));
+        el(host,'p','Rule 0 uses the fallback. Compare the selected rule and tracking error with actual access during each slew.','sd-source');
+      }
       if(n.device&&ctx.graph.objects.get(n.id+'-axis')?.params?.mountModel==='joints'){
         btn(row,'Mount history…',()=>manager('reports',{owner:n.device.parent,domain:'',
           title:(n.name+' · Mount history').slice(0,100),

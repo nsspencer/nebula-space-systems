@@ -1233,6 +1233,13 @@ export function devicePrimitives(spec,e,t,graph,map,audit){
   const {parent,history}=node.device;
   const isOrbital=!!graph.items.get(parent)?.record;
   if(audit)Object.assign(audit,{kind:node.device.kind,parent,target:node.device.target,law:node.device.law,positionAvailable:false});
+  if(audit&&graph.items.get(id+'-rule')?.owner===id){
+    const rule=e.at(id+'-rule',t);
+    const source=rule===0?node.device.command||id+'-command':graph.items.get(id+'-switch-'+rule)?.refs?.yes;
+    const goal=graph.items.get(source);
+    Object.assign(audit,{rule,command:source??null,fallbackLaw:node.device.law,
+      law:!goal?null:goal.owner!==id?'vector':goal.op==='axis'?'zenith':goal.params.law??'target'});
+  }
   const supported=isOrbital||!map&&spec.beamMode!=='footprint';
   if(!supported&&!audit)return [];
   const basis=e.axes(parent,'ECEF',t),p=e.at(parent,t);

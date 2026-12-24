@@ -113,9 +113,17 @@ const location=note({...obj({label,latitude:lat,longitude:lon,heightKm:number,ti
 const access=open({name:label,from:id,to:id,mask,maxRangeKm:range,light:choice('any','sunlit','eclipse','penumbra'),
   seconds:note(nonnegative,'Minimum duration in seconds'),extra:note(text,'Independent condition ID'),period:nullable(period)},['name','from','to']);
 const mechanical={mountModel:choice('free','joints'),driveWindows:text,driveSource:choice('calendar','assigned','executed','tracked'),driveRule:integer,obstructions:text,...names(gimbalKeys.join(' '))};
+const pointLaw=choice('target','nadir','velocity','sun','inertial','zenith');
+const pointingRule=obj({when:note(label,'@visible for the access reference above its mask and horizon within range, or a Workbench condition or interval ID.'),
+  law:pointLaw,command:note(id,'Independent Workbench vector ID, instead of law.')},['when']);
+pointingRule.oneOf=[{required:['law']},{required:['command']}];
 const device=open({...mechanical,name:label,kind:choice('sensor','antenna','transmitter','receiver'),parent:id,target:id,mask,maxRangeKm:range,
-  law:choice('target','nadir','velocity','sun','inertial','zenith'),availability:text,command:text,reference:text,limitFrame:choice('body','inertial'),
-  ...names('halfCone halfHeight frequencyMHz gainDb txPowerW noiseK beamwidthDeg maxLossDb tiltDeg clockDeg rollDeg gimbalDeg rateDegS acceleration stepSeconds'),
+  law:note(pointLaw,'Default or fallback when no pointing rule matches. Default target.'),availability:note(text,'Enables service only. For conditional pointing use pointingRules.'),
+  pointingRules:note(list(pointingRule),'First true rule wins before slew limits. For visible target tracking with nadir fallback set law=nadir and pointingRules=[{"when":"@visible","law":"target"}]. Inspect <id>-rule (0 fallback), <id>-axis, <id>-mount-rate, <id>-mount-acceleration and <id>-command-error.'),
+  command:note(text,'Fallback vector ID or @mission. Overrides the default law.'),reference:text,limitFrame:choice('body','inertial'),
+  rateDegS:note(nonnegative,'Maximum angular speed in degrees/s. Zero disables the bound.'),acceleration:note(nonnegative,'Maximum angular acceleration in degrees/s². Zero disables the bound.'),
+  stepSeconds:note({type:'number',minimum:.001},'Integration step in seconds. Set shorter than the shortest expected behavior.'),
+  ...names('halfCone halfHeight frequencyMHz gainDb txPowerW noiseK beamwidthDeg maxLossDb tiltDeg clockDeg rollDeg gimbalDeg'),
   shape:text,pattern:text,fieldProfile:text,gainProfile:text,horizon:text,site:text},['name','kind','parent','target']);
 const grid=open({name:label,pointId:id,component:id,stat:choice('instant','mean','min','max','coverage','duration','longestGap','count'),
   stepSeconds:step,colorRange:nullable(tuple(number,number)),south:lat,north:lat,west:lon,east:lon,spacing:positive,
@@ -200,7 +208,7 @@ kind('Generate a shell of spacecraft and a group. Edit the group or members indi
 kind('Ground site, time-tagged route, area, line, volume or ITRF station.',location,station,[],pointId);
 kind('Geometric access with optional lighting, time and event constraints.',access,
   insert('access','contact',{name:'Ground contact',from:site,to:sat,seconds:5,mask:10}),pair);
-kind('Mounted instrument with pointing and availability.',device,
+kind('Mounted sensor or antenna with conditional pointing rules, target visibility, nadir fallback, angular rate and acceleration limits. Use pointingRules for behavior and availability for service.',device,
   insert('device','camera',{name:'Imager',kind:'sensor',parent:sat,target:'earth',law:'nadir'}),[seed]);
 kind('Reusable RF antenna on a point or spacecraft.',obj({name:label,parent:id,antenna},['name','parent']),
   insert('rfAntenna','dish',{name:'Dish',parent:site,antenna:{model:'parabolic',diameterM:.5,law:'track',frequencyMHz:2200}}),[station]);
@@ -555,7 +563,12 @@ const examples=[
   {title:'Checked calculation and event',commands:[watts,
     insert('provider','usable',{kind:'formula',...meta,refs:{x:'power'},formula:'0.8*x'}),
     insert('provider','available',{kind:'event',...meta,value:'usable',relation:'gte',threshold:24})],
-    request:{mode:'intervals',id:'available',stepSeconds:1}}
+    request:{mode:'intervals',id:'available',stepSeconds:1}},
+  {title:'Sensor pointing behavior · track a visible target and slew back to nadir',commands:[...pair,
+    insert('device','camera',{name:'Survey camera',kind:'sensor',parent:sat,target:site,law:'nadir',pointingRules:[{when:'@visible',law:'target'}],
+      halfCone:5,mask:5,rateDegS:3,acceleration:1,stepSeconds:.5,limitFrame:'body'}),
+    insert('report','pointing',{name:'Sensor behavior',channels:['camera-visible','camera-rule','camera-mount-rate','camera-mount-acceleration','camera-command-error','camera'],stepSeconds:1})],
+    request:{mode:'run',id:'pointing',block:{offset:270,count:10}}}
 ].map(({title,...doc})=>({title,document:{version:1,...doc}}));
 
 // Expose detached data so a consumer cannot change subsequent validation.

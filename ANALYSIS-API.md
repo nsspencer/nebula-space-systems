@@ -65,6 +65,28 @@ The [Aster script](examples/rf-lab.mjs) constructs two antennas, three RF links,
 
 Choose a unique local key without a system prefix. The `request` accepts an object `id`, `mode` of `at`, `explain`, `intervals` or `run`, optional `time` and `stepSeconds`. The Node function returns the detached dataset and validated request. Python and the GUI also execute the request.
 
+### Conditional device pointing
+
+In Studio, attach a sensor to a spacecraft and choose a named **Access reference**. Under **Pointing rules**, choose **Track when visible, otherwise nadir**. Enter the rate, acceleration, frame and tracking step under **Mount and tracking**. Add or reorder rules to respond to other Workbench conditions and intervals. **Pointing history** on the saved device compares the request with its physical motion.
+
+For an agent, call `of_catalog` with `section: "guides", id: "pointing"`, then search `section: "examples", query: "sensor pointing"`. Use the returned scenario in a fresh workspace. Preview and commit the document with `of_commands` at the same revision, then run the report. On an existing spacecraft use its own IDs. To edit a device, inspect its current settings and send `editProperties` with the complete ordered list in `patch.settings.pointingRules`.
+
+The [DC command document](examples/conditional-pointing.commands.json) uses a 20-minute scenario starting at UTC millisecond `1797292800000`. Its `camera` device uses the following settings.
+
+```js
+{
+  law: "nadir", pointingRules: [{when: "@visible", law: "target"}],
+  mask: 5, halfCone: 5, rateDegS: 3, acceleration: 1, limitFrame: "body", stepSeconds: 0.5
+}
+```
+
+- First true rule wins. Each `when` accepts either `@visible` (geometric access with endpoint constraints, mask, range and configured horizon) or an independent Workbench condition or interval ID. Availability gates service separately. Do not use the sensor's own achieved access as a steering input.
+- Give each rule a `law` or a `command` vector ID. The device-level `command` takes precedence over its fallback `law`. For multiple targets, create independent access events and line-of-sight vectors, then pair their IDs in rules. The device's own access channel always tests its named reference. The Workbench operation `selectDirection` also accepts `when`, `yes` and `no` references directly. An unknown condition or missing selected vector yields missing pointing.
+- A free mount initializes at rest on its first valid command and integrates one continuous orientation across switches. Zero disables the corresponding bound. Both limits include roll. The free mount refines observed gate changes and splits at fixed window boundaries. Joint drives sample commands on their control clock. Use a step shorter than brief events, halve it and check convergence. Shared or recorded histories already supply their own command.
+- `camera-rule` is one-based, with 0 for fallback. `camera-axis` is the actual boresight. For a limited mount, `camera-command-error` measures the boresight error in degrees and `camera-mount-rate` the angular speed in degrees/s. With acceleration enabled, `camera-mount-acceleration` gives the angular acceleration magnitude in degrees/s². The free mount reports the integrated segment value. `camera-angle` is the offset from the named target. `camera` reports achieved service.
+
+For this synthetic circular two-body orbit the target clears the mask at +269.779 s, enters the camera cone at +291.692 s and drops below the mask at +888.974 s. The camera turns back to nadir. The [regression test](tests/conditional-pointing.test.mjs) checks the visibility boundaries against an analytical circular orbit and satellite.js look angles. The acquisition delay depends on the assumed controller, initial orientation, beam and limits.
+
 ### Access event boundaries
 
 Replace `contact` with a saved access ID and run this in **Utilities → Script console** or pass the document to Python `app.commands(document)["result"]`.

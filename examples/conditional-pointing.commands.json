@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000701",
+      "spec": {
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "name": "Survey",
+        "perigeeKm": 550,
+        "inclination": 51.6,
+        "anomaly": 15.615872688076593,
+        "raan": 331.4154844234457,
+        "propagator": "two-body"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:dc",
+      "spec": {
+        "label": "Washington DC",
+        "latitude": 38.9,
+        "longitude": -77.036,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "camera",
+      "spec": {
+        "parent": "sat:3000000701",
+        "target": "point:dc",
+        "kind": "sensor",
+        "name": "Camera",
+        "law": "nadir",
+        "mask": 5,
+        "halfCone": 5,
+        "pointingRules": [
+          {
+            "when": "@visible",
+            "law": "target"
+          }
+        ],
+        "rateDegS": 3,
+        "acceleration": 1,
+        "stepSeconds": 0.5,
+        "limitFrame": "body"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "steering",
+      "spec": {
+        "name": "Pointing history",
+        "channels": [
+          "camera-visible",
+          "camera-rule",
+          "camera-mount-rate",
+          "camera-mount-acceleration",
+          "camera-command-error",
+          "camera"
+        ],
+        "stepSeconds": 1
+      }
+    }
+  ]
+}

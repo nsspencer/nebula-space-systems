@@ -138,13 +138,13 @@ export function axisStep(last,desired,seconds,p){
   const wanted=bounded(add(rate,correction),p.rateDegS);
   const speed=add(last.speed,bounded(sub(wanted,last.speed),a*seconds));
   const q=advance(last.q,scale(add(last.speed,speed),seconds/2));
-  return {q,speed,rate:norm(speed),error:norm(arc(q,desired.q))};
+  return {q,speed,rate:norm(speed),acceleration:norm(sub(speed,last.speed))/seconds,error:norm(arc(q,desired.q))};
 }
 function between(a,b,t){
   const dt=(b.t-a.t)/1000,f=(t-a.t)/(b.t-a.t);
   const speed=b.constant?b.speed:add(a.speed,scale(sub(b.speed,a.speed),f));
   const q=advance(a.q,scale(add(b.constant?speed:a.speed,speed),dt*f/2));
-  return {q,error:norm(arc(q,slerp(a.goal.q,b.goal.q,f))),rate:norm(speed),
+  return {q,error:norm(arc(q,slerp(a.goal.q,b.goal.q,f))),rate:norm(speed),acceleration:b.acceleration,
     hinge:a.goal.hinge+(b.goal.hinge-a.goal.hinge)*f};
 }
 
@@ -184,7 +184,10 @@ export function createAttitudePath({start,end,epoch=start,params:p,command,initi
     const pieces=[];
     function switchAt(cut,left,right){
       const before=evaluate(cut,last,left);
-      last=before.q&&right?{...before,goal:right,error:norm(arc(before.q,right.q))}:{t:cut};
+      if(before.q&&right){
+        const error=norm(arc(before.q,right.q));
+        last={...before,goal:right,error,settledSince:error>p.toleranceDeg?null:before.settledSince??cut};
+      }else last={t:cut};
       pieces.push({before,after:last});
     }
     // A runtime eligibility change (horizon, eclipse, telemetry) must not
@@ -235,7 +238,7 @@ export function createAttitudePath({start,end,epoch=start,params:p,command,initi
     else if(!last?.q){
       const q=p.initial==='command'?desired.q:initial(t);
       if(!q)return {t};
-      row={q,speed:[0,0,0],rate:0,error:norm(arc(q,desired.q))};
+      row={q,speed:[0,0,0],rate:0,acceleration:0,error:norm(arc(q,desired.q))};
     }else row=axisStep(last,desired,(t-last.t)/1000,p);
     let settledSince=row.error>p.toleranceDeg?null:last?.settledSince??t;
     if(settledSince===t&&last?.q&&last.error>p.toleranceDeg){

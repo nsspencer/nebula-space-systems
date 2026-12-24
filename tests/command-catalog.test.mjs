@@ -88,16 +88,20 @@ test('each template mode accepts its own fields and rejects accidental edits',()
   assert.equal(validateCommands(doc({...one,mode:'override'}))[0].path,'commands[0].values');
 });
 
-test('the four example requests return the published values, report page and event bounds',()=>{
+test('catalog examples return the published values, report pages and event bounds',()=>{
   const results={};
   for(const {document} of examples){
     const {project,request}=apply(fresh(),document);
-    results[request.mode]=newEngine(library,astronomy).run(project,request);
+    results[request.mode==='run'?request.id:request.mode]=newEngine(library,astronomy).run(project,request);
   }
   const {epoch}=exampleScenario;
   assert.ok(Math.abs(results.at.value-85.19339454)<1e-6);
   assert.equal(results.at.unit,'°');
-  assert.deepEqual(results.run.times,[0,1,2,3,4].map(i=>epoch+10000*i));
+  assert.deepEqual(results.angles.times,[0,1,2,3,4].map(i=>epoch+10000*i));
+  const series=id=>results.pointing.series.find(s=>s.id===id).values;
+  assert.deepEqual(series('camera-rule'),[1,1,1,1,1,0,0,0,0,0]);
+  assert.ok(series('camera-command-error')[5]>60);
+  assert.ok(series('camera-mount-rate')[9]>2.9);
   assert.equal(results.explain.rows[0].value,30);
   assert.equal(results.explain.rows[0].unit,'W');
   assert.deepEqual(results.intervals.yes,[{start:epoch+30000,end:epoch+60000}]);
