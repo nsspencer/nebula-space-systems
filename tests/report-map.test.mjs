@@ -91,3 +91,58 @@ test('invalid map definitions fail with structured recovery guidance',()=>{
     assert.throws(()=>resolveReportMap(columns,style),e=>e.code==='INVALID_REPORT_MAP'&&e.path.startsWith('view.map')&&!!e.hint,JSON.stringify(style));
   }
 });
+
+const timeseries=[...columns,{id:'acquired',type:'time',unit:'ms'}];
+const sample=(acquired,longitude,coverage,heightKm=0)=>({acquired,latitude:15,longitude,heightKm,coverage});
+test('temporal map aligns reordered rows and longitude wrap, retains source rows, and propagates independent masks',()=>{
+  const style={clock:true,interpolation:'linear',gapSeconds:2};
+  const model=reportMapData(timeseries,style);
+  assert.equal(model.settings.time,'acquired');
+  model.append({rows:[sample(2000,90,100),sample(0,-180,0),sample(0,90,45)],quality:[{},{},{coverage:'excluded'}]});
+  model.append({rows:[sample(2000,180,40),sample(2000,30,null),sample(0,30,40),sample(2000,14,8)]});
+  const start=model.frame(0),middle=model.frame(500),end=model.frame(2000);
+  assert.equal(start.sites.length,3);assert.equal(end.sites.length,4);
+  assert.equal(middle.sites.length,4);assert.equal(middle.fraction,.25);
+  const [blend,excluded,missing,unmatched]=middle.sites;
+  assert.equal(blend.longitude,-180);assert.equal(blend.value,10);
+  assert.equal(blend.offset,1);assert.equal(blend.nextOffset,3);
+  assert.equal(blend.sourceTime,0);assert.equal(blend.nextTime,2000);
+  assert.equal(excluded.quality,'excluded');assert.equal(excluded.value,null);
+  assert.equal(missing.quality,'missing');assert.equal(unmatched.quality,'missing');
+  assert.equal(start.sites[0].value,0);assert.equal(end.sites[0].value,100);
+  assert.equal(model.frame(1500).sites[0].value,30);
+  assert.equal(middle.sites[0].value,10,'previous frame remains inspectable');
+  assert.equal(start.scale,middle.scale);assert.equal(start.scale,end.scale);
+  assert.equal(model.frame(-1).sites.length,0);assert.equal(model.frame(2001).sites.length,0);
+  model.restyle({...style,gapSeconds:1});
+  assert.equal(model.frame(500).sites.length,0);
+  assert.equal(model.frame(2000).sites.length,4);
+});
+
+test('pin, step and hold select independent epochs without rebuilding or extrapolating into the past',()=>{
+  const model=reportMapData(timeseries,{atMs:0,interpolation:'linear'});
+  model.append({rows:[sample(2000,0,10),sample(0,0,0)]});
+  assert.equal(model.epochAt(1234),0);
+  assert.equal(model.stepAt(0,-1),undefined);assert.equal(model.stepAt(2000,1),undefined);
+  assert.equal(model.stepAt(0,1),2000);assert.equal(model.stepAt(2000,-1),0);
+  assert.equal(model.stepAt(400,1),2000);assert.equal(model.stepAt(400,-1),0);
+  model.restyle({atMs:400,interpolation:'linear'});
+  assert.equal(model.frame(8500).sites[0].value,2);
+  model.restyle({clock:true,interpolation:'previous',gapSeconds:1.5});
+  assert.equal(model.epochAt(-1),undefined);assert.equal(model.epochAt(1500),0);
+  assert.equal(model.epochAt(1501),undefined);assert.equal(model.epochAt(2200),2000);
+  model.restyle({clock:true,interpolation:'nearest',gapSeconds:.5});
+  assert.equal(model.epochAt(500),0);assert.equal(model.epochAt(600),undefined);
+  assert.equal(model.epochAt(1500),2000);
+  for(const bad of [{clock:true,atMs:0},{interpolation:'previous'},{atMs:1.2},{atMs:0,gapSeconds:0},
+    {clock:true,interpolation:'spline'},{atMs:-8640000000000001}])
+    assert.throws(()=>resolveReportMap(timeseries,bad),{code:'INVALID_REPORT_MAP'});
+});
+
+test('linear interpolation does not bridge altitude changes or ambiguous duplicate measurements',()=>{
+  const model=reportMapData(timeseries,{clock:true,interpolation:'linear'});
+  model.append({rows:[sample(0,0,2),sample(0,0,3),sample(1000,0,4),sample(0,30,1),sample(1000,30,8,1)]});
+  const {sites}=model.frame(500);
+  assert.equal(sites.length,3);
+  assert.ok(sites.every(p=>p.value===null&&p.quality==='missing'));
+});

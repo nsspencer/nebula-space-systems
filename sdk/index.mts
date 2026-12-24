@@ -16,13 +16,39 @@ export type Status={grants:Grant[]; scenario:Fields; jobs:Job[]; version:number}
 export type Download={transfer:string; direction:'download'; bytes:number; sha256:string};
 export type Pairing={origin:string; port:number; paired:boolean; code?:string};
 export type Reply<T=unknown>={revision:string; data:T; ok:true; version:number};
-type CustomInput=Inputs['of_custom'];
-export type CustomEdit=Omit<CustomInput,'commit'|'mode'>&{mode:'capture'|'define'|'retain'|'style'|'remove'};
-export type CustomJob=Omit<CustomInput,'commit'|'mode'>&{mode:'run'|'open'};
+export type CustomInput=Inputs['of_custom'];
+type CustomOutput=Extract<Outputs['of_custom'],{mode:string}>;
+type CustomRead<K extends keyof CustomOutput>=Reply<CustomOutput & Required<Pick<CustomOutput,K>>>;
+export type CustomPatch={op:'set';path:string;value:unknown}|{op:'remove';path:string;value?:never};
+type RequiredFields<K extends keyof CustomInput>=Required<Pick<CustomInput,K>>;
+export type CustomBatchEdit=
+  | ({mode:'define'}&RequiredFields<'definition'>)
+  | ({mode:'capture'}&RequiredFields<'id'|'dataset'>&Pick<CustomInput,'columns'|'name'|'kind'|'shape'|'axes'>)
+  | {mode:'patch';id:string;changes:CustomPatch[]}
+  | ({mode:'style'}&RequiredFields<'id'|'settings'>)
+  | {mode:'remove'|'detach';id:string}
+  | ({mode:'link'}&RequiredFields<'id'|'runId'|'column'|'output'>&Pick<CustomInput,'name'|'row'|'time'|'interpolation'|'gapSeconds'>);
+export type CustomEdit=Omit<CustomInput,'commit'|'mode'|'edits'>&{
+  mode:CustomBatchEdit['mode']|'batch'|'retain'|'reclaim'|'purge';edits?:CustomBatchEdit[]};
+export type CustomJob=Omit<CustomInput,'commit'|'mode'>&{mode:'run'|'open'|'refresh'|'resume'};
+export type CustomEstimateOptions=Pick<CustomInput,'parameters'|'study'|'useDefaultStudy'|'limits'|'revision'>;
+export type CustomPlanOptions=CustomEstimateOptions&{edits?:CustomBatchEdit[]};
+export type CustomReference=string|{id:string};
+type CustomSelection=Pick<CustomInput,'output'|'columns'|'limits'|'revision'>;
+type CustomRestartOptions=Pick<CustomInput,'limits'|'revision'>;
 type Task={resolve:(value:any)=>void;reject:(e:unknown)=>void;progress?:RequestOptions['onProgress']};
+
+function reference(ref:CustomReference,other=false){
+  if(typeof ref==='string')return other?{otherRunId:ref}:{runId:ref};
+  if(!ref||Object.keys(ref).length!==1||!Object.hasOwn(ref,'id'))
+    throw Error('Choose a retained run ID or a dataset reference with only an id field.');
+  return other?{otherId:ref.id}:{id:ref.id};
+}
 
 export class NebulaError extends Error {
   code:string; detail:Fields; revision?:string;
+  get path(){return typeof this.detail.path==='string'?this.detail.path:undefined;}
+  get hint(){return typeof this.detail.hint==='string'?this.detail.hint:undefined;}
   constructor(detail:Fields,revision?:string){
     super(String(detail.message??detail.code??'MCP failure'));
     this.code=String(detail.code??'FAILED');this.detail=detail;this.revision=revision;
@@ -132,8 +158,40 @@ export class Session {
   async custom(args:CustomInput,options?:RequestOptions){
     return this.call('of_custom',args,options);
   }
+  private async readCustom<K extends keyof CustomOutput>(args:CustomInput,key:K,options?:RequestOptions):Promise<CustomRead<K>>{
+    const reply=await this.custom(args,options);
+    if(reply.data?.mode!==args.mode||!Object.hasOwn(reply.data,key))
+      throw new NebulaError({code:'INVALID_RESPONSE',message:'Missing '+String(key)+' in '+args.mode+' response.'},reply.revision);
+    return reply as CustomRead<K>;
+  }
+  async customGraph(focus?:string,options?:RequestOptions){
+    return this.readCustom({mode:'graph',...(focus!==undefined&&{focus})},'graph',options);
+  }
+  async customStorage(options?:RequestOptions){
+    return this.readCustom({mode:'storage'},'storage',options);
+  }
+  async estimateCustom(id:string,settings:CustomEstimateOptions={},options?:RequestOptions){
+    return this.readCustom({...settings,mode:'estimate',id},'estimate',options);
+  }
+  async planCustom(id:string,settings:CustomPlanOptions={},options?:RequestOptions){
+    return this.readCustom({...settings,mode:'plan',id},'plan',options);
+  }
+  /** A string names a retained run. Use {id} for a captured dataset. */
+  async summarizeCustom(ref:CustomReference,selection:CustomSelection={},options?:RequestOptions){
+    return this.readCustom({...selection,mode:'summary',...reference(ref)},'summary',options);
+  }
+  async compareCustom(ref:CustomReference,other:CustomReference,
+      selection:CustomSelection&Pick<CustomInput,'otherOutput'>={},options?:RequestOptions){
+    return this.readCustom({...selection,mode:'compare',...reference(ref),...reference(other,true)},'comparison',options);
+  }
+  async previewBatch(edits:CustomBatchEdit[],revision?:string,options?:RequestOptions){
+    return this.previewCustom({mode:'batch',edits,revision},options);
+  }
+  async previewPatch(id:string,changes:CustomPatch[],revision?:string,options?:RequestOptions){
+    return this.previewCustom({mode:'patch',id,changes,revision},options);
+  }
   async previewCustom(args:CustomEdit,options?:RequestOptions){
-    if('commit' in args||!['capture','define','retain','style','remove'].includes(args.mode))
+    if('commit' in args||!['capture','define','retain','style','remove','reclaim','link','detach','purge','patch','batch'].includes(args.mode))
       throw Error('Choose a custom edit without a commit flag.');
     const frozen=structuredClone(args);
     frozen.revision??=(await this.status()).revision;
@@ -141,8 +199,15 @@ export class Session {
     return {review,commit:(commitOptions?:RequestOptions)=>this.custom({...frozen,commit:true},commitOptions)};
   }
   async customJob(args:CustomJob,options?:RequestOptions):Promise<Job>{
-    if(!['run','open'].includes(args.mode))throw Error('A custom job must use run or open.');
-    return (await this.tool('of_custom',args,options)).data;
+    if('commit' in args||!['run','open','refresh','resume'].includes(args.mode))
+      throw Error('A custom job must use run, open, refresh or resume without commit.');
+    return (await this.custom(args,options)).data as Job;
+  }
+  async refreshCustom(id:string,settings:CustomRestartOptions={},options?:RequestOptions){
+    return this.customJob({...settings,mode:'refresh',id},options);
+  }
+  async resumeCustom(id:string,settings:CustomRestartOptions={},options?:RequestOptions){
+    return this.customJob({...settings,mode:'resume',id},options);
   }
   async wait(job:string|Job,{signal,onProgress}:{signal?:AbortSignal;onProgress?:(j:Fields)=>void}={}):Promise<Job>{
     const id=typeof job==='string'?job:job.id;
@@ -154,7 +219,7 @@ export class Session {
         : (await this.tool('of_job',{job:id},{signal})).data;
       onProgress?.(result);
       if(result.state==='complete'||result.state==='paused')return result;
-      if(result.state!=='running'&&result.state!=='queued')throw new NebulaError(result.error??{code:result.state});
+      if(result.state!=='running'&&result.state!=='queued')throw new NebulaError(result.error??{code:result.state},result.revision);
       if(!events)await delay(interval,null,{signal});
       interval=Math.min(1200,Math.round(interval*1.5));
     }

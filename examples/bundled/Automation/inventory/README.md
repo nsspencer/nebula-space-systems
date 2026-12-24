@@ -6,7 +6,7 @@ Review the [workflow crosswalk](operation-matrix.csv) or load [inventory.json](i
 | --- | ---: | ---: | ---: | ---: |
 | menu | 89 | 0 | 0 | 11 |
 | object | 19 | 0 | 0 | 0 |
-| workflow | 53 | 0 | 0 | 2 |
+| workflow | 63 | 0 | 0 | 2 |
 
 Menu commands include contextual selection actions and toolbar aliases. Object rows inspect the Insert object dialog. Workflow rows identify deeper controls, so totals overlap across surfaces. Do not sum them into a percentage of application coverage.
 
@@ -27,7 +27,7 @@ The tests in tests/science-workflow.test.mjs exercise the shared workflow throug
 
 ## Drift and verification
 
-The scan identified 54 session tools, 27 v1 actions, 19 insert kinds, 185 public Workbench operations and 25 worker modules. Literal button labels from 61 selected modules provide an additional change signal. Dynamic forms, conditional controls and workflows absent from these modules need manual review.
+The scan identified 54 session tools, 27 v1 actions, 19 insert kinds, 185 public Workbench operations and 26 worker modules. Literal button labels from 70 selected modules provide an additional change signal. Dynamic forms, conditional controls and workflows absent from these modules need manual review.
 
 Run `node --test tests/operation-inventory.test.mjs` before refreshing. Compare changed interfaces with the affected rows. Update the assessment and tests in `validation/operation-inventory.mjs`, then run `node validation/operation-inventory.mjs --write` and rerun the tests. The command without --write prints the current counts and leaves files unchanged.
 

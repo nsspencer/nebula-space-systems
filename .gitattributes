@@ -4,6 +4,7 @@
 *.gz binary
 *.glb binary
 *.bin binary
+*.ofp binary
 *.jpg binary
 *.png binary
 *.zip binary

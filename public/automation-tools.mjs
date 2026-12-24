@@ -232,7 +232,7 @@ tool('of_job','run','Check progress, pause a resumable study or file export, can
 tool('of_results','run','Read frozen results, input revision, units and timing. For streaming jobs partial returns a snapshot of finished blocks while running.',{job,...pagination,partial:{type:'boolean'}},['job']);
 tool('of_promote','write','Review or apply a design using its original zero-based case index. Requires run and matching inputs. The original remains undoable.',{job,index:int(0,'Case index'),revision,mode:enumeration('preview','commit')},['job','index','revision','mode']);
 tool('of_transfer','read','Verified large transfers. Begin a project (write) or checkpoint (run) upload with byte length and SHA-256 hexadecimal digest. Append base64 chunks sequentially, finish, then use transfer with of_import or of_study. For chunked exports read bytes until next is null, verify SHA-256 and drop the transfer.',{
-  action:enumeration('begin','append','finish','status','read','drop'),kind:enumeration('project','checkpoint','portable','reference'),transfer:string('Transfer ID'),
+  action:enumeration('begin','append','finish','status','read','drop'),kind:enumeration('project','checkpoint','portable','reference','science'),transfer:string('Transfer ID'),
   bytes:int(0,'File length in bytes'),sha256:string('SHA-256 in hexadecimal'),offset:int(0,'Byte position'),count:int(1,'Bytes to read'),base64:string('Padded base64 of a chunk')
 },['action']);
 const toggle={type:'boolean'},textField={type:'string'},styleNumber={description:'Number or decimal string.'};

@@ -2,6 +2,10 @@
 
 Use **Analysis → Custom Analysis** with an open scenario. The editor docks like the other Studio tools. Each saved definition appears in the **Custom Analysis** folder of the object browser. Use a native solver for built-in physics, a native transform for joining, filtering, deriving or aggregating tables, or a custom Python definition for other computations. No AI connection is required to work with a saved analysis.
 
+Use the [editor](SCIENCE-EDITOR.md) to inspect an agent’s work. Review [dependencies](SCIENCE-GRAPH.md), [resource estimates](SCIENCE-COMPUTE.md) and [validation evidence](SCIENCE-VERIFICATION.md). Build [studies](SCIENCE-STUDIES.md), [share packages](SCIENCE-PACKAGES.md), [link figures](SCIENCE-FIGURES.md) or [exchange data](SCIENCE-EXCHANGE.md). The [automation guide](SCIENCE-AUTOMATION.md) covers the same operations for agents.
+
+To see a complete investigation pass from an agent to a human, follow the [thermal clock example and validation campaign](SCIENCE-ACCEPTANCE.md).
+
 ## First investigation
 
 1. Select **Fit example**. This adds a small synthetic dataset to the current scenario. Inspect the five observations, polynomial order, Python source, two output declarations and expected RMS.
@@ -23,7 +27,7 @@ Use **Analysis → Custom Analysis** with an open scenario. The editor docks lik
 
 **Table** and **Dashboard** open native result tabs. Save a preferred X field, main trace and stroke under **Dashboard defaults**. **Charts, maps & exports** opens the full Report Designer with frozen values. Choose **Run design**, then **Graph**, **Map**, **CSV**, **JSONL** or **Plot SVG**. For a geographic grid, declare latitude and longitude coordinates in angular units. Use the map controls to follow UTC and show the layer on the main Earth views. Select a time in the preview to seek the timeline.
 
-**Publish a quantity to Analysis Workbench** freezes a numeric row as a constant or a time-indexed column as measurements. Specify interpolation and maximum gap for a series. Use it in expressions, events and coverage constraints. Published measurements are deliberately frozen. Explicitly publish a new result after changing the upstream model. To recompute a connected chain, bind definitions directly to one another. Cycles are rejected. Eligible retained upstream calculations are reused. A display change does not affect numerical identity.
+**Publish a quantity to Analysis Workbench** can freeze a numeric row as a constant or a time-indexed column as measurements. Specify interpolation and maximum gap for a series. Use it in expressions, events and coverage constraints. Choose a live link to refresh from the upstream definition. Frozen snapshots stay unchanged. To recompute a connected chain, bind definitions directly to one another. Cycles are rejected. Eligible retained upstream calculations are reused. A display change leaves numerical identity intact.
 
 In **Trade & uncertainty studies**, define a finite grid or seeded Monte Carlo sample with typed parameters, constraints and a scalar objective. **Estimate study** shows the planned case count and working data size. Ranking selects the best feasible evaluated case. No claim is made about unsampled designs. See [study examples](SCIENCE-STUDIES.md).
 

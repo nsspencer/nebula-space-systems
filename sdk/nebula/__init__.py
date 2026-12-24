@@ -22,6 +22,8 @@ class NebulaError(RuntimeError):
         self.detail = detail
         self.revision = revision
         self.code = detail.get("code", "FAILED")
+        self.path = detail.get("path")
+        self.hint = detail.get("hint")
         super().__init__(detail.get("message", str(self.code)))
 
 
@@ -51,6 +53,19 @@ class CustomPreview:
 
 def _job_id(job: str | dict) -> str:
     return job if isinstance(job, str) else job["id"]
+
+
+def _provided(**fields: Any) -> dict:
+    """Keep zero, false and empty values available to the Studio validator."""
+    return {key: value for key, value in fields.items() if value is not None}
+
+
+def _reference(ref: str | dict, *, other: bool = False) -> dict:
+    if isinstance(ref, str):
+        return {"otherRunId" if other else "runId": ref}
+    if isinstance(ref, dict) and set(ref) == {"id"}:
+        return {"otherId" if other else "id": ref["id"]}
+    raise ValueError("Choose a retained run ID or a dataset reference with only an id field")
 
 
 class Session:
@@ -192,20 +207,87 @@ class Session:
         """Call of_custom with a named mode. Returns the revision and data envelope."""
         return self.call("of_custom", mode=mode, **arguments)
 
-    def preview_custom(self, mode: str, **arguments: Any) -> CustomPreview:
-        """Inspect a capture, definition, retained result, style or removal before committing."""
-        if mode not in {"capture", "define", "retain", "style", "remove"} or "commit" in arguments:
+    def _read_custom(self, mode: str, key: str, **arguments: Any) -> dict:
+        reply = self.custom(mode, **_provided(**arguments))
+        data = reply.get("data", {})
+        if data.get("mode") != mode or key not in data:
+            raise NebulaError({"code": "INVALID_RESPONSE", "message": f"Missing {key} in {mode} response."},
+                              reply.get("revision"))
+        return reply
+
+    def custom_graph(self, focus: str | None = None) -> dict:
+        """Inspect the dependency graph and stale paths, optionally from one node."""
+        return self._read_custom("graph", "graph", focus=focus)
+
+    def custom_storage(self) -> dict:
+        """Inspect the local cache and available study checkpoints."""
+        return self._read_custom("storage", "storage")
+
+    def estimate_custom(self, analysis_id: str, *, parameters: dict | None = None, study: dict | None = None,
+                        use_default_study: bool | None = None, limits: dict | None = None,
+                        revision: str | None = None) -> dict:
+        """Estimate a saved analysis in Studio without starting a job."""
+        return self._read_custom("estimate", "estimate", id=analysis_id, parameters=parameters, study=study,
+                                 useDefaultStudy=use_default_study, limits=limits, revision=revision)
+
+    def plan_custom(self, analysis_id: str, *, edits: list[dict] | None = None, parameters: dict | None = None,
+                    study: dict | None = None, use_default_study: bool | None = None,
+                    limits: dict | None = None, revision: str | None = None) -> dict:
+        """Inspect an optional edit sequence and its analysis impact without committing or executing."""
+        return self._read_custom("plan", "plan", id=analysis_id, edits=edits, parameters=parameters,
+                                 study=study, useDefaultStudy=use_default_study, limits=limits, revision=revision)
+
+    def summarize_custom(self, ref: str | dict, *, output: str | None = None, columns: list[str] | None = None,
+                         limits: dict | None = None, revision: str | None = None) -> dict:
+        """Summarize a retained run ID or a captured dataset reference such as {'id': 'baseline'}."""
+        return self._read_custom("summary", "summary", **_reference(ref), output=output, columns=columns,
+                                 limits=limits, revision=revision)
+
+    def compare_custom(self, ref: str | dict, other: str | dict, *, output: str | None = None,
+                       other_output: str | None = None, columns: list[str] | None = None,
+                       limits: dict | None = None, revision: str | None = None) -> dict:
+        """Compare two retained runs, two captured datasets or one of each in Studio."""
+        return self._read_custom("compare", "comparison", **_reference(ref), **_reference(other, other=True),
+                                 output=output, otherOutput=other_output, columns=columns,
+                                 limits=limits, revision=revision)
+
+    def preview_batch(self, edits: list[dict], revision: str | None = None, *,
+                      request_key: str | None = None) -> CustomPreview:
+        """Review one atomic sequence. Commit reuses this exact sequence and revision."""
+        return self.preview_custom("batch", edits=edits, revision=revision, request_key=request_key)
+
+    def preview_patch(self, analysis_id: str, changes: list[dict], revision: str | None = None, *,
+                      request_key: str | None = None) -> CustomPreview:
+        """Review changes to one saved analysis definition."""
+        return self.preview_custom("patch", id=analysis_id, changes=changes, revision=revision, request_key=request_key)
+
+    def preview_custom(self, mode: str, *, request_key: str | None = None,
+                       progress: Callable[[dict], None] | None = None, **arguments: Any) -> CustomPreview:
+        """Keep a private copy of a scientific edit and its original revision for review and commit."""
+        if mode not in {"capture", "define", "retain", "style", "remove", "reclaim", "link", "detach",
+                        "purge", "patch", "batch"} or "commit" in arguments:
             raise ValueError("Choose a custom edit without a commit flag")
-        if "revision" not in arguments:
+        if arguments.get("revision") is None:
             arguments["revision"] = self.status()["revision"]
         frozen = json.dumps(dict(mode=mode, **arguments), allow_nan=False)
-        return CustomPreview(self.custom(**json.loads(frozen)), self, frozen)
+        review = self.custom(**json.loads(frozen), request_key=request_key, progress=progress)
+        return CustomPreview(review, self, frozen)
 
     def custom_job(self, mode: str, **arguments: Any) -> dict:
-        """Start a run or open a typed result for wait(), pages() or dataframe()."""
-        if mode not in {"run", "open"}:
-            raise ValueError("A custom job must use run or open")
+        """Run, open, refresh or resume. Follow the handle with wait(), pages() or dataframe()."""
+        if mode not in {"run", "open", "refresh", "resume"} or "commit" in arguments:
+            raise ValueError("A custom job must use run, open, refresh or resume without commit")
         return self.custom(mode, **arguments)["data"]
+
+    def refresh_custom(self, link_id: str, *, revision: str | None = None, limits: dict | None = None,
+                       request_key: str | None = None) -> dict:
+        """Start refreshing the producer of a live Workbench link."""
+        return self.custom_job("refresh", id=link_id, **_provided(revision=revision, limits=limits, request_key=request_key))
+
+    def resume_custom(self, checkpoint_id: str, *, revision: str | None = None, limits: dict | None = None,
+                      request_key: str | None = None) -> dict:
+        """Resume a local checkpoint. Python still requires a fresh operator decision."""
+        return self.custom_job("resume", id=checkpoint_id, **_provided(revision=revision, limits=limits, request_key=request_key))
 
     def wait(self, job: str | dict, *, timeout: float | None = None,
              progress: Callable[[dict], None] | None = None) -> dict:
@@ -224,7 +306,7 @@ class Session:
             if task["state"] in ("complete", "paused"):
                 return task
             if task["state"] not in ("running", "queued"):
-                raise NebulaError(task.get("error") or {"code": task["state"]})
+                raise NebulaError(task.get("error") or {"code": task["state"]}, task.get("revision"))
             if end is not None and time.monotonic() >= end:
                 raise TimeoutError("Job still running. Inspect or cancel via of_job.")
             if not use_wait:

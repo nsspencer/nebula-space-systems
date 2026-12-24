@@ -30,13 +30,13 @@ const map=reportMapSchema();
 // The panel projection determines the destination, independently of Studio.
 delete map.properties.globe;
 delete map.examples;
-map.description='Color a globe or map with a typed job. Use final result column IDs and angular coordinate units.';
+map.description='Color a globe or map with a typed job. Use final result IDs and angular units. Track UTC with clock:true or pin atMs. Linear sampling needs matching stationary sites.';
 export const liveViewFields={
   viewId:{...text,description:'Target an existing 2D or 3D pane by workspace view ID.'},
   placement:{type:'string',enum:['tab','compare','replace','float'],description:'Open a result in a new tab (default), compare beside another, replace a session tab or float the results group.'},
   tabId:{...text,description:'Result ID from of_live. Required for compare or replace. Optional with dismiss to close one session tab.'},
   title,...chartFields,...tableFields,
-  map:{...map,description:'Add an interactive map of this page to a report or dashboard. Use latitudeDeg, longitudeDeg and zoom for the initial camera.'},
+  map:{...map,description:'Map rows of this page in a report or dashboard. Set the initial camera with latitudeDeg, longitudeDeg and zoom. Keep both times on this page when interpolating.'},
   count:{...tableFields.count,maximum:500,description:'Rows per live result page. Default 120.'}
 };
 const camera={type:'object',additionalProperties:false,required:['projection'],properties:{

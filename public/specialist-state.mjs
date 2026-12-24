@@ -110,6 +110,7 @@ export function checkSpecialists(project,g){
     Object.defineProperty(n,'guardSpecialist',{value:(objects,override)=>{
       if(n.specialistState!=='current')
         throw Error(n.name+' is '+n.specialistState+'. '+n.specialistReason+' Open Analysis → Study outputs → Refresh stale, or call of_refresh.');
+      for(const id of deps)g.objects.get(id)?.guardScience?.(objects,override);
       if(deps.some(id=>override?.id===id||objects.get(id)!==g.objects.get(id)))
         throw Error('Study input varied while evaluating '+n.name+'. Refresh each design separately or use frozen evidence.');
     }});

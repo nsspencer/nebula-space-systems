@@ -71,6 +71,59 @@ class ScienceTests(unittest.TestCase):
         d["source"] = "bad change"
         edit.commit()
 
+    def test_analysis_plan_atomic_patch_summary_and_reference(self):
+        c = self.client
+        sensor = {"version": 1, "name": "Telemetry", "columns": [{"id": "x", "unit": "km"}],
+                  "rows": [[0], [1], [3]]}
+        transform = {"id": "screen", "name": "Screen", "version": 1, "engine": "transform",
+                     "inputs": [{"id": "raw", "dataset": "survey"}],
+                     "parameters": [{"id": "floor", "value": 1, "unit": "km", "min": 0}],
+                     "spec": {"version": 1, "filters": [{"column": "x", "op": "ge", "value": {"$parameter": "floor"}}]},
+                     "outputs": [{"id": "data"}]}
+        edits = [{"mode": "capture", "id": "survey", "dataset": sensor},
+                 {"mode": "define", "definition": transform}]
+        plan = c.plan_custom("screen", edits=edits)
+        self.assertTrue(plan["data"]["plan"]["valid"])
+        self.assertEqual(c.custom("list")["data"]["datasets"], [])
+        preview = c.preview_batch(edits, plan["revision"])
+        self.assertFalse(preview.review["data"]["committed"])
+        sensor["rows"][0][0] = 99
+        committed = preview.commit()
+        self.assertTrue(committed["data"]["committed"])
+        graph = c.custom_graph("dataset:survey")["data"]["graph"]
+        self.assertIn("analysis:screen", graph["affected"])
+        self.assertGreater(c.estimate_custom("screen")["data"]["estimate"]["peakBytes"], 0)
+        changes = [{"op": "set", "path": "parameters.floor.value", "value": 0}]
+        patch_preview = c.preview_patch("screen", changes, committed["revision"])
+        changes[0]["value"] = 2
+        patch_preview.commit()
+        with self.assertRaises(NebulaError) as stale:
+            patch_preview.commit()
+        self.assertEqual(stale.exception.code, "STALE")
+        job = c.wait(c.custom_job("run", id="screen"), timeout=5)
+        saved = c.preview_custom("retain", job=job["id"]).commit()
+        run = saved["data"]["preview"]["runs"][-1]["id"]
+        stats = c.summarize_custom(run, output="data", columns=["x"])["data"]["summary"]
+        self.assertEqual(stats["total"], 3)
+        self.assertAlmostEqual(stats["columns"][0]["mean"], 4/3)
+        comparison = c.compare_custom(run, {"id": "survey"}, output="data", columns=["x"])["data"]["comparison"]
+        self.assertEqual(comparison["columns"][0]["paired"], 3)
+        self.assertEqual(comparison["columns"][0]["rmse"], 0)
+        self.assertIn("storage", c.custom_storage()["data"])
+        broken = [{"mode": "patch", "id": "screen", "changes": [
+            {"op": "set", "path": "parameters.0.value", "value": 2}]},
+            {"mode": "patch", "id": "screen", "changes": [
+                {"op": "remove", "path": "parameters.nonexistent.unit"}]}]
+        dry_run = c.plan_custom("screen", edits=broken)["data"]["plan"]
+        self.assertFalse(dry_run["valid"])
+        self.assertEqual(dry_run["issues"][0]["path"], "edits[1].changes[0]")
+        with self.assertRaises(NebulaError) as rejected:
+            c.preview_batch(broken)
+        self.assertEqual(rejected.exception.code, "INVALID_PATH")
+        self.assertEqual(rejected.exception.path, "edits[1].changes[0]")
+        self.assertTrue(rejected.exception.hint)
+        self.assertEqual(c.custom("inspect", id="screen")["data"]["definition"]["parameters"][0]["value"], 0)
+
     def test_notebook_numpy_and_imported_results(self):
         import numpy as np
         c = self.client

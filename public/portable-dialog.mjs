@@ -1,4 +1,4 @@
-import {inspectProject,portableInput,portableWorkerMiB,portableBudget} from './portable-project.mjs';
+import {inspectProject,portableInput,portableWorkerMiB,portableBudget,previewResults} from './portable-project.mjs';
 import {budgetWorker,getCompute} from './compute-settings.mjs';
 import {deviceBudget} from './compute-queue.mjs';
 
@@ -16,6 +16,9 @@ export async function portableDialog(ctx,{file,full=false,resultsOnly=false}={})
   el(options,'span',file?' Restore the included study checkpoint':' Include the current study checkpoint');
   const warning=el(box,'p');
   const picks=[],choices=resultsOnly?el(box,'fieldset'):null;
+  const disclosures=resultsOnly?el(box,'section'):null;
+  const selection=()=>picks.filter(p=>p.box.checked).map(p=>({...p.item,...(p.axes?.checked&&{includeAxes:true})}));
+  let reviewed;
   const status=el(box,'p');status.setAttribute('role','status');
   const actions=el(box,'footer');
   const close=btn(actions,'Cancel',()=>box.close());
@@ -34,17 +37,42 @@ export async function portableDialog(ctx,{file,full=false,resultsOnly=false}={})
       m.scope==='results'?(file?'Index declares results only. Verify before opening.':'Selected outputs only. The recipient gets a blank scenario with named datasets.'):
       file?'Index declares orbit only · names, orbit inputs and force settings are visible. File contents still need verification.':
       'Orbit only · names, orbit inputs and force settings remain visible. Locations, sampled paths, analysis definitions and views are omitted.';
-    detail.textContent=m.scope==='results'?'No source, inputs or run history. Open Custom Analysis to inspect the datasets.':
+    detail.textContent=m.scope==='results'?(m.coordinates?'Coordinate axes included. ':'Coordinate axes omitted. ')+
+      'No source, inputs or run history. Open Custom Analysis to inspect the datasets.':
       'The file carries embedded scenario data. Live feeds, map tiles, external reference sets, local drafts and browser caches stay separate.'+
       (m.scope==='full'?' Opening a copy does not execute scripts or grant access. Reruns require a compatible environment.':'');
   }
   function chooseResults(){
     const {runs,files}=source.science;
     el(choices,'legend','Choose saved outputs');
-    warning.textContent='Includes all valid values, field IDs, units, frames, timestamps and quality flags in each selected output. These can reveal private information. Excluded and missing values are blank. Scripts, inputs, run labels and the rest of the scenario stay private.';
+    warning.textContent='Includes all valid values, field IDs, units, frames, timestamps and quality flags in each selected output. These can reveal private information. Excluded and missing cells are blank. Coordinate axes are optional. Scripts, inputs, run labels and the rest of the scenario stay private.';
+    disclosures.setAttribute('aria-live','polite');
+    function showCoordinates(results){
+      const preview=previewResults(source,results,limits);
+      reviewed=preview.previewSha256;
+      el(disclosures,'strong','Review shared coordinates');
+      el(disclosures,'p','All values on these axes will be visible, including locations, text and times at masked data points. Review the ranges and text samples before downloading.');
+      for(const [i,output] of preview.results.entries())for(const axis of output.axes){
+        const value=v=>axis.type==='time'?new Date(v).toISOString():JSON.stringify(v);
+        const extent=!axis.count?'No values':axis.type==='text'?'First '+value(axis.first)+' · Last '+value(axis.last):
+          value(axis.min)+' to '+value(axis.max);
+        el(disclosures,'div',['Result '+(i+1),axis.id,axis.type,axis.unit,axis.frame,axis.count+' coordinates',extent].filter(Boolean).join(' · '));
+      }
+    }
     const selected=()=>{
       let count=0;
-      for(const p of picks)p.name.textContent=p.box.checked?'Result '+(++count)+' · ':'';
+      for(const p of picks){
+        p.name.textContent=p.box.checked?'Result '+(++count)+' · ':'';
+        if(p.axes){
+          p.axes.disabled=!p.box.checked;
+          if(!p.box.checked)p.axes.checked=false;
+        }
+      }
+      reviewed=undefined;
+      disclosures.replaceChildren();status.className='';
+      const results=selection();
+      if(results.some(r=>r.includeAxes))try{showCoordinates(results);}
+      catch(error){go.disabled=true;status.className='error';status.textContent=error.message;return;}
       go.disabled=!count;
       status.textContent=count?count+' selected · The numbered names shown here will appear in the copy.':'Choose at least one output.';
     };
@@ -55,7 +83,14 @@ export async function portableDialog(ctx,{file,full=false,resultsOnly=false}={})
       el(label,'strong',run.definition.name+' · '+output.id);
       el(label,'small',new Date(run.created).toLocaleString()+' · '+run.id+' · '+file.total+' rows');
       el(label,'small',file.table.columns.map(c=>c.id+(c.unit?' ('+c.unit+')':'')).join(' · '));
-      picks.push({box:pick,name,item:{run:run.id,output:output.id}});
+      let axes;
+      if(file.axes?.some(a=>a.values?.length)){
+        const option=el(choices,'label');
+        axes=el(option,'input');
+        axes.type='checkbox';axes.onchange=selected;
+        el(option,'small','Include coordinate axes for '+output.id+' · '+run.id);
+      }
+      picks.push({box:pick,name,axes,item:{run:run.id,output:output.id}});
     }
     go.textContent='Calculate size';selected();
   }
@@ -92,7 +127,9 @@ export async function portableDialog(ctx,{file,full=false,resultsOnly=false}={})
     status.textContent=file?'Checking every chunk…':'Preparing a snapshot…';
     try{
       if(choices)choices.disabled=true;
-      const results=choices?picks.filter(p=>p.box.checked).map(p=>p.item):undefined;
+      const results=choices?selection():undefined;
+      if(results?.some(r=>r.includeAxes)&&previewResults(source,results,limits).previewSha256!==reviewed)
+        throw Error('The coordinate selection changed. Review the results again.');
       const input=file?undefined:portableInput(source,{includePrivate:full,results});
       worker=budgetWorker(new URL('./portable-project.mjs',import.meta.url),'Portable project',{
         workerMiB:portableWorkerMiB(input,incoming?.expandedBytes,limits)});

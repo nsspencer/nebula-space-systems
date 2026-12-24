@@ -1,41 +1,14 @@
 // The studio owns all authorization, input projection, jobs and persistence.
 // The broker isolates each explicitly approved run, including its ordered pages.
-import {incrementalSha256,localSha256} from './local-sha256.mjs';
+import {incrementalSha256} from './local-sha256.mjs';
 import {deviceBudget} from './compute-queue.mjs';
 import {scheduleJob,getCompute} from './compute-settings.mjs';
-import {sciencePack,scienceDigest,scienceFrameHash} from './science-python-lock.mjs';
-import {pythonWorker} from './science-python-worker.mjs';
+import {positive,invalid,selected,moduleBlob,boundPythonMemory,scienceEnvironment} from './science-environment.mjs';
+export {boundPythonMemory,scienceEnvironment};
 
 const MiB=1024*1024,encode=new TextEncoder();
-const source=pythonWorker.toString().replaceAll('\r\n','\n');
-const bootstrap=localSha256(encode.encode([scienceDigest,scienceFrameHash,source,boundPythonMemory.toString(),moduleBlob.toString()]
-  .join('\n').replaceAll('\r\n','\n')));
-const invalid=(message,code='INVALID_PYTHON')=>Object.assign(Error(message),{code});
-function positive(x,name,max=Number.MAX_SAFE_INTEGER){
-  if(!Number.isSafeInteger(x)||x<=0||x>max)throw invalid('Invalid '+name);
-  return x;
-}
-function selected(packages){
-  return Object.entries(sciencePack.files).filter(([key])=>!key.endsWith('.whl')||
-    Object.keys(packages).some(name=>sciencePack.packages[name].file===key));
-}
-export function scienceEnvironment(packages=['numpy']){
-  if(!Array.isArray(packages))throw invalid('Choose an array of package names.');
-  const names=new Set(packages);
-  for(const name of names){
-    if(typeof name!=='string'||!Object.hasOwn(sciencePack.packages,name)){
-      throw invalid('Unsupported Python dependency '+String(name).slice(0,120)+'. Available packages: '+
-        Object.keys(sciencePack.packages).join(', ')+'.','UNSUPPORTED_DEPENDENCY');
-    }
-    for(const dep of sciencePack.packages[name].depends)names.add(dep);
-  }
-  const versions=Object.fromEntries([...names].sort().map(k=>[k,sciencePack.packages[k].version]));
-  const downloadBytes=selected(versions).reduce((sum,[,f])=>sum+f.size,0);
-  const digest=localSha256(encode.encode(bootstrap+'\n'+JSON.stringify(versions)));
-  return {id:'pyodide-'+sciencePack.pyodide,python:sciencePack.python,packages:versions,digest,downloadBytes};
-}
 function prepare({source,packages,inputs={},parameters={},seed=0,outputBytes=8*MiB,timeoutMs=60000,memoryMiB,
-  automaticMemory=false},stream=false,projectedBytes=0,retainPack=false){
+  automaticMemory=false,hostBytes=0,capacityBytes},stream=false,projectedBytes=0,retainPack=false){
   if(typeof source!=='string'||!source.trim())throw invalid('Provide Python source defining analyze(inputs, parameters).');
   if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw invalid('Seed must be an unsigned 32-bit integer.');
   positive(timeoutMs,'timeout in milliseconds',2147483647);
@@ -47,35 +20,28 @@ function prepare({source,packages,inputs={},parameters={},seed=0,outputBytes=8*M
   });
   const inputBytes=encode.encode(payload).byteLength+projectedBytes;
   const wheels=environment.downloadBytes;
-  // Reserve some headroom for differently sized pages before the worker starts.
-  const capacity=stream?Math.max(MiB,inputBytes*2):inputBytes;
+  // Studio sizes the largest packet before approval, including labels, axes
+  // and vector parameters. The public broker still supports direct SDK calls.
+  if(hostBytes!==0)positive(hostBytes,'host bytes');
+  if(capacityBytes!==undefined&&positive(capacityBytes,'packet byte capacity')<inputBytes)
+    throw invalid('A Python packet exceeds its approved memory projection.','PYTHON_MEMORY');
+  const capacity=capacityBytes??(stream?Math.max(MiB,inputBytes*2):inputBytes);
   const native=96+Math.ceil((wheels*2+capacity*8+outputBytes*6)/MiB);
-  const overhead=64+Math.ceil((wheels*(retainPack?3:2)+capacity*4+outputBytes*3)/MiB);
+  const overhead=64+Math.ceil((wheels*(retainPack?3:2)+capacity*4+outputBytes*3+hostBytes)/MiB);
   const required=native+overhead;
   const settings=getCompute(),available=deviceBudget(settings).memoryMiB;
   const requested=automaticMemory?required+settings.scratchMiB:memoryMiB??required;
   const budget=Math.min(available,requested,positive(memoryMiB??requested,'memory allowance in MiB'));
   const estimate={memoryMiB:required,availableMiB:available,budgetMiB:budget,wasmMiB:Math.min(4096,budget-overhead),
-    inputBytes,downloadBytes:wheels,outputBytes,timeoutMs};
+    inputBytes,downloadBytes:wheels,outputBytes,timeoutMs,hostBytes,capacityBytes:capacity,nativeMiB:native};
   return {environment,payload,estimate,native,overhead,seed};
 }
 // For the consent prompt approximate JSON transfer size from binary pages.
 // Admission repeats this check using actual serialized inputs before startup.
-export function estimatePython(args){return prepare(args,args.count>1,(args.inputBytes??0)*3,args.cases>1).estimate}
-
-// Pin the maximum of Pyodide's *own* WebAssembly.Memory before instantiation.
-// The shipped 314.0.8 binary declares one private memory of 480..65536 pages.
-// Fail closed on a changed layout. JS heap and browser overhead are estimates.
-export function boundPythonMemory(buffer,mib){
-  positive(mib,'Wasm memory budget',4096);
-  const bytes=new Uint8Array(buffer);
-  const descriptor=[5,7,1,1,224,3,128,128,4];
-  if(mib<30||descriptor.some((n,i)=>bytes[37471+i]!==n))
-    throw invalid('Unsupported Wasm memory layout or insufficient memory.','PYTHON_MEMORY');
-  const pages=mib*16;
-  // A three-byte unsigned LEB128 preserves the section and relocation offsets.
-  bytes.set([128|(pages&127),128|((pages>>>7)&127),pages>>>14],37477);
+export function estimatePython(args){
+  return prepare(args,args.count>1,args.capacityBytes==null?(args.inputBytes??0)*3:0,args.cases>1).estimate;
 }
+
 async function loadAsset({name,size,sha256},signal){
   const url=new URL('./science-python/'+name,import.meta.url);
   const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',mode:'same-origin',
@@ -111,19 +77,6 @@ async function loadAsset({name,size,sha256},signal){
   }
   if(i!==size||actual!==sha256)throw invalid('Failed Python asset integrity check.','PYTHON_ASSET');
   return value.buffer;
-}
-function moduleBlob(files){
-  const decode=new TextDecoder('utf-8',{fatal:true});
-  const js=decode.decode(files['pyodide.mjs']),asm=decode.decode(files['pyodide.asm.mjs']);
-  delete files['pyodide.mjs'];delete files['pyodide.asm.mjs'];
-  const loader=js.match(/export\{(\w+) as loadPyodide,/);
-  const factory=asm.match(/export default (\w+);/);
-  if(!loader||!factory)throw invalid('Unsupported Python boot module.','PYTHON_ASSET');
-  // No user text, inputs or parameters enter this module.
-  // A classic Blob worker also works in opaque frames where a module fetch
-  // of the same Blob requires a non-opaque CORS origin.
-  return new Blob(['(()=>{\n',asm.replaceAll('import.meta.url','location.href').replace(/export default \w+;/,''),
-    '\n',js.slice(0,loader.index),'\n;(',source,')(',loader[1],',',factory[1],');\n})();'],{type:'text/javascript'});
 }
 function isolate(request,signal,progress,count,advance){
   signal.throwIfAborted();
@@ -226,10 +179,13 @@ export async function runPythonStream(args,batches,{count,caseSize=count,onBatch
   hooks.signal?.throwIfAborted();
   const base={source:args.source,packages:structuredClone(args.packages),parameters:structuredClone(args.parameters),
     seed:args.seed,timeoutMs:args.timeoutMs,outputBytes:args.outputBytes,memoryMiB:args.memoryMiB,
-    automaticMemory:args.automaticMemory};
+    automaticMemory:args.automaticMemory,capacityBytes:args.capacityBytes,hostBytes:args.hostBytes};
   const iterator=(async function*(){yield* batches})();
   const read=async index=>{
     const {value,done}=await iterator.next();
+    // Only a host-side solver can finish an adaptive study early. The
+    // isolated interpreter has no access to this predicate or the plan.
+    if(done&&index>0&&index<count&&index%caseSize===0&&hooks.converged?.()===true)return null;
     if(done!==(index===count))throw invalid('The approved batch count changed.','DENIED');
     if(done)return null;
     if(!value?.inputs||Object.keys(value).some(k=>!['inputs','parameters'].includes(k)))
@@ -246,7 +202,7 @@ async function executePython(first,{authorize,signal,onProgress},stream){
   const {environment,payload,estimate,seed}=first;
   const count=stream?.count??1,caseSize=stream?.caseSize??1;
   const {budgetMiB,wasmMiB,timeoutMs,outputBytes}=estimate;
-  if(estimate.memoryMiB>budgetMiB||wasmMiB<30)
+  if(estimate.memoryMiB>budgetMiB||wasmMiB<estimate.nativeMiB)
     throw invalid('Python needs an estimated '+estimate.memoryMiB+' MiB. Available budget '+budgetMiB+' MiB. Reduce the batch or increase the approved allowance.','PYTHON_MEMORY');
   const approve=async(page,batchIndex,signal)=>{
     signal?.throwIfAborted();

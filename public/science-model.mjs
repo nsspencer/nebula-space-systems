@@ -1,7 +1,11 @@
 // Data only. Opening a project must never resolve a runtime, invoke a binding,
 // restore consent or execute code. All persisted references are project-local.
 import {snapshot} from './scenario-contract.mjs';
+import {studyModes} from './science-study-schema.mjs';
 import {scienceDigest,validateDataset} from './science-data.mjs';
+import {validateLibrary} from './science-package.mjs';
+import {moduleFormat} from './science-modules.mjs';
+import {validateRules,referenceFiles} from './science-rules.mjs';
 
 export const kinds=['scalar','series','vector','matrix','array','event','interval','grid','table'];
 export const freshScience=()=>({version:1,definitions:[],datasets:[],files:{},runs:[],views:[]});
@@ -42,7 +46,21 @@ export function valuesFor(d,overrides={}){
 }
 export function definitionOf(raw){
   const d=snapshot(raw);
-  only(d,['version','id','name','description','engine','source','spec','packages','inputs','parameters','outputs','checks','mode','seed'],'analysis');
+  only(d,['version','id','name','description','engine','source','spec','packages','inputs','parameters','outputs','checks','mode','seed','failurePolicy','defaults','vectorBatch','library','rules','editor'],'analysis');
+  if(d.editor!==undefined)validateEditor(d.editor);
+  if(d.vectorBatch!=null)ensure(d.engine==='python'&&(d.mode??'batch')==='batch'&&Number.isSafeInteger(d.vectorBatch)&&d.vectorBatch>=2,
+    'Use an integer vector width of at least two in a batch Python definition.');
+  if(d.failurePolicy!==undefined)ensure(['block','warn','allow'].includes(d.failurePolicy),'Choose block, warn or allow for failed upstream checks.');
+  if(d.defaults!==undefined){
+    only(d.defaults,['limits','study','checkpointEvery'],'execution defaults');
+    if(d.defaults.checkpointEvery!=null)ensure(Number.isSafeInteger(d.defaults.checkpointEvery)&&d.defaults.checkpointEvery>=1,
+      'Choose a positive whole number of cases between checkpoints.');
+    if(d.defaults.limits!==undefined){
+      only(d.defaults.limits,['memoryMiB','timeoutMs','outputBytes'],'execution limits');
+      for(const n of Object.values(d.defaults.limits))ensure(Number.isSafeInteger(n)&&n>0,'Execution limits must be positive whole numbers.');
+    }
+    if(d.defaults.study!==undefined)ensure(plain(d.defaults.study),'Specify a default study object.');
+  }
   ensure(d.version===1&&word(d.id)&&text(d.name),'Enter a version 1 analysis with a name and unique ID.');
   ensure(['transform','python','external'].includes(d.engine),'Choose transform, python or external.');
   d.mode??='batch';d.seed??=0;d.packages??=[];d.parameters??=[];d.checks??=[];d.inputs??=[];
@@ -93,8 +111,15 @@ export function definitionOf(raw){
       if(o.time)ensure(o.columns.some(c=>c.id===o.time&&c.type==='time'),'Choose a typed output clock.');
     }
   }
-  ensure(Array.isArray(d.checks),'Provide a list of numerical tests.');
-  for(const c of d.checks){
+  validateChecks(d,d.checks);
+  validateRules(d);
+  if(d.library!==undefined)validateLibrary(d,{valuesFor,validateChecks});
+  return d;
+}
+function validateChecks(d,checks){
+  const ids=new Set(d.outputs.map(o=>o.id));
+  ensure(Array.isArray(checks),'Provide a list of numerical tests.');
+  for(const c of checks){
     only(c,['output','column','row','expected','atol','rtol'],'validation');
     ensure(ids.has(c.output)&&text(c.column)&&Number.isSafeInteger(c.row??0)&&(c.row??0)>=0&&Number.isFinite(c.expected)&&
       [c.atol??0,c.rtol??0].every(x=>Number.isFinite(x)&&x>=0),'Check the validation cell, expected result and tolerances.');
@@ -102,12 +127,28 @@ export function definitionOf(raw){
     if(declared&&d.engine!=='transform')ensure(declared.some(col=>col.id===c.column&&['scalar','number','time'].includes(col.type??'number')),
       'A validation check must name a numeric output column.');
   }
-  return d;
 }
 
+function validateEditor(settings){
+  only(settings,['layout','highlight','lineNumbers','completion','fontSize','breakpoints','watches','offset','count','maxEvents'],'editor');
+  for(const [key,value] of Object.entries(settings)){
+    const ok=key==='layout'?['below','beside'].includes(value):
+      key==='fontSize'?Number.isFinite(value)&&value>=10&&value<=32:
+      ['highlight','lineNumbers','completion'].includes(key)?typeof value==='boolean':
+      key==='watches'?Array.isArray(value)&&value.every(x=>typeof x==='string'&&/^[_\p{ID_Start}][_\p{ID_Continue}]*$/u.test(x)&&
+        !x.startsWith('__')&&!['constructor','prototype'].includes(x)):
+      key==='breakpoints'?Array.isArray(value)&&value.every(x=>Number.isSafeInteger(x)&&x>=1):
+      Number.isSafeInteger(value)&&value>=(key==='offset'?0:1);
+    ensure(ok,'Invalid saved editor setting '+key+'.','INVALID_EDITOR');
+  }
+}
 // Names, layout, display styles and acceptance tolerances are not numerical inputs.
 export function calculationKey(d){
-  const {name,description,checks,parameters,outputs,...spec}=d;
+  const {name,description,checks,rules,parameters,outputs,defaults,failurePolicy,library,editor,...spec}=d;
+  if(library){
+    const {lock,modules,id,version}=library;
+    spec.library={lock,modules,id,version,...(modules.length&&{moduleFormat})};
+  }
   return scienceDigest({...spec,parameters:parameters.map(({id,type='number',unit,value})=>({id,type,value,...(unit&&{unit})})),
     outputs:outputs.map(({name,...o})=>o)});
 }
@@ -119,6 +160,7 @@ export function orderedDefinitions(model,onlyId){
     ensure(!stack.has(id),'Cyclic custom analysis dependency at '+id+'.','CYCLE');
     const d=definitions.get(id);
     ensure(d,'Missing custom analysis '+id+'.');
+    for(const hash of referenceFiles(d))ensure(Object.hasOwn(model.files,hash),'Missing locked reference file '+hash+'.','MISSING_INPUT');
     stack.add(id);
     for(const input of d.inputs){
       if(input.dataset)ensure(model.datasets.some(f=>f.id===input.dataset),'Missing dataset '+input.dataset+'.');
@@ -147,12 +189,14 @@ export function validateScience(raw,{deep=false}={}){
   }
   orderedDefinitions(data);
   for(const run of data.runs){
-    only(run,['id','analysis','definition','created','key','environment','inputs','outputs','parameters','warnings','checks','elapsedMs','sourceRevision','seed','log','replayOf','digest','study','best','feasible'],'run');
+    only(run,['id','analysis','definition','created','key','environment','inputs','outputs','parameters','warnings','checks','elapsedMs','sourceRevision','seed','log','replayOf','digest','study','best','feasible','failedDependencies','statistics'],'run');
+    if(run.failedDependencies)ensure(Array.isArray(run.failedDependencies)&&run.failedDependencies.every(word),'Invalid validation dependencies.');
     ensure(Array.isArray(run.checks??[])&&Array.isArray(run.warnings??[]),'Invalid saved diagnostics.');
-    if(run.study)ensure(plain(run.study)&&['grid','monteCarlo'].includes(run.study.mode)&&Array.isArray(run.study.variables),'Invalid saved study.');
+    if(run.study)ensure(plain(run.study)&&studyModes.includes(run.study.mode)&&Array.isArray(run.study.variables),'Invalid saved study.');
     const {digest,...evidence}=run;
     ensure(scienceDigest(evidence)===digest,'Run evidence changed for '+run.id+'.');
     const d=definitionOf(run.definition);
+    for(const hash of referenceFiles(d))ensure(Object.hasOwn(data.files,hash),'Missing saved reference dataset.');
     ensure(run.analysis===d.id&&run.key===calculationKey(d)&&plain(run.environment)&&Number.isFinite(run.created),'Invalid scientific run.');
     valuesFor(d,run.parameters);
     for(const key of ['inputs','outputs']){
@@ -175,12 +219,56 @@ export function withDefinition(model,raw){
   orderedDefinitions(next);
   return next;
 }
+// File identities include the original provenance and pagination. Two tables
+// with the same numerical contents may represent different observations.
+// Bindings and calculation keys are not file references.
+function scienceRoots(model){
+  const datasets=new Set(model.datasets.map(d=>d.digest)),reachable=new Set(datasets);
+  for(const d of model.definitions)for(const hash of referenceFiles(d))reachable.add(hash);
+  for(const run of model.runs){
+    for(const hash of referenceFiles(run.definition))reachable.add(hash);
+    for(const port of run.inputs)reachable.add(port.digest);
+    for(const port of run.outputs)reachable.add(port.digest);
+  }
+  for(const hash of reachable)ensure(Object.hasOwn(model.files,hash),'Missing referenced scientific file.');
+  return {datasets,reachable};
+}
+
+// These are decoded bytes in this revision, not a projection of process RAM
+// or compressed archive size. Never decode pages to make a storage estimate.
+export function scienceStorage(model){
+  const usage={files:0,bytes:0,reachableFiles:0,reachableBytes:0,reclaimableFiles:0,reclaimableBytes:0,
+    historyOnlyFiles:0,historyOnlyBytes:0};
+  if(!model)return usage;
+  const {datasets,reachable}=scienceRoots(model);
+  for(const [hash,{bytes}] of Object.entries(model.files)){
+    usage.files++;usage.bytes+=bytes;
+    if(reachable.has(hash)){
+      usage.reachableFiles++;usage.reachableBytes+=bytes;
+      if(!datasets.has(hash)){usage.historyOnlyFiles++;usage.historyOnlyBytes+=bytes}
+    }else{usage.reclaimableFiles++;usage.reclaimableBytes+=bytes}
+  }
+  return usage;
+}
+
+// Preserve all historical runs including removed definitions, replays and
+// projected input snapshots. Existing revisions and queued jobs own their
+// original maps. Never delete files or clear their pages in place.
+export function reclaimScience(model){
+  if(!model)return model;
+  const {reachable}=scienceRoots(model);
+  const hashes=Object.keys(model.files);
+  if(hashes.length===reachable.size)return model;
+  const files={};
+  for(const hash of hashes)if(reachable.has(hash))files[hash]=model.files[hash];
+  return {...model,files};
+}
 export function withDataset(model,id,name,file){
   ensure(word(id)&&text(name),'Name the dataset and choose a simple ID.');
   validateDataset(file,{deep:false});
   const next={...model,datasets:model.datasets.slice(),files:{...model.files,[file.sha256]:file}};
   putNamed(next.datasets,{id,name,digest:file.sha256});
-  return next;
+  return reclaimScience(next);
 }
 export function withRun(model,{run,files}){
   const known=model.runs.find(r=>r.id===run.id);
@@ -188,7 +276,7 @@ export function withRun(model,{run,files}){
     ensure(known.digest===run.digest,'A different run already uses this identity.');
     return model;
   }
-  return {...model,runs:[...model.runs,run],files:{...model.files,...files}};
+  return reclaimScience({...model,runs:[...model.runs,run],files:{...model.files,...files}});
 }
 export function lookupDataset(model,id){
   const entry=model.datasets.find(f=>f.id===id);

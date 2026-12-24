@@ -27,6 +27,8 @@ const maxInput = 25 * 1024 * 1024;
 const aboveUs = 'https://aboveus.space';
 const celesTrak = 'https://celestrak.org';
 export const assets = new Map([
+  ...['hdf5_hl.js','hdf5_util.js','file_handlers.js'].map(name=>['/vendor/h5/'+name,
+    ['node_modules/h5wasm/dist/esm/'+name,'text/javascript; charset=utf-8']]),
   ['/', ['public/index.html', 'text/html; charset=utf-8']],
   ['/credits.html', ['public/credits.html','text/html; charset=utf-8']],
   ...Object.entries({
@@ -155,7 +157,15 @@ export const assets = new Map([
     'extension-schema','extension-worker','extension-client','extension-panel',
     'workflow-runner','science-digest','science-data','science-model','science-python-lock','science-python','science-python-worker',
     'report-chunks','science-contract','science-session','science-execution','science-consent','science-editor','science-results','science-library',
-    'science-study','science-study-schema',
+    'science-study','science-study-schema','science-validation','science-links','science-graph','science-dependencies','science-publish','science-environment',
+    'science-store','science-memory','science-checkpoint','science-resources','science-estimate',
+    'science-solver-schema','science-optimize','science-sampling','science-objective','science-study-editor','science-diagnostics',
+    'science-actions','science-summary','science-plan-editor',
+    'science-package','science-package-editor','science-modules',
+    'science-controls','science-evidence','science-evidence-editor','science-rules',
+    'science-code','science-code-editor','science-debug','science-tools',
+    'science-vendor','science-columnar','science-arrays','science-mat','science-earth-files','science-netcdf',
+    'science-codecs','science-exchange','science-exchange-panel','science-file-worker','science-figures','science-figure-editor',
     'workspace-model','workspace-ui','workspace-results','workspace-markers','catalog-freeze',
     'ground-footprint','link-geometry','link-chart','link-worker','link-panel']
     .map(name => ['/' + name + '.mjs', ['public/' + name + '.mjs', 'text/javascript; charset=utf-8']]),

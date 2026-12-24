@@ -3,7 +3,12 @@
 import {definitionOf,valuesFor,calculationKey,ensure} from './science-model.mjs';
 import {scienceDigest,datasetPages} from './science-data.mjs';
 import {cellQuality} from './report-chunks.mjs';
-import {studySchema} from './science-study-schema.mjs';
+import {studySchema,adaptiveModes,designModes,studyModes} from './science-study-schema.mjs';
+import {compileFunctions} from './workflow-expressions.mjs';
+import {compileMetric,extendedScore} from './science-objective.mjs';
+import {sampleDesign,sampleRows} from './science-sampling.mjs';
+import {validateSolver,optimize} from './science-optimize.mjs';
+import {studyDiagnostics} from './science-diagnostics.mjs';
 export {studySchema};
 
 const plans=new WeakMap(),defaultBudget=32*1024*1024;
@@ -79,33 +84,36 @@ function variable(item,p,grid,charge){
   }
   return {id,min,max,...(grid&&{steps})};
 }
-function metric(d,item,i){
+function metric(d,item,i,functions,number=1){
   const label=i?'constraint '+i:'objective';
   const schema=i?studySchema.properties.constraints.items:studySchema.properties.objective;
   fields(item,schema,label);
-  const {output,column,min,max,direction}=item;
-  const port=d.outputs.find(o=>o.id===output);
-  const index=port?.columns?.findIndex(c=>c.id===column),c=port?.columns?.[index];
-  check(c&&['number','scalar'].includes(c.type??'number')&&(!port.shape||port.shape.every(n=>n===1)),
-    'Choose a declared numeric column of a single-row output for '+label+'.');
+  const {min,max,direction}=item;
+  const binding=compileMetric(d,item,functions);
   if(i){
     const bounds=['min','max'].filter(k=>Object.hasOwn(item,k));
     check(bounds.length&&bounds.every(k=>Number.isFinite(item[k]))&&!(min>max),
       'Give '+label+' at least one finite bound. The minimum cannot exceed the maximum.');
   }else check(['min','max'].includes(direction),'Choose min or max for the objective.');
-  return {id:i?'constraint'+i:'objective',port,index,c,rule:{...item}};
+  return {id:i?'constraint'+i:number===1?'objective':'objective'+number,...binding,rule:structuredClone(item)};
 }
-function* enumerate(d,summary,signal){
+function* enumerate(d,summary,signal,design,maxBytes){
   const rng=random(summary.seed),grid=summary.mode==='grid';
+  const samples=design&&sampleRows(design,{signal,maxBytes});
   const axes=summary.variables.map(axis=>({...axis,integer:d.parameters.find(p=>p.id===axis.id).type==='integer'}));
   const defaults=summary.parameters;
   for(let row=0;row<summary.count;row++){
     signal?.throwIfAborted();
     let cursor=row;
     const parameters={...defaults};
+    const unit=samples?.next().value;
     for(let j=axes.length-1;j>=0;j--){
       const {id,values,min,max,steps,integer}=axes[j];
-      if(grid){
+      if(unit){
+        const x=unit[j];
+        parameters[id]=values?values[Math.min(values.length-1,Math.floor(x*values.length))]:
+          integer?Math.min(max,min+Math.floor(x*(max-min+1))):interpolate(min,max,x);
+      }else if(grid){
         const n=values?.length??steps,index=cursor%n;
         cursor=Math.floor(cursor/n);
         parameters[id]=values?values[index]:integer?min+index*((max-min)/(n-1)):interpolate(min,max,index/(n-1));
@@ -116,6 +124,29 @@ function* enumerate(d,summary,signal){
     }
     yield {id:'case'+(row+1),parameters:Object.freeze(parameters)};
   }
+}
+
+// The planner, reducer and Python broker each walk their own cursor. A new
+// point becomes visible only once the previous measurement has been checked.
+function adaptiveCases(summary,signal){
+  const solver=optimize(summary),issued=[];
+  let report;
+  function advance(value){
+    signal?.throwIfAborted();
+    const next=solver.next(value);
+    if(next.done){report=next.value;return}
+    const parameters=Object.freeze({...summary.parameters,...next.value});
+    issued.push(Object.freeze({id:'case'+(issued.length+1),parameters}));
+  }
+  advance();
+  function* cases(){
+    for(let i=0;i<summary.count;i++){
+      if(i===issued.length&&report)return;
+      check(i<issued.length,'Complete the previous measurement before requesting the next adaptive point.');
+      yield issued[i];
+    }
+  }
+  return {cases,feedback:advance,report:()=>report};
 }
 function reportColumns(d,metrics){
   return [{id:'case',name:'Case',type:'text',unit:''},
@@ -132,8 +163,11 @@ export function planStudy(definition,spec,{signal,maxBytes=defaultBudget,paramet
   fields(spec,studySchema,'the study');
   const d=definitionOf(definition),grid=spec.mode==='grid',seed=spec.seed??d.seed;
   const defaults=valuesFor(d,parameters);
-  check((grid||spec.mode==='monteCarlo')&&Array.isArray(spec.variables)&&spec.variables.length,
-    'Choose grid or monteCarlo and vary at least one parameter.');
+  check(studyModes.includes(spec.mode)&&Array.isArray(spec.variables)&&spec.variables.length,
+    'Choose a supported design and vary at least one parameter.');
+  const adaptive=adaptiveModes.includes(spec.mode);
+  check(adaptive||!spec.solver,'Solver controls require an adaptive study.');
+  check(!adaptive||!d.vectorBatch,'Adaptive feedback is sequential. Disable vector grouping for this study.');
   check(Number.isInteger(seed)&&seed>=0&&seed<2**32&&spec.seed!==null,'Choose an unsigned 32-bit seed.');
   check(positive(maxBytes),'Supply a positive working byte allowance.');
   let estimatedBytes=0;
@@ -151,14 +185,22 @@ export function planStudy(definition,spec,{signal,maxBytes=defaultBudget,paramet
     check(!seen.has(item.id),'Vary each parameter only once.');
     seen.add(item.id);
     const axis=variable(item,byId.get(item.id),grid,charge);
+    if(adaptive)check(!axis.values&&(byId.get(item.id).type??'number')==='number','Choose continuous intervals for optimization.');
+    if(spec.mode==='centralComposite')check(!axis.values&&
+      (byId.get(item.id).type!=='integer'||(axis.max-axis.min)%2===0),'A central composite factor requires a range with a representable midpoint.');
     if(grid)count*=axis.values?.length??axis.steps;
     variables.push(axis);
   }
-  check(positive(count)&&(spec.count===undefined||spec.count===count),
-    'Use a positive, safe Monte Carlo trial count. Grid counts must match the product of axis lengths.');
+  const design=designModes.includes(spec.mode)?sampleDesign(spec.mode,variables.length,count,seed):null;
+  if(design){count=design.count;charge(design.bytes*(d.engine==='python'?1.5:1))}
+  check(positive(count)&&(!grid||spec.count===undefined||spec.count===count),
+    'Use a positive evaluation count. Grid counts must match the product of axis lengths.');
   check(spec.constraints===undefined||Array.isArray(spec.constraints),'Supply constraints as an array.');
-  const metrics=[metric(d,spec.objective,0)];
-  for(const rule of spec.constraints??[])metrics.push(metric(d,rule,metrics.length));
+  check(spec.additionalObjectives===undefined||Array.isArray(spec.additionalObjectives),'Supply extra objectives as an array.');
+  const functions=compileFunctions(spec.functions);
+  const objectives=[spec.objective,...(spec.additionalObjectives??[])];
+  const metrics=objectives.map((rule,i)=>metric(d,rule,0,functions,i+1));
+  for(const [i,rule] of (spec.constraints??[]).entries())metrics.push(metric(d,rule,i+1,functions));
   const columns=reportColumns(d,metrics);
   // The inline report is retained. Input files and per-case solver memory
   // belong to the execution budget. Do not allocate the Cartesian product.
@@ -169,14 +211,22 @@ export function planStudy(definition,spec,{signal,maxBytes=defaultBudget,paramet
     for(const s of values)longest=Math.max(longest,s.length);
     bytesPerRow+=longest*4;
   }
+  const solver=adaptive?validateSolver({...spec,parameters:defaults}):undefined;
+  if(solver?.population)charge(2*Math.min(count,solver.population)*(192+40*variables.length));
+  if(adaptive)charge(count*(128+64*d.parameters.length));
+  if(spec.diagnostics||design||objectives.length>1||adaptive)charge(count*112);
   charge(count*bytesPerRow);
   const summary={version:1,analysis:d.id,key:calculationKey(d),mode:spec.mode,variables,count,seed,parameters:defaults,
-    objective:metrics[0].rule,constraints:metrics.slice(1).map(m=>m.rule),estimatedBytes};
+    objective:metrics[0].rule,constraints:metrics.slice(objectives.length).map(m=>m.rule),estimatedBytes,
+    ...(objectives.length>1&&{additionalObjectives:metrics.slice(1,objectives.length).map(m=>m.rule)}),
+    ...(solver&&{solver}),...(design&&{design}),...(spec.functions&&{functions:structuredClone(spec.functions)}),
+    ...(spec.diagnostics&&{diagnostics:true})};
   summary.digest=scienceDigest(summary);
   immutable(summary);
-  const cases=Object.freeze({[Symbol.iterator]:()=>enumerate(d,summary,signal)});
-  const plan=Object.freeze({cases,count,summary});
-  plans.set(plan,{d,metrics,columns});
+  const adaptivePlan=adaptive&&adaptiveCases(summary,signal);
+  const cases=Object.freeze({[Symbol.iterator]:adaptivePlan?.cases??(()=>enumerate(d,summary,signal,design,maxBytes))});
+  const plan=Object.freeze({cases,count,summary,...(adaptive&&{finished:()=>!!adaptivePlan.report()})});
+  plans.set(plan,{d,metrics,columns,adaptivePlan,maxBytes,design});
   return plan;
 }
 
@@ -216,9 +266,13 @@ function verifyRun(run,plan,expected){
   return scienceDigest({inputs:run.inputs.map(({id,binding,digest})=>({id,binding:binding??digest})),
     environment:run.environment.digest,seed:run.seed});
 }
-async function readMetrics(result,metrics,signal){
-  const pages=new Map(),values=[];
+async function readMetrics(result,metrics,signal,parameters,maxBytes){
+  const pages=new Map(),values=[],series=new Map(),budget={used:0,limit:maxBytes};
   for(const metric of metrics){
+    if(metric.rule.statistic||metric.rule.expression!==undefined){
+      values.push(await extendedScore(result,metric,parameters,series,signal,budget));
+      continue;
+    }
     const {port}=metric;
     if(!pages.has(port.id)){
       let value;
@@ -239,14 +293,18 @@ async function readMetrics(result,metrics,signal){
 
 // Consume exactly one set of outputs per planned case. Keep only the typed
 // metric rows. A missing score or constraint is never treated as a zero.
-export async function summarizeStudy(plan,results,{signal,progress}={}){
+export async function summarizeStudy(plan,results,{signal,progress,journal}={}){
   signal?.throwIfAborted();
   check(plans.has(plan),'Provide the study plan used for these cases.');
-  const {d,metrics,columns}=plans.get(plan),{summary}=plan;
+  const {d,metrics,columns,adaptivePlan,maxBytes,design}=plans.get(plan),{summary}=plan;
   const rows=[],quality=[],iterator=plan.cases[Symbol.iterator]();
   const minimize=summary.objective.direction==='min';
   let feasible=0,best=null,bestIndex=-1,source,last=performance.now();
-  for await(const result of results){
+  async function* combined(){
+    if(journal)for await(const row of journal.prefix())yield {id:row.id,saved:row.values};
+    for await(const result of results)yield result;
+  }
+  for await(const result of combined()){
     signal?.throwIfAborted();
     const expected=iterator.next().value;
     check(expected&&result?.id===expected.id,'Missing, duplicate or out-of-order study case. Expected '+(expected?.id??'end of study')+'.');
@@ -255,12 +313,20 @@ export async function summarizeStudy(plan,results,{signal,progress}={}){
       source??=identity;
       ensure(identity===source,'The study inputs, seed or environment changed between cases.','STALE');
     }
-    const values=await readMetrics(result,metrics,signal),flags={};
-    let ok=true;
+    const values=journal&&rows.length<journal.offset?result.saved:await readMetrics(result,metrics,signal,expected.parameters,maxBytes),flags={};
+    check(Array.isArray(values)&&values.length===metrics.length&&values.every(v=>v&&
+      (v.status==='valid'?Number.isFinite(v.value):['missing','excluded'].includes(v.status)&&v.value===null)),
+      'Invalid saved metric or quality flag.');
+    let ok=true,violation=0;
     for(const [i,{value,status}] of values.entries()){
       const {id,rule}=metrics[i];
-      if(status!=='valid'){flags[id]=status;ok=false;}
-      else if(rule.min!=null&&value<rule.min||rule.max!=null&&value>rule.max)ok=false;
+      if(status!=='valid'){flags[id]=status;ok=false;violation=Infinity}
+      else for(const side of ['min','max']){
+        const bound=rule[side];
+        if(bound==null)continue;
+        const delta=side==='min'?bound-value:value-bound;
+        if(delta>0){ok=false;violation+=delta/Math.max(1,Math.abs(bound))}
+      }
     }
     const score=values[0].value;
     if(ok){
@@ -273,6 +339,8 @@ export async function summarizeStudy(plan,results,{signal,progress}={}){
     }
     rows.push([expected.id,...d.parameters.map(p=>expected.parameters[p.id]),...values.map(m=>m.value),ok,false]);
     quality.push(flags);
+    if(adaptivePlan)adaptivePlan.feedback({value:score,feasible:ok,violation});
+    if(journal&&!plan.finished?.())await journal.record(rows.length,expected.id,values);
     if(performance.now()-last>16){
       progress?.(rows.length/plan.count);
       if(globalThis.scheduler?.yield)await scheduler.yield();
@@ -281,10 +349,14 @@ export async function summarizeStudy(plan,results,{signal,progress}={}){
     }
     signal?.throwIfAborted();
   }
-  check(rows.length===plan.count,'Study is incomplete. Received '+rows.length+' of '+plan.count+' cases.');
+  check(adaptivePlan?plan.finished():rows.length===plan.count,'Study is incomplete. Received '+rows.length+' of '+plan.count+' cases.');
   if(best)rows[bestIndex][columns.length-1]=true;
   const metadata={study:summary,feasible,best,...(source&&{inputDigest:source})};
   const table={version:1,name:d.name+' · study',columns:structuredClone(columns),rows,quality,metadata};
+  if(design||adaptivePlan||summary.diagnostics||summary.additionalObjectives){
+    metadata.statistics=await studyDiagnostics(design,summary,rows,metrics,d,adaptivePlan?.report?.(),signal);
+    if(summary.additionalObjectives)table.columns.push({id:'pareto',type:'boolean',unit:''});
+  }
   progress?.(1);signal?.throwIfAborted();
-  return {table,best,feasible};
+  return {table,best,feasible,...(metadata.statistics&&{statistics:metadata.statistics})};
 }

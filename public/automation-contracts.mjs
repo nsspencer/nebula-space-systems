@@ -43,7 +43,7 @@ const summary=object({kind:text,table:tabular,total:integer,selected:text,keys:n
   checks:list(object({name:text,state:{enum:['pass','fail','unavailable']},observed:{},required:{}},['name','state']))});
 const versionInfo=object({...timed,...ids,versionId:text,label:text,parent:optionalText,scope:text,
   createdUTC:text,bytes:integer,sha256:text,spacecraft:integer,locations:integer,calculations:integer,preferences:record},['versionId']);
-const packageFields={format:{const:'OFP1'},name:text,scope:text,spacecraft:integer,locations:integer,
+const packageFields={format:{const:'OFP1'},name:text,scope:text,spacecraft:integer,locations:integer,coordinates:boolean,
   createdUTC:text,indexSha256:text,bytes:integer,expandedBytes:integer,parts:integer,chunks:integer};
 const template=object({name:text,bytes:integer,sha256:text,createdUTC:text,revision:text},['name','sha256']);
 const satellite=object({...ids,norad:text,epoch:utc,ageHours:number,type:text,orbit:text,owner:text,purposes:names,
@@ -55,7 +55,9 @@ const bindings=object({...shared,selected:text,updated:names,bindings:rows,affec
 const jobWithPreview=object({...job.properties,preview:object({...page,summary,quality:rows},['offset','next','total','rows'])},job.required);
 const responses={
   of_custom:anyOf(job,object({mode:text,definitions:rows,datasets:rows,runs:rows,definition:record,environment:record,
-    run:record,outputs:rows,dataset:record,views:rows,study:record,limits:record,dependencies:names,committed:boolean,preview:record},['mode'])),
+    run:record,outputs:rows,dataset:record,views:rows,study:record,limits:record,dependencies:names,committed:boolean,preview:record,
+    assessment:record,storage:record,graph:record,checkpoints:rows,estimate:record,plan:record,summary:record,comparison:record,package:record,controls:rows,
+    code:record,editor:record,data:record,figure:record,svg:text,file:record},['mode'])),
   of_live:object({mode:text,follow:boolean,selected:optionalText,time:utc,camera:{type:'object'},layers:{type:'object'},windows,windowId:text,sequence:integer,events:list(object({sequence:integer,name:text,ok:boolean,revision:text,utc:text}))},['mode','follow','sequence','events']),
   of_view:object({window:text,selected:optionalText,time:utc,jobId:text,chart:record,tabId:text},['window']),
   of_windows:object({windows},['windows']),
@@ -79,6 +81,7 @@ const responses={
   of_export:object({...transferFields,name:text,text,mime:text,columns:names,count:integer,revision:text,private:boolean,total:integer},['name']),
   of_draft:object({...page,updated:utc,index:integer,title:text,kind:text,data:{}},['updated']),
   of_portable:anyOf(download,object({...page,version:versionInfo,scenario,versionId:text,removed:boolean},['version']),
+    object({previewSha256:text,results:list({type:'object'})},['previewSha256','results']),
     object({versionId:text,removed:boolean},['versionId','removed']),object(page,['rows','total']),
     object({...packageFields,sha256:text,verified:boolean},['indexSha256','sha256']),
     object({version:integer,openedUTC:text,scenario,sha256:text,manifest:object(packageFields),checkpointRestored:boolean},

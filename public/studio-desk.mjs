@@ -174,7 +174,8 @@ export function createDesk(api){
       raise(w);panels.flow();
       if(shell.dataset.side==='float'&&shell.style.left)panels.move(shell,shell.offsetLeft,shell.offsetTop);
       (w.lastFocus?.isConnected?w.lastFocus:shell).focus({preventScroll:true});
-      if(typeof target==='string'||Array.isArray(target))w.showTarget?.(target);
+      if(typeof target==='string'||Array.isArray(target)||id==='science'&&typeof target?.tab==='string')
+        w.showTarget?.(target);
     }
     function arrange({action,rect,side}){
       if(windows.get(id)!==w)throw Error('This tool has closed.');

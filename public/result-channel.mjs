@@ -23,7 +23,7 @@ const methods={exact:'Exact times only',linear:'Linear',hold:'Previous value',ne
 
 // Cell masks can override even finite values. Keep the quality separate
 // until the final conversion to the Workbench time series format.
-export async function publishTypedColumn(project,data){
+export async function publishTypedColumn(project,data,replaceLink=false){
   const {args:a,source,origin,historical}=data,{table}=source;
   const fields=table.columns,scalar=a.row!=null;
   const col=fields.findIndex(f=>f.id===a.column),time=fields.findIndex(f=>f.id===(a.time??table.time));
@@ -59,11 +59,11 @@ export async function publishTypedColumn(project,data){
   const output=publishResultColumn(project,{title:fields[col].name??a.column,metadata:{run},
     frames:[null,quantity.frame??quantity.provenance?.frame??table.frame],
     data:{header,count:rowAt.length,rowAt:i=>rowAt[i],qualityAt:(i,c)=>c===1?rowAt[i][2]:null},units:['',fields[col].unit]},
-    {name:a.name,id:a.id,column:1,scale,interpolation:a.interpolation??'exact',gapSeconds:a.gapSeconds??0});
+    {name:a.name,id:a.id,column:1,scale,interpolation:a.interpolation??'exact',gapSeconds:a.gapSeconds??0},replaceLink);
   return {id:a.id,project:output.project,rows:rowAt.length,unit:fields[col].unit,revision:output.manifest.revision,sourceRevision:origin};
 }
 
-export function publishResultColumn(project,{title='Table',metadata,data,units=[],frames=[]},options){
+export function publishResultColumn(project,{title='Table',metadata,data,units=[],frames=[]},options,replaceLink=false){
   if(Array.isArray(data)){
     const rows=data;
     data={header:rows[0],count:rows.length-1,rowAt:i=>rows[i+1]};
@@ -119,6 +119,14 @@ export function publishResultColumn(project,{title='Table',metadata,data,units=[
   const manifest=studyRun(project,'table',source,{run:run??null,fingerprint,selection:settings},
     (run?.dependencies??[]).map(d=>d.id),settings);
   const next={...project,lab:structuredClone(project.lab??{nodes:[]})};
+  if(replaceLink){
+    const index=next.lab.nodes.findIndex(n=>n.id===id&&n.scienceLink);
+    check(index>=0,'Only an existing live quantity can be refreshed.');
+    const old=next.lab.nodes[index];
+    check(old.op===node.op&&old.params.unit===node.params.unit&&old.params.frame===node.params.frame,
+      'The linked quantity changed type, unit or frame. Publish a new quantity instead.');
+    next.lab.nodes.splice(index,1);
+  }
   publishChannel(next.lab,node,manifest,settings.label);
   return {id,project:validateScenario(next),manifest};
 }

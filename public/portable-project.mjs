@@ -1,8 +1,10 @@
 import {enc,magic,prefix,block,verify,digest,bytes,sections,streams,inspectProject,scienceVolume} from './portable-index.mjs';
+import {reclaimScience} from './science-model.mjs';
+import {scriptAxes,scienceDigest,validateDataset} from './science-data.mjs';
 export {inspectProject};
 const resultProject={id:'shared-results',name:'Selected results',start:Date.UTC(2000,0,1)};
 const resultName=i=>({id:'result'+(i+1),name:'Result '+(i+1)});
-// Derive the timeline from explicitly shared, valid time cells only. Never
+// Derive the timeline from shared valid time cells and approved time axes. Never
 // borrow the source scenario interval, a hidden axis or a run's creation time.
 function resultWindow(){
   let first=Infinity,last=-Infinity;
@@ -18,15 +20,22 @@ function resultWindow(){
 }
 
 // Keep unrelated page payloads out of the structured clone sent to a worker.
-// Full archives retain the complete scenario. The results path has no fallback
-// to the full project, even on an empty or invalid selection.
+// Full archives retain all named datasets and every recorded run, including
+// rerun inputs. Omit legacy orphan files before applying transfer budgets.
+// Never trim incoming archives before the privacy and integrity checks below.
 export function portableInput(source,{includePrivate=false,results}={}){
-  if(results===undefined)return includePrivate===true?source:{...source,science:undefined};
+  if(results===undefined){
+    if(includePrivate!==true)return {...source,science:undefined};
+    const science=reclaimScience(source.science);
+    return science===source.science?source:{...source,science};
+  }
   verify(!includePrivate&&Array.isArray(results)&&results.length,'Select one or more outputs without private data.');
   const available=new Map(source.science?.runs?.map(r=>[r.id,r.outputs]));
   const runs=new Map(),files={};
   for(const item of results){
-    verify(item&&typeof item.run==='string'&&typeof item.output==='string'&&Object.keys(item).length===2,
+    verify(item&&typeof item.run==='string'&&typeof item.output==='string'&&
+      Object.keys(item).every(k=>['run','output','includeAxes'].includes(k))&&
+      (!Object.hasOwn(item,'includeAxes')||typeof item.includeAxes==='boolean'),
       'Select a run ID and an output ID.');
     const {run,output}=item;
     const value=available.get(run)?.find(o=>o.id===output);
@@ -41,6 +50,39 @@ export function portableInput(source,{includePrivate=false,results}={}){
   }
   return {science:{runs:[...runs.values()],files}};
 }
+// A review is valid only for this ordered selection, disclosure flags and the
+// exact retained files, including interior coordinates absent from the preview.
+function outputKeys({science:{runs}},results){
+  const index=new Map(runs.map(r=>[r.id,new Map(r.outputs.map(o=>[o.id,o.digest]))]));
+  return results.map(({run,output,includeAxes=false})=>({run,output,includeAxes,digest:index.get(run).get(output)}));
+}
+function axisSummary({values=[],...axis}){
+  const count=values.length;
+  if(!count)return {...axis,count};
+  const sample=v=>typeof v==='string'&&v.length>96?v.slice(0,95)+'…':v;
+  const summary={...axis,count,first:sample(values[0]),last:sample(values[count-1])};
+  if(axis.type!=='text'){
+    let min=Infinity,max=-Infinity;
+    for(const n of values){min=Math.min(min,n);max=Math.max(max,n);}
+    Object.assign(summary,{min,max});
+  }
+  return summary;
+}
+export function previewResults(source,results,{maxScienceBytes=Number.MAX_SAFE_INTEGER,signal}={}){
+  verify(Array.isArray(results)&&results.length,'Select at least one saved output.');
+  const selected=portableInput(source,{results});
+  const keys=outputKeys(selected,results);
+  let remaining=Math.min(maxScienceBytes,Number.MAX_SAFE_INTEGER);
+  const visible=keys.map(({run,output,includeAxes,digest})=>{
+    const file=selected.science.files[digest];
+    validateDataset(file,{deep:false,signal,maxBytes:remaining});
+    const {axes=[],bytes}=scriptAxes(file,{includeAxes,maxAxisBytes:remaining-file.bytes,signal});
+    verify(!includeAxes||axes.some(axis=>axis.values?.length),'This output has no coordinate values to share.');
+    remaining-=file.bytes+bytes;
+    return {run,output,includeAxes,rows:file.total,axes:axes.map(axisSummary)};
+  });
+  return {previewSha256:scienceDigest({version:1,results:keys}),results:visible};
+}
 export function portableBudget(memoryMiB){
   verify(Number.isFinite(memoryMiB)&&memoryMiB>0,'Choose a positive Studio memory allowance.');
   const bytes=memoryMiB*1048576;
@@ -48,29 +90,35 @@ export function portableBudget(memoryMiB){
 }
 export function portableWorkerMiB(source,expandedBytes=0,{maxScienceBytes}={}){
   // Account for the queued request, workspace base64 and output chunks.
-  const dataBytes=Object.values(source?.science?.files??{}).reduce((a,f)=>a+f.bytes,0);
+  let dataBytes=0;
+  for(const file of Object.values(source?.science?.files??{})){
+    dataBytes+=file.bytes;
+    // Structured cloning includes source axes even if the writer will omit
+    // them. Account for coordinate slots and strings without serializing.
+    for(const axis of file.axes??[])for(const value of axis.values??[])
+      dataBytes+=8+(typeof value==='string'?value.length*2:0);
+  }
   scienceVolume(dataBytes,maxScienceBytes);
   return Math.max(96,Math.ceil((expandedBytes*4+dataBytes*5)/1048576));
 }
-async function selectedOutputs(source,results,createScenario){
+async function selectedOutputs(source,results,createScenario,maxAxisBytes=Number.MAX_SAFE_INTEGER){
   const {sharedDataset}=await import('./science-data.mjs');
   const {freshScience}=await import('./science-model.mjs');
-  const {science:{runs,files}}=portableInput(source,{results});
+  const {science:{files}}=source;
   const clean=freshScience(),shared=new Map(),clock=resultWindow();
-  const selected=new Map(runs.map(r=>[r.id,new Map(r.outputs.map(o=>[o.id,o.digest]))]));
-  for(const [i,{run,output}] of results.entries()){
-    const digest=selected.get(run).get(output);
-    if(!shared.has(digest)){
-      const file=await sharedDataset(files[digest],clock);
+  for(const [i,{digest,includeAxes}] of outputKeys(source,results).entries()){
+    const key=digest+(includeAxes?':axes':'');
+    if(!shared.has(key)){
+      const file=await sharedDataset(files[digest],{...clock,includeAxes,maxAxisBytes:Math.min(maxAxisBytes,Number.MAX_SAFE_INTEGER)});
       clean.files[file.sha256]=file;
-      shared.set(digest,file.sha256);
+      shared.set(key,file.sha256);
     }
-    clean.datasets.push({...resultName(i),digest:shared.get(digest)});
+    clean.datasets.push({...resultName(i),digest:shared.get(key)});
   }
   return {...createScenario(clock.settings()),science:clean};
 }
-async function verifySelected(project,createScenario){
-  const {scienceDigest,sharedDataset}=await import('./science-data.mjs');
+async function verifySelected(project,createScenario,coordinates=false,maxAxisBytes=Number.MAX_SAFE_INTEGER){
+  const {sharedDataset}=await import('./science-data.mjs');
   const {freshScience}=await import('./science-model.mjs');
   const {science,...other}=project,clock=resultWindow();
   const {files,...model}=science,clean=freshScience();
@@ -83,8 +131,14 @@ async function verifySelected(project,createScenario){
   }
   verify(Object.keys(files).length===visible.size&&scienceDigest({...model,files:{}})===scienceDigest(clean),
     'Unexpected private analysis data in a results-only project.');
-  for(const digest of visible)verify((await sharedDataset(files[digest],clock)).sha256===digest,
-    'Unexpected metadata or masked values in a results-only project.');
+  let hasCoordinates=false;
+  for(const digest of visible){
+    const includeAxes=coordinates&&files[digest].axes!==undefined;
+    hasCoordinates||=includeAxes;
+    verify((await sharedDataset(files[digest],{...clock,includeAxes,maxAxisBytes:Math.min(maxAxisBytes,Number.MAX_SAFE_INTEGER)})).sha256===digest,
+      'Unexpected metadata or masked values in a results-only project.');
+  }
+  verify(coordinates===hasCoordinates,'Results-only coordinate disclosure does not match the contents.');
   const calculated=createScenario(clock.settings()),actual=scienceDigest(other);
   verify(actual===scienceDigest(calculated)||actual===scienceDigest(createScenario(resultProject)),
     'Unexpected scenario data in a results-only project.');
@@ -128,14 +182,16 @@ export async function packProject(source,{includePrivate=false,results,checkpoin
   const {scenarioEnvelope,createScenario}=await import('./scenarios.mjs');
   const sharing=results!==undefined;
   verify(!sharing||!includePrivate&&!checkpoint,'Results-only sharing excludes private data and checkpoints.');
-  if(maxScienceBytes!==undefined)portableWorkerMiB(portableInput(source,{includePrivate,results}),0,{maxScienceBytes});
-  const data=sharing?scenarioEnvelope(await selectedOutputs(source,results,createScenario),{includePrivate:true})
-    :scenarioEnvelope(source,{includePrivate});
+  const input=portableInput(source,{includePrivate,results});
+  if(maxScienceBytes!==undefined)portableWorkerMiB(input,0,{maxScienceBytes});
+  const data=sharing?scenarioEnvelope(await selectedOutputs(input,results,createScenario,maxScienceBytes),{includePrivate:true})
+    :scenarioEnvelope(input,{includePrivate});
   const science=data.project.science?await import('./science-data.mjs'):null;
   const privateFile=includePrivate===true;
   const withJob=privateFile&&!!checkpoint;
   if(withJob)verify(!checkpoint.stale&&checkpoint.signature,'Select a current study checkpoint.');
   const m={scope:sharing?'results':privateFile?'full':'orbit',createdUTC:new Date().toISOString(),
+    ...(sharing&&results.some(r=>r.includeAxes)&&{coordinates:true}),
     name:data.project.name,spacecraft:data.project.records.length,locations:data.project.targets.length,
     checkpoint:withJob,parts:[],chunks:[],expandedBytes:0};
   const chunks=new Map();
@@ -257,7 +313,7 @@ export async function unpackProject(blob,{progress=()=>{},expectedBytes,expected
       'Unexpected private fields in an orbit-only project.');
   }
   const {importEnvelope,createScenario}=await import('./scenarios.mjs');
-  if(m.scope==='results')await verifySelected(project,createScenario);
+  if(m.scope==='results')await verifySelected(project,createScenario,m.coordinates,maxScienceBytes);
   const restored=importEnvelope({format:schema?.format,version:schema?.version,project});
   return {project:restored,checkpoint,manifest:m};
 }

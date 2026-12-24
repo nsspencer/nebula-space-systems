@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {Session,NebulaError} from './index.mts';
+import {Session,NebulaError,type CustomBatchEdit,type CustomPatch,type RequestOptions} from './index.mts';
 
 test('a fresh SDK transport lists MCP tools without grants and never auto-authorizes',async()=>{
   const studio=await Session.open();
@@ -18,6 +18,65 @@ test('a fresh SDK transport lists MCP tools without grants and never auto-author
 test('interactive grants and custom headless origins are disallowed',async()=>{
   await assert.rejects(Session.open({grants:['read']}),/Studio/);
   await assert.rejects(Session.open({headless:true,origin:'https://invalid.example'}),/private/);
+});
+
+test('scientific helper envelopes, read revisions and frozen atomic edits',async()=>{
+  const calls:{args:Record<string,unknown>;options?:RequestOptions}[]=[];
+  const studio:Session=Object.assign(Object.create(Session.prototype),{
+    status:async()=>({revision:'R1'}),
+    call:async(name:string,args:Record<string,unknown>,options?:RequestOptions)=>{
+      assert.equal(name,'of_custom');
+      calls.push({args:structuredClone(args),options});
+      const mode=String(args.mode);
+      if(mode==='resume'||mode==='refresh')return {revision:'R1',data:{id:'job-'+mode}};
+      const key=mode==='compare'?'comparison':mode;
+      return {revision:'R1',data:{mode,[key]:{ok:true},committed:!!args.commit}};
+    }
+  });
+  const last=()=>calls[calls.length-1];
+  const changes:CustomPatch[]=[{op:'set',path:'parameters.gain.value',value:0}];
+  const edits:CustomBatchEdit[]=[{mode:'patch',id:'gainTest',changes}];
+  const plan=await studio.planCustom('gainTest',{edits,useDefaultStudy:true});
+  assert.equal(plan.data.plan.ok,true);
+  assert.deepEqual(last().args,{mode:'plan',id:'gainTest',edits,useDefaultStudy:true});
+  const batch=await studio.previewBatch(edits,plan.revision,{requestKey:'inspect'});
+  const first=last();
+  changes[0].value=88;
+  edits.push({mode:'remove',id:'gainTest'});
+  await batch.commit({requestKey:'apply'});
+  assert.deepEqual(last().args,{...first.args,commit:true});
+  assert.equal(first.options?.requestKey,'inspect');
+  assert.equal(last().options?.requestKey,'apply');
+  const patch=await studio.previewPatch('gainTest',changes);
+  const preview=last().args;
+  changes.push({op:'remove',path:'parameters.0.unit'});
+  await patch.commit();
+  assert.deepEqual(last().args,{...preview,commit:true});
+  assert.equal(last().args.revision,'R1');
+  assert.equal((await studio.customGraph('analysis:gainTest')).data.graph.ok,true);
+  assert.deepEqual(last().args,{mode:'graph',focus:'analysis:gainTest'});
+  assert.equal((await studio.customStorage()).data.storage.ok,true);
+  await studio.estimateCustom('gainTest',{parameters:{gain:0}});
+  assert.deepEqual(last().args,{mode:'estimate',id:'gainTest',parameters:{gain:0}});
+  await studio.summarizeCustom({id:'ref'},{columns:['power']});
+  assert.deepEqual(last().args,{mode:'summary',id:'ref',columns:['power']});
+  await studio.compareCustom('A',{id:'ref'},{output:'loss',columns:['power']});
+  assert.deepEqual(last().args,{mode:'compare',runId:'A',otherId:'ref',output:'loss',columns:['power']});
+  await studio.compareCustom('A','B',{output:'loss',otherOutput:'loss2'});
+  assert.deepEqual(last().args,{mode:'compare',runId:'A',otherRunId:'B',output:'loss',otherOutput:'loss2'});
+  assert.equal((await studio.resumeCustom('point')).id,'job-resume');
+  assert.deepEqual(last().args,{mode:'resume',id:'point'});
+  assert.equal((await studio.refreshCustom('linked')).id,'job-refresh');
+  assert.deepEqual(last().args,{mode:'refresh',id:'linked'});
+});
+
+test('waiting for a failed scientific job preserves the diagnostic path, recovery hint and revision',async()=>{
+  const studio:Session=Object.assign(Object.create(Session.prototype),{
+    tools:async()=>[{name:'of_wait'}],
+    tool:async()=>({data:{state:'failed',revision:'R2',error:{code:'STALE',path:'inputs.a',hint:'Review inputs'}}})
+  });
+  await assert.rejects(studio.wait('job'),e=>e instanceof NebulaError&&e.code==='STALE'&&
+    e.revision==='R2'&&e.path==='inputs.a'&&e.hint==='Review inputs');
 });
 
 test('custom scientific helpers preserve reviewed inputs, original revision and authorization',async()=>{

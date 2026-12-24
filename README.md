@@ -4,7 +4,7 @@
 
 Fly alongside a spacecraft, design a constellation and see how orbit choices affect coverage, radiation dose and power. Analyze missions in your browser with Studio and replay them with scripts.
 
-[Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Scripting](#scripts-and-trade-studies) · [Films](#film)
+[Quick start](#quick-start) · [Coverage](#constellation-coverage) · [Spacecraft](#spacecraft-systems) · [Radiation](#radiation-and-shielding) · [Orbit design](#create-a-scenario) · [Custom analysis](#custom-analysis) · [Scripting](#scripts-and-trade-studies) · [Films](#film)
 
 [![The International Space Station above Earth's blue horizon in Nebula Space Systems](docs/screenshots/iss-ride-along.jpg)](docs/screenshots/iss-ride-along.jpg)
 
@@ -259,11 +259,17 @@ Compare six ground contact windows with solar array output and battery charge on
 
 ### Custom analysis
 
-Open **Analysis → Custom Analysis** in Studio. Choose **Fit example** to inspect a five-sample NumPy fit, review the Python and select **Save & run**. Change the polynomial order and compare the retained runs. **Results** can send any typed output to Report Designer or publish a numeric column to Analysis Workbench. The original data stays available when you disconnect an agent.
+**How much power would you spend to reduce clock drift?** In this synthetic study, a satellite moves into sunlight, its sensor warms up and its clock drifts. Studio compares seven compensation settings against a power budget. You can inspect the full calculation and try another budget without connecting an agent.
 
-Agents can use `of_custom` through MCP, WebMCP or the SDKs. A native transform runs without Python. Custom Python requires a separate operator decision and uses the verified browser package set, including in a disconnected installation. Save the project before closing Studio.
+1. [Download the example project](https://raw.githubusercontent.com/nsspencer/nebula-space-systems/main/docs/examples/Thermal-clock-compensation.ofp) and [open Studio](https://www.nebulaspacesystems.com/?mode=analysis). Choose **Open portable project**, then **Verify & open copy**. Opening it displays saved results without running Python.
+2. Open **Oscillator trim selection → Results**. At 0.41 W, four settings qualify. Setting 3 gives the smallest modeled range bias, about 17.39 m.
+3. In **Definition → Trade & uncertainty studies → Design study**, change **Constraint 1 upper bound** to **0.26** and choose **Save & run study**. The best setting moves to 2 and the bias rises to 26.08 m. [See the assumptions and independent checks](docs/SCIENCE-ACCEPTANCE.md).
 
-[Analyst guide](docs/SCIENCE.md) · [Runtime and safeguards](SCIENCE-PYTHON.md) · [Study design](docs/SCIENCE-STUDIES.md) · [Sharing projects](PORTABLE-PROJECTS.md) · [Verification](SCIENCE-ROADMAP.md)
+To build your own study, open **Analysis → Custom Analysis**. Try **Fit example** for a five-sample NumPy fit. Use the [editor](docs/SCIENCE-EDITOR.md) to inspect code and arrays, [trace dependencies](docs/SCIENCE-GRAPH.md), compare saved runs or [check results against reference data](docs/SCIENCE-VERIFICATION.md). Send results to Report Designer, link them to Analysis Workbench or explore a multidimensional dataset with [linked scientific plots](docs/SCIENCE-FIGURES.md).
+
+Agents can use [`of_custom` through MCP](docs/SCIENCE-AUTOMATION.md), WebMCP or the [SDKs](sdk/README.md) to plan changes, prepare calculations and run studies. Studio performs the calculations in your browser. Each Python execution requires local approval, including offline. Save the scenario to keep the source, inputs and results after disconnecting.
+
+[Analyst guide](docs/SCIENCE.md) · [Study design](docs/SCIENCE-STUDIES.md) · [Reusable packages](docs/SCIENCE-PACKAGES.md) · [File exchange](docs/SCIENCE-EXCHANGE.md) · [Sharing projects](PORTABLE-PROJECTS.md) · [Runtime and safeguards](SCIENCE-PYTHON.md)
 
 ### Scripts and trade studies
 

@@ -1,6 +1,7 @@
 // Operator-only three-way review. Keep immutable mission snapshots outside
 // the transport and never evaluate paths or executable text from a project.
 import {validateScenario} from './scenarios.mjs';
+import {referenceFiles} from './science-rules.mjs';
 
 export function equal(a,b){
   if(a===b)return true;
@@ -19,7 +20,10 @@ function comparable(project){
   // The validated digest binds the schema, provenance and every binary page.
   // Keep definitions and run evidence separately inspectable and selectable.
   const {definitions=[],datasets=[],runs=[],files={},views=[]}=project.science??{};
-  fields.science={definitions,runs,views,datasets:datasets.map(entry=>{
+  const references=new Set([...definitions,...runs.map(r=>r.definition)].flatMap(referenceFiles));
+  fields.science={definitions,runs,views,references:[...references].map(hash=>({
+    id:hash,digest:hash,name:files[hash]?.table.name,rows:files[hash]?.total,bytes:files[hash]?.bytes})),
+    datasets:datasets.map(entry=>{
     const file=files[entry.digest];
     if(!file)return entry;
     const {columns,time,epoch,run}=file.table;
@@ -35,11 +39,11 @@ function comparable(project){
 export const sameMission=(a,b)=>equal(comparable(a),comparable(b));
 
 const keyed=new Set(['targets','records','coverageDefinitions','lab.nodes','workspace.views','workspace.outputs',
-  'science.definitions','science.runs','science.datasets','science.views']);
+  'science.definitions','science.runs','science.datasets','science.views','science.references']);
 const sections=new Set(['lab','workspace','catalogPins','science']);
 const label={records:'Satellite',targets:'Target',coverageDefinitions:'Coverage','lab.nodes':'Calculation',
   'workspace.views':'View','workspace.outputs':'Output','science.definitions':'Custom analysis',
-  'science.datasets':'Dataset','science.runs':'Retained run','science.views':'Presentation'};
+  'science.datasets':'Dataset','science.runs':'Retained run','science.views':'Presentation','science.references':'Validation reference'};
 const byId=obj=>Array.isArray(obj)?obj[0]:obj.id;
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const read=(x,k)=>Object.hasOwn(x,k)?x[k]:undefined;
@@ -114,6 +118,7 @@ export function compareMissions(base,local,incoming){
         files[digest]=incoming.science.files[digest];
       };
       for(const row of datasets)include(row);
+      for(const row of candidate.science.references)include(row);
       for(const run of runs){run.inputs.forEach(include);run.outputs.forEach(include)}
       candidate.science={version:1,definitions,datasets:datasets.map(({id,name,digest})=>({id,name,digest})),runs,views,files};
     }else delete candidate.science;

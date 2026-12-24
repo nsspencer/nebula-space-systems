@@ -9,6 +9,7 @@ import { normalizeWorkspace,pruneAppearance } from './workspace-model.mjs';
 import {normalizeObjectTemplates} from './object-templates.mjs';
 import {catalogReceipts} from './catalog-freeze.mjs';
 import {validateScience} from './science-model.mjs';
+import {scienceCycles} from './science-graph.mjs';
 
 const DAY = 86400000;
 import {FORMAT,readEnvelope,newId,snapshot,SCENARIO_VERSION,SCENARIO_PROVENANCE,LEGACY_SCENARIO_PROVENANCE,PREVIOUS_ANALYSIS,summarizeProviders,validateTle,isAdvancedV1} from './scenario-contract.mjs';
@@ -157,6 +158,7 @@ export function validateScenario(value) {
   if(value.coverageDefinitions!==undefined) Object.assign(project,normalizeDefinitions(project,value.coverageDefinitions,value.activeCoverageId));
   if(value.epoch!=null||value.workspace!=null)project.epoch=utc(value.epoch??start);
   if(value.workspace!=null)project.workspace=normalizeWorkspace(project,snapshot(value.workspace),cameraPose);
+  if(value.science!==undefined)project.science=validateScience(value.science);
   if(value.lab!==undefined) {
     project.targets.forEach((point,i)=>{
       if(point.id!=null)return;
@@ -167,6 +169,10 @@ export function validateScenario(value) {
     });
     const graph=buildGraph({...project,lab:snapshot(value.lab)});
     project.lab=graph.lab;
+    if(project.lab.nodes.some(n=>n.scienceLink)){
+      const cycles=scienceCycles(project,graph);
+      if(cycles.length)throw Object.assign(Error('Cyclic scientific dependency · '+cycles[0].join(' → ')),{code:'CYCLE',cycles});
+    }
     bindAttitudeInputs(project,graph);
   }else bindAttitudeInputs(project);
   pruneAppearance(project);
@@ -177,7 +183,6 @@ export function validateScenario(value) {
   for (const key of ['study', 'reports', 'runs']) {
     if (value[key] !== undefined) project[key] = snapshot(value[key]);
   }
-  if(value.science!==undefined)project.science=validateScience(value.science);
   return project;
 }
 

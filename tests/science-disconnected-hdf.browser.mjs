@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {guardGraphics} from './guard-graphics.mjs';
+import {disconnected} from './science-disconnected-fixture.mjs';
+guardGraphics(import.meta.url);
+
+await disconnected('hdf',async({stage,open,assets,editor,click,files,consent,rows,dropdown,download,saveInput,status})=>{
+  await open('refit');
+  const constant=await rows(7);
+  assert.deepEqual(constant.slice(0,5).map(r=>Number(r[2])),[14,14,14,14,14]);
+  assert.deepEqual(constant.slice(-2),[['5','excluded','excluded','excluded'],['6','missing','missing','missing']]);
+  const runs=dropdown('Run or dataset').locator('option[value^="run:"]');
+  assert.equal(await runs.count(),2);
+  const run=await runs.nth(1).getAttribute('value');
+  await stage('export HDF5');
+  await click('Exchange');
+  await dropdown('Exchange output').selectOption('history');
+  await dropdown('File format').selectOption('hdf5');
+  await click('Preview disclosure');await status('Disclosure ready');
+  assert.match(await editor.innerText(),/7 rows · seconds, angle, fit, residual/);
+  const hdf=await download('Save reviewed file');
+  assert.equal(hdf.buffer.subarray(0,8).toString('hex'),'894844460d0a1a0a');
+  await stage('re-import '+hdf.buffer.length+' HDF5 bytes');
+  const imported=await saveInput(hdf,'hdf5','calibrationCopy');
+  assert.deepEqual(imported,constant);
+  assert.ok(assets.has('/science-file-worker.mjs'));
+  assert.ok(assets.has('/vendor/h5/hdf5_hl.js'));
+  await dropdown('Run or dataset').selectOption(run);
+  assert.deepEqual((await rows(5)).map(r=>Number(r[2])),[10,12,14,16,18]);
+  assert.equal(await consent.count(),0);
+  assert.equal(files(),0);
+});

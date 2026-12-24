@@ -45,11 +45,63 @@ To share just one saved Custom Analysis output, pass the run ID and output port 
 
 The [scientific analysis guide](../docs/EXTERNAL-SCIENCE.md) covers `custom`, reviewed edits with `preview_custom` or `previewCustom`, and `custom_job` or `customJob` for typed jobs. It includes an optional local Python example with one-time terminal approval.
 
+## Plan, review and compare a scientific analysis
+
+Use these helpers from an already connected session. Studio evaluates the dependency graph, validates designs, computes statistics and runs the calculations. The SDK transports requests and preserves the revision for operator review. Read helpers return the complete reply. Check `data.plan.valid` and `data.plan.issues` even on a successful planning request.
+
+| Python | TypeScript | Purpose |
+| --- | --- | --- |
+| `custom_graph(focus)` | `customGraph(focus)` | Trace affected objects, stale inputs and refresh order. Omit the focus for the entire graph. Example node IDs include `analysis:screen`, `dataset:survey` and `wb:altitude`. |
+| `estimate_custom(id, ...)` | `estimateCustom(id, options)` | Inspect the resource estimate for a saved definition before starting a job. Unresolved inputs can leave the estimate incomplete. |
+| `plan_custom(id, ...)` | `planCustom(id, options)` | Check proposed edits, dependencies, approval needs and projected resource use without applying edits or running scripts. |
+| `preview_patch(id, changes, revision)` | `previewPatch(id, changes, revision)` | Stage updates to a single definition. A path can use a named array item or a zero-based index, such as `parameters.gain.value` or `parameters.0.value`. Use `set` with a value or `remove` without one. |
+| `preview_batch(edits, revision)` | `previewBatch(edits, revision)` | Stage ordered edits in one atomic project change. Supported edits include capture, define, patch, style, remove, link and detach. Use an inline dataset for capture in a batch. |
+| `summarize_custom(ref, ...)` | `summarizeCustom(ref, options)` | Read column statistics, valid, missing and excluded counts and the source identity. |
+| `compare_custom(left, right, ...)` | `compareCustom(left, right, options)` | Read paired differences, bias, MAE, RMSE, worst rows and quality changes. Differences are right minus left. |
+| `custom_storage()` | `customStorage()` | Inspect local storage and available checkpoints. Use a reviewed `purge` edit to remove an unwanted checkpoint. |
+| `resume_custom(checkpoint_id)` | `resumeCustom(checkpointId)` | Start a job from a compatible checkpoint. Browser Python requests fresh human approval. |
+| `refresh_custom(link_id)` | `refreshCustom(linkId)` | Start a job to refresh a live Workbench quantity, using its bare ID. Review and retain the result to apply the update. |
+
+For a saved analysis named `screen`, inspect a proposed change to its `floor` parameter. This Python example stops at the review step.
+
+```python
+changes = [{"op": "set", "path": "parameters.floor.value", "value": 0}]
+edits = [{"mode": "patch", "id": "screen", "changes": changes}]
+reply = studio.plan_custom("screen", edits=edits)
+plan = reply["data"]["plan"]
+if not plan["valid"]:
+    raise ValueError(plan["issues"])
+review = studio.preview_batch(edits, reply["revision"])
+print(review.review["data"]["preview"])
+```
+
+The equivalent TypeScript code uses the exported edit type.
+
+```ts
+import type {CustomBatchEdit} from './index.mts';
+const edits: CustomBatchEdit[] = [{
+  mode: 'patch', id: 'screen',
+  changes: [{op: 'set', path: 'parameters.floor.value', value: 0}]
+}];
+const reply = await studio.planCustom('screen', {edits});
+if (!reply.data.plan.valid) throw Error(JSON.stringify(reply.data.plan.issues));
+const review = await studio.previewBatch(edits, reply.revision);
+console.log(review.review.data.preview);
+```
+
+After checking the preview, invoke `review.commit()` in Python or `await review.commit()` in TypeScript. The commit sends the frozen edits against the reviewed revision. On `STALE`, review the latest inputs and plan again. For invalid edits, inspect `NebulaError.path`, `.hint`, `.code`, `.detail` and `.revision`. Nested issue paths such as `edits[1].changes[0]` identify the failing operation.
+
+Start a run with `studio.custom_job("run", id="screen")` or `await studio.customJob({mode:"run", id:"screen"})`. Use `wait` and `pages` for inspection, then preview a `retain` edit with the job ID before committing. To select a saved study for the estimate or plan, pass `use_default_study=True` in Python or `{useDefaultStudy:true}` in TypeScript. Raw MCP calls, including Python's `custom_job`, use the field `useDefaultStudy`. To supply a new study instead, pass `study` with the desired [design and solver controls](../docs/SCIENCE-OPTIMIZE.md).
+
+For a retained output, pass its **run ID** as a string. For a captured dataset, pass an object containing only its `id`. For example, `studio.compare_custom(run_id, {"id":"survey"}, output="data", columns=["x"])` compares a retained port against a dataset. In TypeScript use `await studio.compareCustom(runId, {id:"survey"}, {output:"data", columns:["x"]})`. The result is in `data.comparison`. Supply `other_output` or `otherOutput` if the right side is another run with a particular port. Inspect both source digests and their current or historical status. Comparisons require aligned kinds, shapes, axes, times, units and frames. Studio reports mismatches instead of silently resampling values.
+
 ## Notebook verification
 
 For a small notebook example, open [notebook.py](notebook.py) as cells after building static Studio and installing pandas and NumPy in your Python environment. Run `python -B sdk/notebook.py` for the equivalent check from the repository. This computes the report and percentiles in the private browser, uses column IDs in the dataframe and checks the percentiles locally with NumPy. Source metadata and sparse quality flags are in `frame.attrs["nebula"]`. Inspect the flags before computing statistics. Use a paged reader when the result may exceed local memory.
 
 ## Maintenance
+
+Run `python -B sdk/test_science.py ScienceTests.test_analysis_plan_atomic_patch_summary_and_reference` for a small browser-free integration test through the real Studio command handler and worker. It verifies atomic changes, rollback, original revisions, dependency impact, typed execution and an exact match against a captured reference.
 
 Run `node --test sdk/test.mts sdk/preflight.test.mjs` and `python -B sdk/test.py` for transport, build, network and permission checks without starting a browser. Install the optional validation cache in [BRIDGE.md](../BRIDGE.md) to run `node sdk/validate.mjs` for the MCP response contracts. Setting `NEBULA_VERIFY_SCHEMA=yes` enables the same checks for every tool reply received by the shared browser test fixture. Tests that do not need graphics can also set `NEBULA_TEST_AGENT_ONLY=yes` to use the lightweight Studio tab. Keep guarded browser tests sequential.
 

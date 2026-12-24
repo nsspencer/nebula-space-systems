@@ -13,7 +13,7 @@ import {createTransfers} from './automation-transfer.mjs';
 import {specialistPlan} from './specialist-state.mjs';
 import {buildGraph} from './lab-engine.mjs';
 import {dimensionPowers,unitInfo} from './unit-catalog.mjs';
-import {calculationDefaults} from './workspace-view.mjs';
+import {workbenchRequestKey,rawWorkbenchRequestKey} from './science-links.mjs';
 import {revisionKey} from './run-manifest.mjs';
 import {plotExamples,withChart} from './plot-schema.mjs';
 
@@ -119,7 +119,7 @@ function makeProject(input){
   return validateScenario({...data,id:newId(),lab:data.lab??{},workspace:data.workspace??{}});
 }
 const details=p=>({id:p.id,name:p.name,epoch:p.epoch,start:p.start,end:p.end,time:p.time,
-  records:p.records.length,locations:p.targets.length,calculations:p.lab.nodes.length});
+  records:p.records.length,locations:p.targets.length,calculations:p.lab?.nodes?.length??0});
 
 export function createAutomationSession({initial,grants=['read'],notify=()=>{},worker:dispatch=work,captures=new Map(),
   restoredRevision,context={objective:'',assumptions:[],branch:'Main'},retries=[],workflows,live,auditLimit=250}={}){
@@ -191,25 +191,11 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     if(!cache.has(p))cache.set(p,{keys:new Map()});
     return cache.get(p);
   }
-  function runKey(p,request){
+  function runKey(p,request,raw=false){
     const entry=bindings(p);
-    const {id,mode='run',stepSeconds,time}=request;
-    // A cache hit must never bypass the worker's request validation.
-    if(time!=null&&(!Number.isSafeInteger(time)||time<p.start||time>p.end))return null;
     try{
-      const g=entry.graph??=buildGraph(p),item=g.items.get(id);
-      if(!item)return null;
-      const t=mode==='at'||mode==='explain'||item.type==='grid'?time??p.time:null;
-      const step=stepSeconds??(['intervals','routes'].includes(mode)?calculationDefaults(p).eventStep:null);
-      const label=JSON.stringify([id,mode,t,step]);
-      if(!entry.keys.has(label)){
-        const names=Array.from(g.walk(id),key=>{
-          const n=g.items.get(key);
-          return [key,n.name,n.record&&p.catalogPins?.[n.record[0]],n.origin?.revision];
-        });
-        entry.keys.set(label,g.signature(id,[label,names]));
-      }
-      return entry.keys.get(label);
+      const g=entry.graph??=buildGraph(p);
+      return raw?rawWorkbenchRequestKey(p,g,request,entry.rawKeys??=new Map()):workbenchRequestKey(p,g,request,entry.keys);
     }catch{return null} // A removed or invalid dependency can never match.
   }
   const sameStudy=p=>(bindings(p).study??=checkpointSignature(p));
@@ -379,16 +365,20 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     switch(name){
       case 'of_custom':{
         const {executeScience}=await import('./science-session.mjs');
-        const guard=()=>{
-          check('run');checkRevision(expected);signal.throwIfAborted();
+        const jobProject=()=>{
+          check('run');
+          if(project.id!==source.id)throw problem('STALE','The active mission changed.');
           if(paused)throw problem('PAUSED','Operator paused the session.');
+          return project;
         };
+        const guard=()=>{jobProject();checkRevision(expected);signal.throwIfAborted()};
         guard();
         const validateRequest=request=>checkArguments(definition('of_run'),{request});
         const validateTransform=spec=>checkArguments(definition('of_transform'),{mode:'preview',sources:[{id:'input',job:'preview'}],spec});
         const validateStyle=settings=>checkArguments(definition('of_view'),{...settings,window:'dashboard'});
-        return executeScience(a,{source,expected,signal,worker,runKey,validateRequest,validateTransform,validateStyle,computer:compute(),completed,typedSource,current,
-          begin,guard,check,checkRevision,publish,problem});
+        const validateEdit=edit=>checkArguments(definition('of_custom'),edit);
+        return executeScience(a,{source,expected,signal,worker,runKey,validateRequest,validateTransform,validateStyle,validateEdit,computer:compute(),completed,typedSource,current,
+          showEditor:live?.showEditor,transfers,begin,guard,jobProject,check,checkRevision,publish,problem});
       }
       case 'of_live':return {mode:live?.mode??'independent',follow:!!live?.follow(),...live?.read(),
         sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
@@ -1066,7 +1056,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         !(name==='of_workflow'&&['status','list','pause','checkpoint','cancel'].includes(args.mode)))
         throw problem('PAUSED','Operator paused the session.','','Wait for the operator to resume.');
       signal.throwIfAborted();
-      const scienceEdit=name==='of_custom'&&['define','retain','capture','style','remove'].includes(args.mode);
+      const scienceEdit=name==='of_custom'&&['define','retain','capture','style','remove','reclaim','link','detach','purge','batch','patch','decode'].includes(args.mode);
       const edit=scienceEdit||artifactEdit(name,args)||name==='of_engineering'&&args.mode==='promote'||name==='of_reports'&&!['list','read'].includes(args.action)||name==='of_satellites'&&args.mode==='commit'||name==='of_compute'&&['configure','reset'].includes(args.mode)||tool.scope==='write'||name==='of_schedule'&&!['estimate','run','list'].includes(args.mode)||name==='of_commands'&&args.mode!=='inspect'||name==='of_study'&&args.mode!=='estimate';
       if(edit){
         if(busy)throw problem('BUSY','Another transaction is pending.','','Retry after it finishes and refresh of_status.');

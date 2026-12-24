@@ -40,6 +40,8 @@ export async function inspectProject(blob,{maxIndexBytes=Infinity,maxScienceByte
     &&typeof manifest.name==='string'&&typeof manifest.checkpoint==='boolean'
     &&count(manifest.spacecraft)&&count(manifest.locations),'Invalid project index.');
   const orbit=manifest.scope==='orbit',results=manifest.scope==='results';
+  verify(!Object.hasOwn(manifest,'coordinates')||results&&manifest.coordinates===true,
+    'Only a selected results package may declare shared coordinates.');
   verify(!orbit||!manifest.locations&&!manifest.checkpoint,'Unexpected private data in an orbit-only index.');
   verify(!results||!manifest.spacecraft&&!manifest.locations&&!manifest.checkpoint,'Unexpected private data in a results-only index.');
   const ranges=new Map();

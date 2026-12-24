@@ -6,6 +6,7 @@ import {incrementalSha256} from './local-sha256.mjs';
 function details(manifest,indexSha256,bytes){
   const m=manifest;
   return {format:'OFP1',name:m.name,scope:m.scope,spacecraft:m.spacecraft,locations:m.locations,
+    ...(m.coordinates&&{coordinates:true}),
     checkpoint:m.checkpoint,createdUTC:m.createdUTC,indexSha256,bytes,expandedBytes:m.expandedBytes,
     parts:m.parts.length,chunks:m.chunks.length};
 }

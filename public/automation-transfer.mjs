@@ -85,7 +85,7 @@ export function createTransfers({check}){
     if(direction==='upload')check(['checkpoint','reference'].includes(kind)?'run':'write');
     else{
       check('export');
-      if(['csv','json','table','checkpoint','portable','oem','czml','irene','svg','png','apng','webm'].includes(kind))check('run');
+      if(['csv','json','table','checkpoint','portable','oem','czml','irene','svg','png','apng','webm','science'].includes(kind))check('run');
     }
   }
   function lookup(id,signal){
@@ -110,12 +110,12 @@ export function createTransfers({check}){
     assert(Object.hasOwn(fields,action),'Unknown transfer action.','action');
     for(const key of Object.keys(args))assert(key==='action'||fields[action].includes(key),key+' is not accepted by '+action+'.',key);
     if(action==='begin'){
-      assert(['project','checkpoint','portable','reference'].includes(kind),'Upload a project, checkpoint, UTF-8 reference or portable archive.','kind');
+      assert(['project','checkpoint','portable','reference','science'].includes(kind),'Upload a project, checkpoint, UTF-8 reference, scientific file or portable archive.','kind');
       grant('upload',kind);
       assert(Number.isSafeInteger(bytes)&&bytes>=0,'Supply a nonnegative exact byte count.','bytes');
       assert(typeof sha256==='string'&&/^[a-f0-9]{64}$/i.test(sha256),'Supply a SHA-256 hex digest.','sha256');
       const t={transfer:token(),direction:'upload',kind,offset:0,bytes,sha256:sha256.toLowerCase(),ready:false,
-        build:artifactBuilder(),decoder:kind==='portable'?null:new TextDecoder('utf-8',{fatal:true})};
+        build:artifactBuilder(),decoder:['portable','science'].includes(kind)?null:new TextDecoder('utf-8',{fatal:true})};
       entries.set(t.transfer,t);
       return summary(t);
     }
@@ -166,6 +166,7 @@ export function createTransfers({check}){
   async function text(transfer,kind,signal){
     const t=uploaded(transfer,kind,signal);
     assert(t.kind!=='portable','Read portable data through of_portable.','transfer');
+    assert(t.kind!=='science','Read scientific data through of_custom in decode mode.','transfer');
     // Only explicit import or checkpoint resume materializes the validated JSON.
     const data=await t.blob.text();
     lookup(transfer,signal);
@@ -197,7 +198,7 @@ export function createTransfers({check}){
   // an external digest as evidence for an incoming artifact.
   function downloadBlob(file,kind,signal){
     active(signal);grant('download',kind);
-    assert((exportsAllowed.includes(kind)||['portable','oem','czml','irene','svg','png','apng','webm'].includes(kind))&&
+    assert((exportsAllowed.includes(kind)||['portable','oem','czml','irene','svg','png','apng','webm','science'].includes(kind))&&
       file.blob instanceof Blob&&/^[0-9a-f]{64}$/.test(file.sha256),'Invalid artifact worker output.','kind');
     const t={transfer:token(),direction:'download',kind,offset:0,bytes:file.blob.size,ready:true,blob:file.blob,sha256:file.sha256};
     entries.set(t.transfer,t);

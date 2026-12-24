@@ -2,23 +2,11 @@
 // resolves Workbench requests. A Python program receives only projected values.
 import {newId,snapshot} from './scenario-contract.mjs';
 import {calculationKey,currentRuns,ensure,lookupDataset,outputFile,valuesFor,withRun,orderedDefinitions} from './science-model.mjs';
-import {scienceDigest,freezeDataset,datasetPages,restoreDataset,scriptDataset,scriptPages,datasetPageCount,scriptAxes} from './science-data.mjs';
-import {scienceEnvironment,runPython,runPythonStream} from './science-python.mjs';
-
-const native={id:'report-transform-v1',digest:scienceDigest('report-transform-v1')};
-export function environmentFor(d){
-  if(d.engine==='transform')return native;
-  if(d.engine==='python')return scienceEnvironment(d.packages);
-  throw Object.assign(Error('External definitions run only through the authorized local SDK.'),{code:'EXTERNAL_REQUIRED'});
-}
-export function freshness(key){
-  return {requestKey:r=>{
-    const k=key(r);
-    return k?scienceDigest(k):null;
-  },environmentKey:d=>{
-    try{return environmentFor(d).digest}catch{return null}
-  }};
-}
+import {scienceDigest,freezeDataset,restoreDataset,scriptDataset,scriptPages,datasetPageCount} from './science-data.mjs';
+import {assessment,checksFor,inputAssessment,reviewCurrent} from './science-validation.mjs';
+import {runPython,runPythonStream} from './science-python.mjs';
+import {environmentFor} from './science-environment.mjs';
+export {environmentFor,freshness} from './science-environment.mjs';
 export function substitute(value,params){
   if(Array.isArray(value))return value.map(x=>substitute(x,params));
   if(!value||typeof value!=='object')return value;
@@ -45,12 +33,13 @@ async function resolveInputs(model,d,ctx,replay){
       file=model.files[saved.digest];binding=saved.binding;
     }else if(port.request){
       binding=ctx.keys.requestKey(port.request);
+      if(!binding&&ctx.keys.linked?.(port.request))ensure(false,'Live input '+port.id+' is stale. Refresh its producer in Dependencies.','STALE_LINK');
       ensure(binding,'Cannot resolve Workbench input '+port.id+'.','MISSING_INPUT');
-      file=await freezeDataset(await request(port.request),{signal,columns:port.columns,maxBytes:limits.bufferBytes});
+      file=await freezeDataset(await request(port.request),{signal,store:ctx.store,columns:port.columns,maxBytes:limits.bufferBytes});
     }else{
       file=port.dataset?lookupDataset(model,port.dataset):outputFile(model,current.get(port.analysis),port.output);
       binding=d.mode==='stream'?file.sha256:file.contentSha256;
-      if(port.columns)file=await freezeDataset(file,{signal,columns:port.columns,maxBytes:limits.bufferBytes});
+      if(port.columns)file=await freezeDataset(file,{signal,store:ctx.store,columns:port.columns,maxBytes:limits.bufferBytes});
     }
     validateBinding(port,file);
     inputs.push({id:port.id,binding,digest:file.sha256});
@@ -77,31 +66,14 @@ function resultRows(o,value){
     ensure(scienceDigest(shape)===scienceDigest(o.shape),'Output shape mismatch for '+o.id);
   return {rows:(Array.isArray(value)?value.flat(Infinity):[value]).map(v=>[v]),shape};
 }
-async function checksFor(d,outputs,files,signal){
-  const checks=[];
-  for(const c of d.checks){
-    const file=files[outputs.find(o=>o.id===c.output).digest];
-    const col=file.table.columns.findIndex(f=>f.id===c.column),row=c.row??0;
-    ensure(col>=0&&row<file.total,'Missing validation cell '+c.output+'.'+c.column+' at '+row);
-    let actual=null;
-    for await(const page of datasetPages(file,{signal})){
-      const i=row-page.offset;
-      if(i<0||i>=page.rows.length)continue;
-      const q=page.quality[i]?.[c.column];
-      if(q!=='missing'&&q!=='excluded')actual=page.rows[i][col];
-      break;
-    }
-    const tolerance=(c.atol??0)+(c.rtol??0)*Math.abs(c.expected);
-    checks.push({...c,actual,passed:Number.isFinite(actual)&&Math.abs(actual-c.expected)<=tolerance});
-  }
-  return checks;
-}
-async function transform(d,bound,parameters,{signal,transform,limits}){
+async function transform(d,bound,parameters,{signal,transform,limits,store,decoded}){
   const sources=[];
   let remaining=limits.bufferBytes;
   for(const [id,file] of Object.entries(bound)){
     const includeAxes=d.inputs.find(p=>p.id===id).includeAxes===true;
-    const input=await restoreDataset(file,{signal,maxBytes:remaining,includeAxes});
+    const key=id+'|'+file.sha256+'|'+includeAxes;
+    const input=decoded?.get(key)??await restoreDataset(file,{signal,store,maxBytes:remaining,includeAxes});
+    decoded?.set(key,input);
     const extra=input.table.columns.length-file.table.columns.length;
     remaining-=file.bytes+file.total*extra*24;
     input.table.id=id;
@@ -109,7 +81,7 @@ async function transform(d,bound,parameters,{signal,transform,limits}){
   }
   const result=await transform(sources,substitute(d.spec,parameters));
   const o=d.outputs[0];
-  const frozen=await freezeDataset(result,{kind:o.kind,axes:o.axes,shape:o.shape,signal,
+  const frozen=await freezeDataset(result,{kind:o.kind,axes:o.axes,shape:o.shape,signal,store:decoded?undefined:store,
     maxBytes:Math.min(limits.bufferBytes,limits.outputBytes??Infinity)});
   if(o.columns)for(const c of o.columns){
     const actual=frozen.table.columns.find(field=>field.id===c.id);
@@ -122,103 +94,144 @@ function checkReturn(d,outputs){
   ensure(outputs&&typeof outputs==='object'&&!Array.isArray(outputs)&&Object.keys(outputs).length===d.outputs.length&&
     d.outputs.every(o=>Object.hasOwn(outputs,o.id)),'Return exactly these outputs: '+d.outputs.map(o=>o.id).join(', '));
 }
-async function python(d,bound,parameters,environment,ctx,diagnostics,study,publish){
-  const {signal,limits,progress,authorize}=ctx,stream=d.mode==='stream';
+export async function python(d,bound,parameters,environment,ctx,diagnostics,study,publish){
+  const {pythonInputEstimate,pythonMemoryPlan,pythonCases,vectorPage,binaryPageSink,checkRowExpansion}=
+    await import('./science-memory.mjs');
+  const {pythonSource,moduleFormat}=await import('./science-modules.mjs');
+  const source=pythonSource(d);
+  const {signal,limits,progress,authorize,store}=ctx,stream=d.mode==='stream';
   const selected=Object.entries(bound);
   ensure(!stream||selected.length===1,'A page transform accepts one aligned input. Join other clocks in Report Designer first.');
   const caseSize=stream?datasetPageCount(selected[0][1]):1;
-  const count=caseSize*(study?.count??1);
-  ensure(caseSize>0&&Number.isSafeInteger(count),'Empty input stream or invalid study size.');
-  const projection=id=>({includeAxes:d.inputs.find(p=>p.id===id).includeAxes===true,signal,maxAxisBytes:limits.bufferBytes});
-  const inputs=selected.map(([id,file])=>{
-    const {axes,bytes}=scriptAxes(file,projection(id));
-    return {id,rows:file.total,bytes:file.bytes,digest:file.contentSha256,snapshot:file.sha256,
-      axisBytes:bytes,...(axes&&{axes:axes.map(a=>a.id)}),
-      columns:file.table.columns.map(({id,type,unit,frame})=>({id,type,unit,frame}))};
-  });
-  const inputBytes=stream?inputs[0].axisBytes+selected[0][1].pages.reduce((n,p)=>Math.max(n,p.bytes),0):inputs.reduce((n,p)=>n+p.bytes+p.axisBytes,0);
-  ensure(inputBytes<=limits.bufferBytes,'Selected inputs exceed the batch allowance. Use streaming or reduce selected columns.','MEMORY');
-  const consent={definition:d,parameters,environment,inputs,count,limits,inputBytes,...(study&&{sweep:study.summary})};
-  progress(.05,'Waiting for operator approval');
-  ensure(await authorize(consent)===true,'The operator did not approve this Python execution.','DENIED');
+  const cases=study?.count??1,offset=study?.offset??0;
+  ensure(!study||Number.isSafeInteger(offset)&&offset>=0&&offset%(d.vectorBatch??1)===0&&
+    study.summary.count===offset+cases,'Checkpoint is not on a complete group boundary.','STALE');
+  const port=id=>d.inputs.find(p=>p.id===id);
+  const projection=id=>({includeAxes:port(id).includeAxes===true,signal,store,maxAxisBytes:limits.bufferBytes});
+  const inputs=selected.map(([id,file])=>pythonInputEstimate(port(id),file,projection(id)));
+  const estimate=pythonMemoryPlan({definition:d,parameters,inputs,caseSize,cases,sweep:study?.summary,limits,signal});
+  ensure(estimate.admissible,estimate.issues.join(' '),'PYTHON_MEMORY');
+  const {count,inputBytes,hostBytes,capacityBytes}=estimate;
+  const consent={definition:d,parameters,environment,inputs,count,caseSize,cases,offset,limits,inputBytes,estimate,
+    ...(source!==d.source&&{program:{format:moduleFormat,digest:scienceDigest(source),source}}),
+    ...(study&&{sweep:study.summary})};
   signal.throwIfAborted();ctx.guard();
-  const args={source:d.source,parameters,packages:d.packages,seed:d.seed,
+  progress(.05,'Waiting for operator approval');
+  ensure(typeof authorize==='function'&&await authorize(consent)===true,
+    'The operator did not approve this Python execution.','DENIED');
+  signal.throwIfAborted();ctx.guard();
+  ensure(pythonSource(d)===source&&environmentFor(d).digest===environment.digest,
+    'Reviewed source or environment changed before dispatch.','STALE');
+  const args={source,parameters,packages:d.packages,seed:d.seed,hostBytes,capacityBytes,
     outputBytes:limits.outputBytes,timeoutMs:limits.timeoutMs,memoryMiB:limits.memoryMiB,
     automaticMemory:limits.automaticMemory};
-  // Compare each transfer to a separate deterministic walk through the same
-  // approved plan. Only the declared input projection ever reaches the worker.
-  const approved=study?.cases[Symbol.iterator]();
+  const approved=pythonCases(d,parameters,study);
   let expected;
   const hooks={signal,onProgress:(fraction,stage)=>progress(.1+.75*fraction,stage),
     authorize:plan=>{
       ctx.guard();
-      if(plan.batchIndex%caseSize===0)expected=approved?approved.next().value:{parameters};
-      return expected&&plan.count===count&&plan.caseSize===caseSize&&plan.source===d.source&&
+      if(plan.batchIndex%caseSize===0)expected=approved.next().value;
+      return !!expected&&plan.count===count&&plan.caseSize===caseSize&&plan.source===source&&
         plan.seed===d.seed&&plan.environment.digest===environment.digest&&
+        plan.estimate.budgetMiB===estimate.budgetMiB&&plan.estimate.capacityBytes===capacityBytes&&
         scienceDigest(plan.parameters)===scienceDigest(expected.parameters)&&
+        Object.keys(plan.inputs).length===selected.length&&
         selected.every(([id,file],i)=>file.sha256===inputs[i].snapshot&&Object.hasOwn(plan.inputs,id));
     }};
-  const empty=()=>Object.fromEntries(d.outputs.map(o=>[o.id,[]]));
-  let returns=empty();
-  async function snapshots(){
-    const outputs={};
-    for(const o of d.outputs){
-      const pages=returns[o.id],detected=pages[0]?.shape;
-      const shape=o.shape??(!stream&&detected?.length>1?detected:undefined);
-      const table={name:o.name??o.id,columns:o.columns,time:o.time,epoch:o.epoch};
-      outputs[o.id]=await freezeDataset({...table,pages},{kind:o.kind,shape,axes:o.axes,signal,maxBytes:limits.bufferBytes});
-    }
-    return outputs;
-  }
+  const sinks=new Map();
+  let outputs={},used=0;
   async function processBatch(result,index){
-    signal.throwIfAborted();
-    ctx.guard();
+    signal.throwIfAborted();ctx.guard();
     checkReturn(d,result.outputs);
+    checkRowExpansion(d,result.outputs,estimate.rowBytes);
     if(result.log)diagnostics.log=(diagnostics.log+String(result.log)).slice(0,16384);
-    diagnostics.warnings.push(...result.warnings.slice(0,16-diagnostics.warnings.length).map(s=>String(s).slice(0,512)));
-    for(const o of d.outputs)returns[o.id].push(resultRows(o,result.outputs[o.id]));
-    if(study&&(index+1)%caseSize===0){
-      const outputs=await snapshots();
-      returns=empty();
-      await publish({id:expected.id,outputs});
+    diagnostics.warnings.push(...result.warnings.slice(0,Math.max(0,16-diagnostics.warnings.length)).map(s=>String(s).slice(0,512)));
+    const last=(index+1)%caseSize===0;
+    const grouped=d.vectorBatch&&study;
+    for(const o of d.outputs){
+      const raw=result.outputs[o.id];
+      const page=d.vectorBatch?vectorPage(o,raw,expected.ids.length):resultRows(o,raw);
+      const shape=o.shape??(!stream&&page.shape?.length>1?page.shape:undefined);
+      const table={name:o.name??o.id,columns:o.columns,time:o.time,epoch:o.epoch};
+      const options={kind:o.kind,shape,axes:o.axes,signal,store,maxBytes:limits.bufferBytes-used};
+      let file;
+      if(stream){
+        if(!sinks.has(o.id))sinks.set(o.id,binaryPageSink(table,options));
+        await sinks.get(o.id).write(page);
+        if(!last)continue;
+        file=await sinks.get(o.id).close();
+        sinks.delete(o.id);
+      }else if(grouped){
+        // Validate every typed column once across the whole group before
+        // handing any row to the summary reducer or the checkpoint writer.
+        file=await freezeDataset({...table,...page},{signal,maxBytes:options.maxBytes});
+      }else file=await freezeDataset({...table,rows:page.rows,quality:page.quality},options);
+      used+=file.bytes;
+      ensure(used<=limits.bufferBytes,'Combined binary results exceed the working allowance.','DATASET_BUDGET');
+      outputs[o.id]=grouped?page:file;
+    }
+    if(study&&last){
+      if(grouped){
+        for(const [i,id] of expected.ids.entries()){
+          signal.throwIfAborted();ctx.guard();
+          const row=Object.fromEntries(Object.entries(outputs).map(([name,page])=>
+            [name,{rows:[page.rows[i]],...(page.quality&&{quality:[page.quality[i]]})}]));
+          await publish({id,outputs:row});
+        }
+      }else await publish({id:expected.id,outputs});
+      outputs={};used=0;
     }
   }
   const data={};
   if(!stream)for(const [id,file] of selected)data[id]=await scriptDataset(file,projection(id));
-  if(stream||study){
-    async function* batches(){
-      for(const item of study?.cases??[{parameters}]){
-        signal.throwIfAborted();ctx.guard();
-        if(!stream)yield {inputs:data,parameters:item.parameters};
-        else{
-          const [name,file]=selected[0];
-          for await(const page of scriptPages(file,projection(name)))yield {inputs:{[name]:page},parameters:item.parameters};
-        }
+  async function* batches(){
+    for(const item of pythonCases(d,parameters,study)){
+      signal.throwIfAborted();ctx.guard();
+      if(!stream)yield {inputs:data,parameters:item.parameters};
+      else{
+        const [name,file]=selected[0];
+        for await(const page of scriptPages(file,projection(name)))yield {inputs:{[name]:page},parameters:item.parameters};
       }
     }
-    await runPythonStream(args,batches(),{...hooks,count,caseSize,onBatch:processBatch});
-  }else await processBatch(await runPython({...args,inputs:data},hooks),0);
-  if(!study)return snapshots();
+  }
+  try{
+    if(stream||study)await runPythonStream(args,batches(),{...hooks,count,caseSize,onBatch:processBatch,converged:study?.finished});
+    else{
+      const packet=pythonCases(d,parameters).next().value;
+      await processBatch(await runPython({...args,parameters:packet.parameters,inputs:data},hooks),0);
+    }
+    ensure(approved.next().done,'The approved Python plan changed.','STALE');
+    if(!study)return outputs;
+  }finally{
+    await Promise.allSettled([...sinks.values()].map(s=>s.close()));
+  }
 }
 
 async function studyResults(d,bound,parameters,environment,ctx,diagnostics,spec){
   const {signal,limits,progress}=ctx;
   const {planStudy,summarizeStudy}=await import('./science-study.mjs');
   const plan=planStudy(d,spec,{parameters,signal,maxBytes:limits.bufferBytes});
+  const {studyJournal}=await import('./science-checkpoint.mjs');
+  const journal=studyJournal(plan,d,bound,environment,spec,ctx);
+  const remaining=journal?.remaining??plan;
+  if(journal)ctx.checkpoint?.(journal.id);
   // Reduce each case before starting the next. Dropping the reader on any
   // validation error closes the writer and aborts the sequence at that case.
   async function* cases(){
     if(d.engine==='transform'){
-      for(const item of plan.cases){
+      // Reuse the same verified Blob chunks for every case. Do not populate
+      // the persistent page cache with disposable single-case outputs.
+      const context={...ctx,decoded:new Map()};
+      for(const item of remaining.cases){
         signal.throwIfAborted();ctx.guard();
-        yield {id:item.id,outputs:await transform(d,bound,item.parameters,ctx)};
+        yield {id:item.id,outputs:await transform(d,bound,item.parameters,context)};
       }
       return;
     }
     const {readable,writable}=new TransformStream();
     const writer=writable.getWriter(),reader=readable.getReader();
     const publish=item=>new Promise((accept,reject)=>writer.write({item,accept,reject}).catch(reject));
-    const run=python(d,bound,parameters,environment,ctx,diagnostics,plan,publish)
+    const run=python(d,bound,parameters,environment,ctx,diagnostics,remaining,publish)
       .then(()=>writer.close(),error=>writer.abort(error));
     let pending;
     try{
@@ -236,12 +249,12 @@ async function studyResults(d,bound,parameters,environment,ctx,diagnostics,spec)
       await run.catch(()=>{});
     }
   }
-  const {table,best,feasible}=await summarizeStudy(plan,cases(),{signal,
+  const {table,best,feasible,statistics}=await summarizeStudy(plan,cases(),{signal,journal,
     progress:f=>{if(d.engine==='transform')progress(.1+.75*f,'Evaluating study cases')}});
   signal.throwIfAborted();ctx.guard();
-  if(d.checks.length)diagnostics.warnings.push('Single-run validation checks do not apply to a study summary.');
-  const study=await freezeDataset(table,{signal,maxBytes:Math.min(limits.bufferBytes,limits.outputBytes)});
-  return {study,best,feasible};
+  if(d.checks.length||d.library?.tests.length||d.rules?.length)diagnostics.warnings.push('Single-run validation checks do not apply to a study summary.');
+  const study=await freezeDataset(table,{signal,store:ctx.store,maxBytes:Math.min(limits.bufferBytes,limits.outputBytes)});
+  return {study,best,feasible,statistics};
 }
 
 export async function computeAnalysis(model,d,context){
@@ -256,7 +269,15 @@ export async function computeAnalysis(model,d,context){
   if(replay)ensure(environment.digest===replay.environment.digest,'This saved run requires a different runtime. Its results remain available.','ENVIRONMENT');
   progress(.01,'Resolving scientific inputs');
   const {inputs,files,bound}=await resolveInputs(model,d,context,replay);
+  if(d.engine==='transform'&&context.limits.memoryMiB){
+    const {nativeEstimate}=await import('./science-estimate.mjs');
+    const estimate=nativeEstimate(Object.values(bound),context.limits);
+    ensure(estimate.peakBytes<=estimate.limitBytes,
+      'Expanded transform inputs and outputs need approximately '+Math.ceil(estimate.peakBytes/1048576)+' MiB. Reduce columns or raise the memory budget.','MEMORY');
+  }
   const diagnostics={log:'',warnings:[]};
+  const dependency=context.dependency;
+  if(dependency?.message&&dependency.policy==='warn')diagnostics.warnings.push(dependency.message);
   const results=spec?await studyResults(d,bound,parameters,environment,context,diagnostics,spec):
     d.engine==='transform'?await transform(d,bound,parameters,context):
     await python(d,bound,parameters,environment,context,diagnostics);
@@ -267,10 +288,12 @@ export async function computeAnalysis(model,d,context){
     return {id:o.id,digest:file.sha256};
   });
   progress(.94,'Checking output requirements');
-  const checks=spec?[]:await checksFor(d,outputs,files,signal);
+  const checks=spec?[]:await checksFor(d,outputs,files,signal,parameters,model.files,context.limits.bufferBytes);
   const run=snapshot({id:'run-'+newId(),analysis:d.id,definition:d,key:calculationKey(d),environment,
     created:Date.now(),inputs,outputs,parameters,checks,...diagnostics,elapsedMs:Math.round(performance.now()-start),
+    ...(dependency?.failedDependencies.length&&{failedDependencies:dependency.failedDependencies}),
     ...(spec&&{study:spec,best:results.best,feasible:results.feasible}),
+    ...(results.statistics&&spec&&{statistics:results.statistics}),
     seed:d.seed,sourceRevision:revision,...(replay&&{replayOf:replay.id})});
   run.digest=scienceDigest(run);
   return {run,files};
@@ -282,11 +305,15 @@ export async function evaluateChain(model,id,ctx){
   const prior=ctx.replay?new Map():currentRuns(model,ctx.keys,id);
   const pending=ctx.replay?[ctx.replay.definition]:orderedDefinitions(model,id).filter(d=>d.id===id||!prior.has(d.id));
   const results=[],current=new Map(prior);
+  const reviews=await reviewCurrent(model,current,ctx.signal,ctx.keys);
   for(const [index,d] of pending.entries()){
     ctx.guard();
-    const stage=await computeAnalysis(model,d,{...ctx,current,overrides:d.id===id?ctx.overrides:undefined,study:d.id===id?ctx.study:undefined,
+    const dependency=inputAssessment(d,reviews,ctx.keys);
+    ensure(!dependency.blocked,dependency.message+' Review the evidence or change the downstream policy.','UPSTREAM_VALIDATION');
+    const stage=await computeAnalysis(model,d,{...ctx,current,dependency,overrides:d.id===id?ctx.overrides:undefined,study:d.id===id?ctx.study:undefined,
       progress:(f,label)=>ctx.progress((index+f)/pending.length,d.name+' · '+label)});
     results.push(stage);current.set(d.id,stage.run);model=withRun(model,stage);
+    reviews.set(d.id,await assessment(d,stage.run,model.files,reviews,ctx.signal,ctx.keys));
   }
   return {results,model,run:results.at(-1).run};
 }

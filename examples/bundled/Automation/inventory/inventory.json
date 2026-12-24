@@ -21,7 +21,7 @@
       "ui": 0
     },
     "workflow": {
-      "direct": 53,
+      "direct": 63,
       "partial": 0,
       "gap": 0,
       "ui": 2
@@ -2439,6 +2439,197 @@
     },
     {
       "group": "workflow",
+      "key": "linkedAnalysis",
+      "label": "Publish quantity",
+      "parent": "science",
+      "module": "science-results",
+      "fixture": "tests/science-live.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_run",
+        "of_publish"
+      ],
+      "scripts": [],
+      "scope": "Trace live dependencies and freeze selected results.",
+      "check": "Use a fresh measurement to change 11 to 37, detach and verify that a later measurement of 91 leaves the channel at 37.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceRecovery",
+      "label": "Resume study",
+      "parent": "science",
+      "module": "science-resources",
+      "fixture": "tests/science-resources.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_job"
+      ],
+      "scripts": [],
+      "scope": "Estimate memory, inspect cache and resume an interrupted study.",
+      "check": "Cancel after the second case, resume using the checkpoint and compare with the uninterrupted result.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceStudies",
+      "label": "Study method",
+      "parent": "science",
+      "module": "science-study-editor",
+      "fixture": "tests/science-study-editor.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_wait",
+        "of_results"
+      ],
+      "scripts": [],
+      "scope": "Set up objectives, constraints and design variables.",
+      "check": "Choose a threshold with the guided editor. Verify the optimum and feasible Pareto set through MCP.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "sciencePlanning",
+      "label": "Preview plan",
+      "parent": "science",
+      "module": "science-plan-editor",
+      "fixture": "tests/science-plan.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_history"
+      ],
+      "scripts": [],
+      "scope": "Stage targeted edits and inspect memory, dependencies, failures and affected outputs before applying.",
+      "check": "Invalidate a preview by editing over MCP. Verify refusal and acceptance of an atomic batch.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceComparison",
+      "label": "Calculate differences",
+      "parent": "science",
+      "module": "science-results",
+      "fixture": "tests/science-plan.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom"
+      ],
+      "scripts": [],
+      "scope": "Summarize typed outputs and compare retained records.",
+      "check": "Check the sample count and paired difference. Reject incompatible inputs.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "sciencePackages",
+      "label": "Review package",
+      "parent": "science",
+      "module": "science-package-editor",
+      "fixture": "tests/science-package-editor.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_wait"
+      ],
+      "scripts": [],
+      "scope": "Author and preview a locked library. Run by named example or test, retain history and reuse a template.",
+      "check": "Export a multi-file Python definition with references and checks. Verify the mean, historical run, tamper rejection and passive reopen.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceEvidence",
+      "label": "Verify saved outputs",
+      "parent": "science",
+      "module": "science-evidence-editor",
+      "fixture": "tests/science-evidence-editor.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom"
+      ],
+      "scripts": [],
+      "scope": "Review quality coverage, tolerances and checks against immutable reference data.",
+      "check": "Change a tolerance, recheck without running the calculation, and export the assessment.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceEditor",
+      "label": "Run through cell",
+      "parent": "science",
+      "module": "science-code-editor",
+      "fixture": "tests/science-code-editor.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_results",
+        "of_windows"
+      ],
+      "scripts": [],
+      "scope": "Inspect source, step through an approved local trace and review array slices.",
+      "check": "Compare edits, choose a prefix, inspect a breakpoint and jump to an error. Leave the underlying calculation unchanged.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceExchange",
+      "label": "Preview disclosure",
+      "parent": "science",
+      "module": "science-exchange-panel",
+      "fixture": "tests/science-exchange.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Review coordinate sharing and exchange typed scientific datasets.",
+      "check": "Verify redaction, download reviewed files, preview and commit a local upload, then compare the measurements.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
+      "key": "scienceFigures",
+      "label": "Add linked plot",
+      "parent": "science",
+      "module": "science-figure-editor",
+      "fixture": "tests/science-figures.browser.mjs",
+      "status": "direct",
+      "browser": [
+        "of_custom",
+        "of_transfer"
+      ],
+      "scripts": [],
+      "scope": "Plot linked slices of arrays and export a publication figure.",
+      "check": "Select a sample, link a second plot, inspect the saved style and verify SVG and PNG exports.",
+      "paths": [
+        "Analysis / Create & inspect"
+      ]
+    },
+    {
+      "group": "workflow",
       "key": "scienceConsent",
       "label": "Allow this run",
       "parent": "science",
@@ -4110,6 +4301,7 @@
       "rf-operations-worker.mjs",
       "rf-spectrum-worker.mjs",
       "rf-study-worker.mjs",
+      "science-file-worker.mjs",
       "science-python-worker.mjs",
       "validation-worker.mjs",
       "vehicle-systems-worker.mjs"
@@ -4507,37 +4699,151 @@
         "Save settings",
         "Stop"
       ],
+      "science-code-editor": [
+        "Clear trace",
+        "Compare results",
+        "Compare source",
+        "Debug",
+        "Focus code",
+        "Insert cell",
+        "Last event",
+        "Line ",
+        "Next breakpoint",
+        "Next step",
+        "Previous step",
+        "Run through cell",
+        "See dependencies",
+        "Suggest",
+        "Toggle breakpoint"
+      ],
       "science-consent": [],
+      "science-dependencies": [
+        "Freeze copy",
+        "Next",
+        "Open definition",
+        "Previous"
+      ],
       "science-editor": [
         "Apply bindings",
         "Bind input",
         "Build controls",
         "Cancel calculation",
+        "Clear study",
+        "Discard draft",
+        "Estimate run",
         "Estimate study",
+        "Export template",
         "Fit example",
         "Keep as copy",
         "New",
+        "Package example",
         "Reload latest",
         "Remove",
         "Remove template",
-        "Review definition",
+        "Reset binding text",
+        "Reset parameter text",
         "Save",
         "Save & run",
         "Save & run study",
         "Save template",
+        "Start grid",
         "Use as new analysis",
+        "Use automatic limits",
         "Validate"
+      ],
+      "science-evidence-editor": [
+        "Add rule",
+        "Browse controls",
+        "Edit checks",
+        "Edit rules JSON",
+        "Export verification",
+        "Preview checks",
+        "Remove rule",
+        "Use rule controls",
+        "Verify saved outputs"
+      ],
+      "science-exchange-panel": [
+        "Cancel transfer",
+        "Import dataset",
+        "Preview disclosure",
+        "Preview file",
+        "Save reviewed file"
+      ],
+      "science-figure-editor": [
+        "Add linked plot",
+        "Clear selection",
+        "Close plot",
+        "Forget saved style",
+        "Next slice",
+        "Open plot ",
+        "Play slices",
+        "Previous slice",
+        "Save ",
+        "Save style"
+      ],
+      "science-package-editor": [
+        "Add ",
+        "Apply template",
+        "Create package",
+        "Edit package",
+        "Export package",
+        "Move ",
+        "Remove ",
+        "Remove package",
+        "Replay run",
+        "Review definition",
+        "Review package",
+        "Run ",
+        "Use current parameters",
+        "Use dashboard settings",
+        "Use numerical checks",
+        "View result"
+      ],
+      "science-plan-editor": [
+        "Add to batch",
+        "Clear batch",
+        "Commit ",
+        "Preview batch",
+        "Preview edit",
+        "Preview plan",
+        "Reload property"
+      ],
+      "science-resources": [
+        "Clear local cache",
+        "Delete checkpoint",
+        "Estimate run",
+        "Estimate saved study",
+        "Refresh storage",
+        "Resume study",
+        "Run with reuse",
+        "View saved result"
       ],
       "science-results": [
         "Charts, maps & exports",
+        "Close details",
+        "Compare",
         "Compare runs",
         "Dashboard",
         "Inspect source",
         "Publish quantity",
+        "Reclaim unused data",
         "Replay saved inputs",
         "Reset",
         "Save defaults",
+        "Scientific plots",
+        "Summary",
         "Table"
+      ],
+      "science-study-editor": [
+        "Add constraint",
+        "Add objective",
+        "Add variable",
+        "Design study",
+        "Edit study JSON",
+        "Remove ",
+        "Remove variable",
+        "Reset solver settings",
+        "Use "
       ],
       "script-editor": [
         "Add example",

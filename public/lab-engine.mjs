@@ -9,6 +9,7 @@ import {coverageMembers} from './definitions.mjs';
 import {accessBoundaries,accessSpec} from './access-boundaries.mjs';
 import {captureRun,revisionKey} from './run-manifest.mjs';
 import {specialistInputs,checkSpecialists} from './specialist-state.mjs';
+import {bindScienceLinks,guardScienceInputs} from './science-links.mjs';
 
 import {geometryFrames,vectorChoices,markerQuantities,pathQuantities,markerInputs,readoutSources,readoutUnits,checkTrendUnits,equipmentParent,supportsGeometryEffect,guideRotationEffect} from './workspace-view.mjs';
 import {conversionFactor as graphicsFactor} from './unit-catalog.mjs';
@@ -51,7 +52,7 @@ export function bindAttitudeInputs(project,graph,objects=graph?.objects){
     const nodes=[],constraints={},units={};
     for(const id of ids){
       const node=objects.get(id);
-      if(!node||node.live||node.specialist||node.sampleSource||node.linkReader)
+      if(!node||node.live||node.specialist||node.scienceLink||node.sampleSource||node.linkReader)
         throw Error('Pointing input '+id+' requires an external result. Use a recorded series or independent calculation.');
       if(usesBus(node))
         throw Error('Attitude feedback through '+node.name+'. Select a source independent of bus pointing.');
@@ -368,6 +369,11 @@ export function buildGraph(project) {
       // are derived from params.csv and must not be stored twice.
       if(n.op){
         const {name,samples,...calculation}=n;
+        if(n.scienceLink){
+          // Review receipts affect authorization, never the sampled values.
+          const {review,failedDependencies,...binding}=n.scienceLink;
+          calculation.scienceLink=binding;
+        }
         return calculation;
       }
       return n.record??n.point??n;
@@ -375,6 +381,7 @@ export function buildGraph(project) {
   }
   const graph={lab,items,objects,inputs,users,walk,signature,unit,endpointLimits:project.workspace?.constraints??{}};
   if(lab.nodes.some(n=>n.specialist))checkSpecialists(project,graph);
+  if(lab.nodes.some(n=>Object.hasOwn(n,'scienceLink')))bindScienceLinks(project,graph);
   return graph;
 }
 
@@ -446,6 +453,7 @@ export function newEngine(library,astronomy,limit=36*1024*1024) {
     if (!Number.isSafeInteger(time)||time<start||time>end) throw new Error('Select a time inside the scenario.');
     const item=items.get(request.id);
     if (!item) throw new Error('Unknown workbench item '+request.id+'.');
+    guardScienceInputs(graph,request);
     const contextFrame=dependency=>{
       if(dependency.op!=='measurements'&&!dependency.origin&&!dependency.external)return;
       const value=dependency.external?.frame??dependency.params?.frame??

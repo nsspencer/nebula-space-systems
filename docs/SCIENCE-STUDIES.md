@@ -1,50 +1,43 @@
-# Parameter studies with Custom Analysis
+# Scientific investigations in Studio
 
-Use a study when a calculation returns one numeric score per case. In Studio open **Custom Analysis → Definition → Trade & uncertainty studies**. Declare the parameters and output columns on the definition. Enter the study specification, then choose **Save & run study**. For an agent, pass the same specification as `study` to `of_custom` in run mode. Define fixed values in the analysis before starting the study.
+Open Custom analysis, select a definition, then expand Trade & uncertainty studies. The guided fields and the editable study specification describe the same operation. Select Estimate study before running. Save & run study evaluates the design. Save alone preserves the design in the project. The Execution tab estimates memory, reuses saved results and manages resumable checkpoints.
 
-For example, suppose a sampling analysis returns an error in metres on `score.bias`, an equipment power level in watts on `budget.power` and a temperature in kelvin on `budget.temperature`. The following plan searches six designs. The first axis varies slowest.
+For MCP, start with `of_custom` mode `graph`, then `estimate` or `validate` with `id` and `study`. For a stored design use `useDefaultStudy:true`. Call `run`, wait with `of_wait`, inspect `of_results` and preview `retain`. Only commit the selected run against the same scenario revision. The study table records the parameter values, metrics and constraint results. `inspect` by run ID exposes saved settings and diagnostics.
+
+## Reusable scoring
+
+The primary objective chooses a direction and a numeric column, a statistic or a v2 workflow expression. Constraints support inclusive bounds on the same quantities. A feasible row needs valid values for every requested metric. The first feasible best row wins ties. One example minimizes a residual using a named workflow function and imposes a peak power limit.
 
 ```json
 {
-  "mode": "grid",
-  "variables": [
-    {"id": "gain", "values": [0, 2]},
-    {"id": "step", "min": 1, "max": 5, "steps": 3}
-  ],
-  "objective": {"output": "score", "column": "bias", "direction": "min"},
-  "constraints": [
-    {"output": "budget", "column": "power", "max": 6},
-    {"output": "budget", "column": "temperature", "min": 250, "max": 315}
-  ]
+  "mode": "pattern",
+  "count": 80,
+  "variables": [{"id":"gain","min":0.5,"max":2}],
+  "solver": {"xtol":0.00001},
+  "functions": {"cost":{"params":["x"],"formula":"x*x"}},
+  "objective": {
+    "direction": "min",
+    "unit": "m2",
+    "expression":{"$call":"cost","args":[{"$ref":"outputs.error.residual"}]}
+  },
+  "constraints": [{"output":"trace","column":"watts","statistic":"max","max":25}]
 }
 ```
 
-## Sampling and interpretation
+`parameters.gain` gives the proposed case value. `outputs.error.residual` reads a one-row numeric output. `series.trace.watts` and `quality.trace.watts` expose arrays with nulls for unavailable measurements and separate quality flags. These use the workflow expression language with no side effects. Users must choose correct dimensions for custom expressions. Unit metadata on input columns and output values is checked, but algebraic dimensional inference is not performed for custom expressions.
 
-- A grid includes both endpoints. Integer spacing must be integral. For categorical choices, booleans, options or uneven spacing, provide a list of distinct typed values. Every choice and bound must be legal for its declared parameter.
-- For Monte Carlo sampling, set `"mode": "monteCarlo"`, specify `count` and optionally an unsigned 32-bit `seed`, and remove the grid `steps`. Each parameter is drawn independently. Numeric ranges are uniform, integer ranges include both endpoints and explicit choices have equal probability. Repetition is expected. The plan uses Mulberry32, a 53-bit fraction for real values and rejection sampling for bounded integers. Each traversal restarts the sampler from the study seed, which defaults to the analysis seed. A script's own random behavior depends on its runtime and seed.
-- The objective and each constraint must name a numeric field in an output containing exactly one row. Reduce longer histories in the calculation first. Bounds use the declared units and include equality. A missing or excluded score or constraint makes that case ineligible. Zero remains valid. The report retains the quality flags.
-- The optimum is the lowest or highest feasible score among the evaluated cases. Exact ties go to the earliest case. An empty feasible set yields `best: null`. A finite sample cannot certify a continuous optimum or a probability of mission success.
-- The result is a native typed table with `case`, each `param_<id>`, `objective`, numbered `constraint1` fields, `feasible` and `optimum`. Use the standard table, charts and export controls. A full [portable project](../PORTABLE-PROJECTS.md) keeps the study and input snapshots for replay.
+For parameter estimation use the following objective on an aligned, five-sample series in metres.
 
-## Lower-level API
-
-```js
-import {planStudy, summarizeStudy} from './science-study.mjs';
-const plan = planStudy(definition, specification, {signal, maxBytes});
-const result = await summarizeStudy(plan, cases(), {signal});
-async function* cases() {
-  for (const {id, parameters} of plan.cases) {
-    const outputs = await evaluateApprovedCase(parameters, signal);
-    yield {id, outputs};
-  }
-}
+```json
+{"direction":"min","output":"position","column":"east","statistic":"rmse","reference":[-1,1,3,5,7],"weights":[3,2,1,2,3]}
 ```
 
-Here `evaluateApprovedCase` denotes the caller's authorized evaluator. Studio handles authorization, execution limits and persistence. The planner and reducer have no execution or approval capability of their own. The plan summary records the parameters, axes, count, seed, numerical definition key, result size estimate and plan digest.
+Time alignment and unit conversion must be done before fitting. All reference arrays must have exactly one number per output sample. Zero weights exclude a sample. Invalid values make the score unavailable unless `missing` is explicitly set to `skip`. RMSE and MAE divide weighted errors by total valid weight. Maximum absolute error is unweighted.
 
-The reducer accepts an iterable or async iterable of ordered case IDs and output dictionaries. Each referenced port may be a verified dataset snapshot, a scalar, a one-element array, or a one-row `{rows, quality}` value. Alternatively pass `{id, run, files}` for saved cases. This form checks the run digest, calculation key, parameter values and common bindings, environment and seed. The reducer rejects missing, duplicate, reordered or stale cases.
+## Interpretation
 
-The Cartesian product is lazy. The reducer retains the full summary table and one case's metric data at a time. The default working estimate is limited to 32 MiB in the standalone planner. Studio supplies a device-dependent `maxBytes`. The runtime, input and result budgets are separate. Estimates do not guarantee an exact browser heap size. Abort the signal to stop planning or reduction. A cancellation discards partial output.
+Use `additionalObjectives` to mark the nondominated feasible rows in the evaluated set. The adaptive optimizers search for the primary objective. Run a space-filling design to explore tradeoffs. The nondominated rows from a finite search cannot establish the full continuous Pareto front.
 
-Run `node --test tests/science-study.test.mjs tests/science-execution.study.test.mjs` to exercise seed replay, constrained optimization, invalid inputs, cancellation, typed output, historical replay and execution admission.
+`diagnostics:true` enables the same descriptive statistics on legacy grids and Monte Carlo studies. Sample standard deviation, linearly interpolated quantiles, Pearson correlation and valid counts describe the actual evaluation set. Treat them as uncertainty estimates only under a justified sampling model. Missing values can bias these results. Independent uniform ranges and discrete equiprobable choices are built in. Transform the input variables when the intended distribution differs.
+
+See [sampling](SCIENCE-SAMPLING.md), [optimization](SCIENCE-OPTIMIZE.md), [memory and Python grouping](SCIENCE-COMPUTE.md), [data](SCIENCE-DATA.md) and [dependencies](SCIENCE-GRAPH.md). Case generation, interpretation and validation run in the browser. Adaptive searches choose the next point from verified scores and require sequential feedback. Each independent Python case starts a fresh interpreter unless the user explicitly chooses vector grouping for a nonadaptive batch design.

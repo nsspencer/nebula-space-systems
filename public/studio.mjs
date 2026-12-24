@@ -273,6 +273,11 @@ export function createStudio(api) {
     revealViewer:()=>desk.docs.revealViewer(),
     tabs:args=>desk.docs.windows(args),
     tools:()=>desk.ctx.openTools(),
+    async showEditor(target,guard){
+      const {openScience}=await import('./science-editor.mjs');
+      guard();
+      return openScience(desk.ctx,target);
+    },
     snapshot:()=>missionOpen()?snapshot():null,
     checkView(){
       if(editing?.isConnected||busy||pending||document.querySelector('dialog[open]:not(#of-pair)'))

@@ -575,6 +575,10 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
   function prepare(id) {
     if(prepared.has(id)) return prepared.get(id);
     const specialist=all.get(id);
+    if(specialist?.scienceLink){
+      check(specialist.guardScience,'Rebuild the scientific link before sampling '+id+'.');
+      specialist.guardScience(all,override);
+    }
     if(specialist?.specialist){
       check(specialist.guardSpecialist,'Rebuild the study graph before sampling '+id+'.');
       specialist.guardSpecialist(all,override);

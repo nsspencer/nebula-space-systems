@@ -161,6 +161,36 @@ flow('customAnalysis','science','science-editor','Fit example','science-studio',
 flow('retainedAnalysis','science','science-results','Inspect source','science-studio','direct',
   'of_custom of_results of_design of_publish of_portable','','Review saved source and evidence, graph typed results and capture an output as a Workbench quantity.',
   'Open the retained percentile vector after disconnect. Compare with the independent notebook result and verify exact masks, frames and valid zero after publication.');
+flow('linkedAnalysis','science','science-results','Publish quantity','science-live','direct',
+  'of_custom of_run of_publish','','Trace live dependencies and freeze selected results.',
+  'Use a fresh measurement to change 11 to 37, detach and verify that a later measurement of 91 leaves the channel at 37.');
+flow('scienceRecovery','science','science-resources','Resume study','science-resources','direct',
+  'of_custom of_job','','Estimate memory, inspect cache and resume an interrupted study.',
+  'Cancel after the second case, resume using the checkpoint and compare with the uninterrupted result.');
+flow('scienceStudies','science','science-study-editor','Study method','science-study-editor','direct',
+  'of_custom of_wait of_results','','Set up objectives, constraints and design variables.',
+  'Choose a threshold with the guided editor. Verify the optimum and feasible Pareto set through MCP.');
+flow('sciencePlanning','science','science-plan-editor','Preview plan','science-plan','direct',
+  'of_custom of_history','','Stage targeted edits and inspect memory, dependencies, failures and affected outputs before applying.',
+  'Invalidate a preview by editing over MCP. Verify refusal and acceptance of an atomic batch.');
+flow('scienceComparison','science','science-results','Calculate differences','science-plan','direct',
+  'of_custom','','Summarize typed outputs and compare retained records.',
+  'Check the sample count and paired difference. Reject incompatible inputs.');
+flow('sciencePackages','science','science-package-editor','Review package','science-package-editor','direct',
+  'of_custom of_wait','','Author and preview a locked library. Run by named example or test, retain history and reuse a template.',
+  'Export a multi-file Python definition with references and checks. Verify the mean, historical run, tamper rejection and passive reopen.');
+flow('scienceEvidence','science','science-evidence-editor','Verify saved outputs','science-evidence-editor','direct',
+  'of_custom','','Review quality coverage, tolerances and checks against immutable reference data.',
+  'Change a tolerance, recheck without running the calculation, and export the assessment.');
+flow('scienceEditor','science','science-code-editor','Run through cell','science-code-editor','direct',
+  'of_custom of_results of_windows','','Inspect source, step through an approved local trace and review array slices.',
+  'Compare edits, choose a prefix, inspect a breakpoint and jump to an error. Leave the underlying calculation unchanged.');
+flow('scienceExchange','science','science-exchange-panel','Preview disclosure','science-exchange','direct',
+  'of_custom of_transfer','','Review coordinate sharing and exchange typed scientific datasets.',
+  'Verify redaction, download reviewed files, preview and commit a local upload, then compare the measurements.');
+flow('scienceFigures','science','science-figure-editor','Add linked plot','science-figures','direct',
+  'of_custom of_transfer','','Plot linked slices of arrays and export a publication figure.',
+  'Select a sample, link a second plot, inspect the saved style and verify SVG and PNG exports.');
 flow('scienceConsent','science','science-consent','Allow this run','science-studio','ui',
   'of_custom','','The operator reviews the exact Python execution. A tool can request a run and cannot grant approval.',
   'Decline the first request and verify no runtime download. Review a new request, then verify replay and recovery never restore permission.');
@@ -224,7 +254,9 @@ const layoutSources=['studio-actions','studio','studio-properties','studio-brows
   'studio-manager','studio-documents','studio-inspect','studio-timeline','studio-workspace','studio-registry','studio-guide','script-editor',
   'studio-study','studio-spatial','calculation-library','studio-data-tools','studio-catalog','rf-equipment-editor',
   'studio-library','portable-dialog','studio-devices','studio-chains','mission','coverage-editor','lab-trade-panel',
-  'panel-layout','automation-panel','science-editor','science-results','science-consent'];
+  'panel-layout','automation-panel','science-editor','science-results','science-consent','science-dependencies','science-resources',
+  'science-plan-editor','science-study-editor','science-package-editor','science-evidence-editor','science-code-editor',
+  'science-figure-editor','science-exchange-panel'];
 const sorted=items=>[...items].sort();
 function buttons(module){
   // Dynamic labels are deliberately outside the count.

@@ -111,6 +111,15 @@ export function bindLive({host,mode,follow,review,signal}){
     }
   }
   return {mode,follow:active,read,refresh,windows,chart:id=>charts.get(id)?.(),
+    async showEditor(target,guard){
+      const ready=()=>{
+        guard();signal.throwIfAborted();
+        if(!active()||!host.showEditor)throw failure('VIEW_CONTROL','Enable Follow in a live Studio session to open the editor.');
+        host.checkView();
+      };
+      ready();
+      await host.showEditor(target,ready);
+    },
     subscribe:listener=>host.subscribe(listener),
     async apply(next,{previous,guard,signal,workspace,selected,view,history,report}){
       const current=host.snapshot(),replace=current&&current.id!==next.id;

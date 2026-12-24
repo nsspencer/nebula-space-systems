@@ -17,14 +17,16 @@ const versionActions={
 export function artifactTools(){
   return structuredClone([
     tool('of_portable','read','Save immutable full Studio versions in this session only. Use versions to list. With write and revision, save the current project, copy to save and activate a new project, importVersion from a project upload, reopen a version as a fresh project or removeVersion. Use exportVersion with export for .ofstudio.json. For OFP1 pack with run and export. Both downloads default to orbit-only. Use private:true for full data and checkpoint:true with pack to include a current study. For an OFP1 upload (write), inspect the index or page parts, verify the payload, then open with revision and inspected indexSha256. Set restoreCheckpoint:true with run to resume a packaged study. History lists OFP1 opens. Disconnect discards session versions.',{
-      action:choice('pack','inspect','parts','verify','open','history',...Object.keys(versionActions)),revision,transfer,
+      action:choice('pack','previewResults','inspect','parts','verify','open','history',...Object.keys(versionActions)),revision,transfer,
+      previewSha256:string('For pack with shared axes only. Review the most recent previewResults result in this session and provide its digest with the identical ordered selection.'),
       label:{type:'string',maxLength:100,description:'Studio version label for save or copy. Optional exact filter for versions.'},
       versionId:string('Immutable ID from versions. Required for reopen, removeVersion and exportVersion.'),
       scenarioName:{...string('Optional project name for copy. Default appends " copy".'),maxLength:120},
       private:{type:'boolean'},checkpoint:{type:'boolean'},restoreCheckpoint:{type:'boolean'},
       results:{type:'array',minItems:1,description:'Pack only these Custom Analysis outputs as independent datasets in a blank project. Shares values, field IDs, units, frames and times. Omits scripts, inputs and run metadata. Incompatible with private and checkpoint.',
         items:{type:'object',additionalProperties:false,required:['run','output'],
-          properties:{run:string('Saved analysis run ID.'),output:string('Output port ID from this run.')}}},
+          properties:{run:string('Saved analysis run ID.'),output:string('Output port ID from this run.'),
+            includeAxes:{type:'boolean',description:'Off by default. Shares all coordinate values, including text, locations and times even at masked data points. Use previewResults with run and export, review ranges, then pack with previewSha256.'}}}},
       indexSha256:string('Index digest from inspect. Required for open.'),
       expandedBytes:{type:'integer',minimum:0,description:'Optional expected expanded byte count from inspect.'},...pageFields
     },['action']),
@@ -102,6 +104,7 @@ async function runWorker(data,signal,progress){
 
 export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
   const templates=new Map(),history=[];
+  let reviewedCoordinates;
   const versions=new Map(),parents=new Map();
   let closed=false;
   function active(signal){
@@ -160,11 +163,28 @@ export function createArtifacts({check,transfers,checkpoint,restoreCheckpoint}){
       fields(a,['offset','count']);
       return page(history,a);
     }
-    if(a.action==='pack'){
-      fields(a,['revision','private','checkpoint','results']);
+    if(a.action==='pack'||a.action==='previewResults'){
+      const previewing=a.action==='previewResults';
+      fields(a,previewing?['revision','results']:['revision','private','checkpoint','results','previewSha256']);
       check('run');check('export');
-      requireArgument(a.results===undefined||Array.isArray(a.results)&&a.results.length&&!a.private&&!a.checkpoint,
+      requireArgument(!previewing&&a.results===undefined||Array.isArray(a.results)&&a.results.length&&!a.private&&!a.checkpoint,
         'results','Select outputs for results-only packing. Leave private and checkpoint off.');
+      const coordinates=a.results?.some(item=>item?.includeAxes);
+      requireArgument(coordinates||a.previewSha256===undefined,'previewSha256','Remove the digest when omitting coordinate axes.');
+      if(previewing||coordinates){
+        const {previewResults,portableBudget}=await import('./portable-project.mjs');
+        const {deviceBudget}=await import('./compute-queue.mjs');
+        const {getCompute}=await import('./compute-settings.mjs');
+        active(signal);
+        const preview=previewResults(source,a.results,{signal,...portableBudget(deviceBudget(getCompute()).memoryMiB)});
+        if(previewing){
+          reviewedCoordinates=preview.previewSha256;
+          return preview;
+        }
+        if(a.previewSha256!==preview.previewSha256||a.previewSha256!==reviewedCoordinates)
+          throw failure('PREVIEW_REQUIRED','Review this exact coordinate disclosure before packing.','previewSha256',
+            'Use previewResults on the same selection. Review all shared axes and pass its previewSha256 to pack.');
+      }
       requireArgument(!a.checkpoint||a.private,'checkpoint','Use private:true to include a study checkpoint.');
       const saved=a.checkpoint?await checkpoint(source):undefined;
       if(a.checkpoint&&(!saved||saved.stale))throw failure('NO_CHECKPOINT','No matching study checkpoint.','checkpoint',

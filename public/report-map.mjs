@@ -19,7 +19,13 @@ const schema={
   height:{...optional,description:'Optional height field with length units. Empty string means ground.'},
   label:{...optional,description:'Optional per-site label field.'},
   time:{...optional,description:'Optional UTC time field.'},
-  clock:{type:'boolean',description:'Show the sampled epoch nearest the Studio clock. Default false.'},
+  clock:{type:'boolean',description:'Follow the Studio clock. Off by default. Omit atMs to show all rows when off.'},
+  atMs:{type:'integer',minimum:-8640000000000000,maximum:8640000000000000,
+    description:'Inspect a fixed UTC instant in Unix milliseconds instead of following the clock.'},
+  interpolation:{type:'string',enum:['nearest','previous','linear'],
+    description:'Choose nearest (default, earlier on ties), hold the previous sample, or interpolate only matching unmasked stationary locations.'},
+  gapSeconds:{type:'number',exclusiveMinimum:0,
+    description:'Maximum distance to a sample for nearest or previous, or maximum bracket duration for linear. Omit for no gap limit.'},
   levelKm:{...number,description:'Only show this altitude in kilometers. Omit for all heights.'},
   title:name,unit:name,digits:{type:'integer',minimum:1,maximum:17},
   colors:{type:'array',minItems:5,maxItems:5,items:{type:'string',pattern:'^#[a-fA-F0-9]{6}$'}},
@@ -34,7 +40,8 @@ export function reportMapSchema(){
     properties:structuredClone(schema),additionalProperties:false,examples:[
       {latitude:'latitude',longitude:'longitude',value:'coverage',unit:'%',range:'fixed',minimum:0,maximum:100,
         colors:[...ramps.Estuary],title:'Coverage',globe:true},
-      {latitude:'phi',longitude:'lambda',value:'delta',range:'symmetric',colors:[...ramps.Diverging],shape:'points',clock:true,time:'time'}
+      {latitude:'phi',longitude:'lambda',value:'delta',range:'symmetric',colors:[...ramps.Diverging],shape:'points',clock:true,time:'time'},
+      {latitude:'lat',longitude:'lon',value:'winds',time:'utc',clock:true,interpolation:'linear',gapSeconds:3600}
     ]};
 }
 function check(ok,message,key=''){
@@ -52,7 +59,8 @@ function infer(columns,style){
   const longitude=style.longitude??find(['longitude','lon','lng'],c=>compatible(c,'deg'));
   const inferredHeight=find(['heightkm','height','altitude'],c=>compatible(c,'km'));
   const height=style.height??inferredHeight??'';
-  const time=style.time??find(['time','utc'],c=>c.type==='time')??'';
+  const clocks=columns.filter(c=>c.type==='time');
+  const time=style.time??find(['time','utc'],c=>c.type==='time')??(clocks.length===1?clocks[0].id:'');
   const value=style.value??columns.find(c=>c.type==='number'&&![latitude,longitude,height,inferredHeight].includes(c.id))?.id;
   return {latitude,longitude,height,time,value};
 }
@@ -80,6 +88,9 @@ export function resolveReportMap(columns,style={}){
   if(style.levelKm!=null)check(keys.height,'Choose a height field to select a level.','levelKm');
   if(keys.time)check(get('time')?.type==='time','Choose a UTC field to synchronize the map.','time');
   if(style.clock)check(keys.time,'Clock mode requires a UTC column.','clock');
+  if(style.atMs!=null)check(keys.time&&!style.clock,'Pin a UTC frame or follow the clock. Choose one time mode.','atMs');
+  if(style.interpolation!=null||style.gapSeconds!=null)
+    check(style.clock||style.atMs!=null,'Follow the clock or pin a UTC instant to sample a time series.','interpolation');
   if(style.label)check(lookup.has(style.label),'The selected label field is unavailable.','label');
   const value=get('value');
   check(value?.type==='number','Choose a numeric field for marker color.','value');
@@ -153,25 +164,60 @@ function worldCells(sites){
   }
   return cells;
 }
-function nearest(times,time){
-  if(!Number.isFinite(time))return times[0];
+function sampleTime(times,time,{interpolation='nearest',gapSeconds=Infinity}){
+  if(!times.length)return {};
+  if(!Number.isFinite(time))return {epoch:times[0]};
   let lo=0,hi=times.length;
   while(lo<hi){
     const mid=Math.floor((lo+hi)/2);
     if(times[mid]<time)lo=mid+1;else hi=mid;
   }
-  return !lo?times[0]:lo===times.length||time-times[lo-1]<=times[lo]-time?times[lo-1]:times[lo];
+  const before=times[lo-1],after=times[lo],limit=gapSeconds*1000;
+  if(time===after)return {epoch:after};
+  if(interpolation==='linear'){
+    if(before==null||after==null||after-before>limit)return {};
+    return {epoch:time,before,after,fraction:(time-before)/(after-before)};
+  }
+  const epoch=interpolation==='previous'?before:
+    before==null||time-before>after-time?after:before;
+  return epoch!=null&&Math.abs(time-epoch)<=limit?{epoch}:{};
 }
 
-const projection=s=>JSON.stringify([s.latitude,s.longitude,s.height,s.value,s.label,s.unit,s.time,s.clock,s.levelKm]);
+// A row can be on either side of a page boundary and in a different order in
+// every frame. Only pair stationary locations, never the nearest moving point.
+function alignFrames(left,right){
+  const pairs=new Map();
+  for(const [side,frame] of [left,right].entries())for(const site of frame){
+    const key=site.latitude+','+site.longitude+','+site.heightKm;
+    let pair=pairs.get(key);
+    if(!pair)pairs.set(key,pair={});
+    if(pair[side])pair.ambiguous=true;
+    else pair[side]=site;
+  }
+  return [...pairs.values()];
+}
+function blendFrame(pairs,{epoch,fraction}){
+  return pairs.map(pair=>{
+    const a=pair[0],b=pair[1],base=a??b;
+    const site={...base,time:epoch,sourceTime:base.time};
+    if(a&&b){site.nextOffset=b.offset;site.nextTime=b.time}
+    if(pair.ambiguous||!a||!b||a.quality||b.quality){
+      site.value=null;
+      site.quality=a?.quality==='excluded'||b?.quality==='excluded'?'excluded':'missing';
+    }else site.value=a.value*(1-fraction)+b.value*fraction;
+    return site;
+  });
+}
+const timed=s=>s.clock||s.atMs!=null;
+const projection=s=>JSON.stringify([s.latitude,s.longitude,s.height,s.value,s.label,s.unit,s.time,timed(s),s.levelKm]);
 export function reportMapData(columns,style){
   const settings=resolveReportMap(columns,style);
-  const {latitude,longitude,height,label,time,value,unit,levelKm,clock}=settings;
+  const {latitude,longitude,height,label,time,value,unit,levelKm}=settings,temporal=timed(settings);
   const units=new Map(columns.map(c=>[c.id,c.unit]));
   const factor=(id,to)=>units.get(id)===to?1:conversionFactor(units.get(id),to);
   const y=factor(latitude,'deg'),x=factor(longitude,'deg'),z=height?factor(height,'km'):1,k=factor(value,unit);
   const sites=[],frames=new Map(),levels=new Set();
-  let input=0,invalid=0,other=0,epochs,scale;
+  let input=0,invalid=0,other=0,epochs,scale,aligned;
   function append({rows,quality,offset=input}){
     check(offset===input,'Map data changed while loading. Reopen the frozen result.');
     for(let i=0;i<rows.length;i++){
@@ -180,7 +226,7 @@ export function reportMapData(columns,style){
       const lat=number(latitude,y),lon=number(longitude,x),heightKm=height?number(height,z):0;
       const epoch=time?number(time,1):NaN;
       if(!Number.isFinite(lat)||Math.abs(lat)>90+1e-9||!Number.isFinite(lon)||lon< -180-1e-9||lon>360+1e-9||
-        !Number.isFinite(heightKm)||clock&&!Number.isFinite(epoch)){invalid++;continue;}
+        !Number.isFinite(heightKm)||temporal&&!Number.isFinite(epoch)){invalid++;continue;}
       if(height)levels.add(heightKm);
       if(levelKm!=null&&Math.abs(heightKm-levelKm)>1e-9){other++;continue;}
       const raw=number(value,k);
@@ -191,19 +237,35 @@ export function reportMapData(columns,style){
       if(label&&row[label]!=null)site.label=String(row[label]);
       if(Number.isFinite(epoch))site.time=epoch;
       sites.push(site);
-      if(clock){
+      if(temporal){
         if(!frames.has(epoch))frames.set(epoch,[]);
         frames.get(epoch).push(site);
       }
     }
-    epochs=scale=null;
+    epochs=scale=aligned=null;
+  }
+  const times=()=>epochs??=[...frames.keys()].sort((a,b)=>a-b);
+  const sample=t=>temporal?sampleTime(times(),settings.atMs??t,settings):{};
+  function stepAt(t,direction){
+    const list=times();
+    let lo=0,hi=list.length;
+    while(lo<hi){
+      const mid=Math.floor((lo+hi)/2);
+      if(list[mid]<t||direction>0&&list[mid]===t)lo=mid+1;else hi=mid;
+    }
+    return list[direction>0?lo:lo-1];
   }
   function frame(t){
-    const epoch=clock?nearest(epochs??=[...frames.keys()].sort((a,b)=>a-b),t):undefined;
-    const current=clock?frames.get(epoch)??[]:sites;
+    const timing=sample(t),{epoch,before,after}=timing;
+    let current=temporal?frames.get(epoch)??[]:sites;
+    if(before!=null){
+      if(aligned?.before!==before||aligned?.after!==after)
+        aligned={before,after,pairs:alignFrames(frames.get(before),frames.get(after))};
+      current=blendFrame(aligned.pairs,timing);
+    }
     const cells=settings.shape==='cells'?current.map(p=>cell(p,settings.widthDeg,settings.heightDeg)):
       settings.shape==='auto'?worldCells(current):null;
-    return {sites:current,cells:cells??[],targets:cells?[]:current,epoch,
+    return {sites:current,cells:cells??[],targets:cells?[]:current,...timing,epoch,
       scale:scale??=palette(sites,settings),input,invalid,other,levels};
   }
   function restyle(style){
@@ -213,7 +275,7 @@ export function reportMapData(columns,style){
     Object.assign(settings,next);
     scale=null;
   }
-  return {settings,append,frame,restyle,epochAt:t=>clock?nearest(epochs??=[...frames.keys()].sort((a,b)=>a-b),t):undefined};
+  return {settings,append,frame,restyle,stepAt,epochAt:t=>sample(t).epoch};
 }
 
 export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect,message}){
@@ -239,6 +301,17 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
   const high=field(fixed,'Upper bound','maximum',style.maximum??'','number');
   const globe=field(primary,'2D / 3D layer','globe','','checkbox',{checked:style.globe??true});
   const clock=field(primary,'Follow UTC','clock','','checkbox',{checked:style.clock??false});
+  const pin=field(primary,'Pin UTC','pin','','checkbox',{checked:style.atMs!=null});
+  const sampling=line(area);
+  const utc=t=>new Date(t).toISOString().slice(0,-1);
+  const at=field(sampling,'Fixed time (UTC)','atMs',style.atMs==null?'':utc(style.atMs),'datetime-local',{step:.001});
+  const previous=btn(sampling,'Previous sample',()=>step(-1));
+  const next=btn(sampling,'Next sample',()=>step(1));
+  const interpolation=choice(sampling,'Time sampling','interpolation',
+    {nearest:'Nearest sample',previous:'Hold previous',linear:'Linear at fixed locations'},style.interpolation??'nearest');
+  const gap=field(sampling,'Maximum gap (s)','gapSeconds',style.gapSeconds??'','number',{min:0,placeholder:'No limit'});
+  interpolation.title='Linear blends the two closest times only at matching locations with valid samples at both times.';
+  gap.title='Limit the time to the chosen sample or, for linear interpolation, the full interval between samples.';
   const details=el(area,'details','','rd-step');
   el(details,'summary','Location fields, markers and legend');
   const geo=line(details);
@@ -267,16 +340,19 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
   status.setAttribute('role','status');
   const canvas=el(area,'canvas','','rd-map-canvas');
   const foot=line(area),selection=el(foot,'small');
-  const jump=btn(foot,'Show row',()=>selected&&onSelect?.({offset:selected.offset,time:selected.time}));
-  jump.hidden=true;
+  const jump=btn(foot,'Show row',()=>selected&&onSelect?.({offset:selected.offset,time:selected.sourceTime??selected.time}));
+  const jumpNext=btn(foot,'Later row',()=>selected&&onSelect?.({offset:selected.nextOffset,time:selected.nextTime}));
+  jump.hidden=jumpNext.hidden=true;
   const camera={};
   let disposed=false,generation=0,model,viewer,layer,renderer,selected,drawn,cursor=ctx.project?.time;
   function configure(){
     fixed.hidden=range.value!=='fixed';
     fixed.style.display=fixed.hidden?'none':'';
     level.disabled=!height.value;
-    clock.disabled=!time.value;
-    if(clock.disabled)clock.checked=false;
+    pin.disabled=clock.disabled=!time.value;
+    if(clock.disabled)clock.checked=pin.checked=false;
+    sampling.style.display=clock.checked||pin.checked?'':'none';
+    at.parentElement.style.display=previous.style.display=next.style.display=pin.checked?'':'none';
     width.disabled=depth.disabled=shape.value!=='cells';
   }
   const currentColumn=()=>columns.find(c=>c.id===value.value);
@@ -299,6 +375,8 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
       latitude:latitude.value,longitude:longitude.value,height:height.value,label:label.value,time:time.value,
       ...(height.value&&level.value!==''&&{levelKm:level.valueAsNumber}),
       clock:clock.checked,globe:globe.checked,value:value.value,unit:unit.value,range:range.value,
+      ...(pin.checked&&{atMs:at.valueAsNumber}),
+      ...(pin.checked||clock.checked?{interpolation:interpolation.value,...(gap.value!==''&&{gapSeconds:gap.valueAsNumber})}:{}),
       ...(range.value==='fixed'&&{minimum:low.valueAsNumber,maximum:high.valueAsNumber}),
       shape:shape.value,...(shape.value==='cells'&&{widthDeg:width.valueAsNumber,heightDeg:depth.valueAsNumber}),
       title:title.value.trim()||source?.name||value.value,digits:digits.valueAsNumber,colors:stops.map(s=>s.value)
@@ -307,8 +385,11 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
   function pick(site){
     selected=site;
     jump.hidden=!site||!onSelect;
+    jumpNext.hidden=site?.nextOffset==null||!onSelect;
+    jump.textContent=jumpNext.hidden?'Show row':'Earlier row';
     if(!site){selection.textContent='Select a sample to inspect its value and source row.';return;}
-    const parts=['Row '+(site.offset+1),site.label,Number(site.latitude.toPrecision(8))+'°, '+Number(site.longitude.toPrecision(8))+'°',
+    const parts=[site.nextOffset==null?'Row '+(site.offset+1):'Rows '+(site.offset+1)+' and '+(site.nextOffset+1),
+      site.label,Number(site.latitude.toPrecision(8))+'°, '+Number(site.longitude.toPrecision(8))+'°',
       site.heightKm?site.heightKm+' km':'',Number.isFinite(site.time)?new Date(site.time).toISOString():'',
       site.quality??drawn.scale.label(site.value,true)];
     selection.textContent=parts.filter(Boolean).join(' · ');
@@ -321,10 +402,20 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
     old?.dispose();
   }
   const fieldDoc={spec:{zoom:{}}};
-  let earth,metric;
+  let earth,metric,previousSamples,timer,lastPaint=0,cooldown=0;
+  const slot=Symbol('map index');
+  function step(direction){
+    const t=model?.stepAt(at.valueAsNumber,direction);
+    if(t==null)return;
+    at.value=utc(t);auto();
+  }
   function draw(){
+    clearTimeout(timer);timer=null;
+    const start=performance.now();
     const frame=model.frame(cursor),{sites,scale,invalid,other,epoch}=frame;
     const {title,globe:showEarth}=model.settings;
+    previous.disabled=model.stepAt(at.valueAsNumber,-1)==null;
+    next.disabled=model.stepAt(at.valueAsNumber,1)==null;
     drawn=frame;
     let valid=0,excluded=0;
     for(const p of sites){
@@ -333,7 +424,9 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
     }
     const info=[title,valid.toLocaleString()+' colored of '+sites.length.toLocaleString(),
       excluded&&excluded+' excluded',sites.length-valid-excluded&&(sites.length-valid-excluded)+' missing',
-      invalid&&invalid+' invalid locations or times',other&&other+' at other levels',epoch!=null&&new Date(epoch).toISOString()];
+      invalid&&invalid+' invalid locations or times',other&&other+' at other levels',epoch!=null&&new Date(epoch).toISOString(),
+      frame.before!=null&&'Linear between '+new Date(frame.before).toISOString()+' and '+new Date(frame.after).toISOString(),
+      timed(model.settings)&&epoch==null&&'No sample within the selected time range or gap'];
     status.textContent=info.filter(Boolean).join(' · ');
     status.title=status.textContent;
     if(!frame.levels.size)level.title='';
@@ -348,16 +441,30 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
     pick(null);
     if(ctx.earthFields){
       const current=model.settings.value+' / '+model.settings.unit;
-      const data={samples:frame.cells.length?frame.cells:sites,points:!frame.cells.length,
-        scale,read:p=>p.value,title,unit:model.settings.unit,
-        time:()=>epoch==null?'Frozen report':new Date(epoch).toISOString()};
+      const samples=frame.cells.length?frame.cells:sites;
+      // Keep existing GPU geometry when the coordinates are unchanged. Its
+      // samples belong to the original frame, so read the new values by slot.
+      let layout=previousSamples?.length!==samples.length;
+      for(let i=0;i<samples.length;i++){
+        const p=samples[i],old=previousSamples?.[i];
+        p[slot]=i;
+        if(!layout)layout=p.latitude!==old.latitude||p.longitude!==old.longitude||p.heightKm!==old.heightKm||
+          p.west!==old.west||p.east!==old.east||p.south!==old.south||p.north!==old.north;
+      }
+      const data={samples,points:!frame.cells.length,
+        scale,read:p=>samples[p[slot]].value,title,unit:model.settings.unit,
+        time:()=>epoch==null?timed(model.settings)?'No sample':'Frozen report':new Date(epoch).toISOString()};
       if(!earth)earth=ctx.earthFields.bind(fieldDoc,primary,data,showEarth,globe);
       else{
-        earth.update(data,true,metric!==current);
+        if(frame.cells.length&&previousSamples?.length&&!Number.isFinite(previousSamples[0].west)&&fieldDoc.spec.zoom.earth?.mode==='points')
+          fieldDoc.spec.zoom.earth.mode='cells';
+        earth.update(data,layout||metric!==current,metric!==current);
         if(earth.enabled!==showEarth)earth.setVisible(showEarth);
       }
+      previousSamples=samples;
       metric=current;
     }else overlay(showEarth&&valid?renderer.gridLayer(sites,scale):null);
+    lastPaint=performance.now();cooldown=Math.max(33,Math.min(250,2*(lastPaint-start)));
   }
   async function applyStyle(changed){
     const token=++generation;
@@ -426,7 +533,15 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
     }
     return auto();
   };
-  globe.onchange=clock.onchange=auto;
+  globe.onchange=interpolation.onchange=gap.onchange=at.onchange=auto;
+  clock.onchange=()=>{if(clock.checked)pin.checked=false;return auto()};
+  pin.onchange=()=>{
+    if(pin.checked){
+      clock.checked=false;
+      at.value=utc(cursor??drawn?.epoch??ctx.project.start);
+    }
+    return auto();
+  };
   time.onchange=height.onchange=shape.onchange=configure;
   preset.onchange=()=>{if(preset.value)replaceColors(ramps[preset.value]);};
   for(const stop of stops)stop.onchange=()=>{preset.value='';};
@@ -434,17 +549,21 @@ export function mountReportMap(area,{ctx,table,total,view,read,onChange,onSelect
   configure();
   replaceColors(stops.map(s=>s.value));
   const ready=applyStyle(false);
-  return {ready,
-    sync(t){
-      cursor=t;
-      if(!disposed&&!apply.disabled&&drawn&&model.settings.clock&&model.epochAt(t)!==drawn.epoch)draw();
-    },
+  function sync(t){
+    cursor=t;
+    if(disposed||apply.disabled||!drawn||!model.settings.clock||model.epochAt(t)===drawn.epoch)return;
+    const wait=lastPaint+cooldown-performance.now();
+    if(model.settings.interpolation==='linear'&&wait>0){
+      timer??=setTimeout(()=>{timer=null;sync(cursor)},Math.ceil(wait));
+    }else draw();
+  }
+  return {ready,sync,
     dispose(){
-      disposed=true;generation++;
+      disposed=true;generation++;clearTimeout(timer);
       viewer?.destroy();
       ctx.earthFields?.remove(fieldDoc);
       overlay(null);
-      model=viewer=drawn=null;
+      model=viewer=drawn=previousSamples=null;
     }
   };
 }

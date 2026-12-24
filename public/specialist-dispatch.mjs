@@ -49,6 +49,7 @@ export async function runSpecialist(project,request,{signal,onProgress=()=>{}}={
   const adapter=adapters[plan.id],run=plan.run;
   for(const dep of run.dependencies){
     const n=g.items.get(dep.id);
+    if(n?.scienceLink)n.guardScience(g.objects);
     if(n?.specialist&&n.specialistState!=='current')throw Error('Refresh study input '+n.name+' before running '+plan.title+'.');
   }
   const {budgetWorker}=await import('./compute-settings.mjs');

@@ -288,9 +288,9 @@ function yielding(signal,progress){
     signal?.throwIfAborted();
   };
 }
-async function* incoming(source,signal){
+async function* incoming(source,{signal,store,onStorageWarning}){
   if(source.contentSha256){
-    yield* datasetPages(source,{signal});
+    yield* datasetPages(source,{signal,store,onStorageWarning});
   }else if(source.rows){
     yield {rows:source.rows,quality:source.quality};
   }else if(source.pages){
@@ -337,6 +337,40 @@ function checkRow(row,quality,indices,strict){
     'Quality flags must use a declared column.');
 }
 
+// The portable page is authoritative. Cache hits must agree with the
+// project bytes too, otherwise a warm cache could conceal a corrupt import.
+function pageCache({store,signal,onStorageWarning}){
+  if(!store)return null;
+  let enabled=true;
+  function unavailable(e){
+    signal?.throwIfAborted();
+    if(e?.name==='AbortError'||e?.code==='DATASET_INTEGRITY')throw e;
+    enabled=false;
+    onStorageWarning?.(e?.message??'Page cache unavailable. Data remains in the project.');
+  }
+  return {
+    async write(page,raw){
+      if(!enabled)return;
+      let ok;
+      try{ok=await store.putPage(page.sha256,raw,{signal})}
+      catch(e){unavailable(e);return}
+      signal?.throwIfAborted();
+      if(ok===false)unavailable();
+    },
+    async read(page){
+      if(enabled){
+        let raw;
+        try{raw=await store.getPage(page.sha256,{signal})}
+        catch(e){unavailable(e)}
+        signal?.throwIfAborted();
+        if(raw instanceof Uint8Array&&raw.length===page.bytes&&encode(raw)===page.data&&localSha256(raw)===page.sha256)
+          return raw;
+      }
+      return decode(page);
+    }
+  };
+}
+
 // Accept v1 inline datasets, captureJob() reports, iterable pages or an
 // existing snapshot to project. The caller owns authorization and selection.
 export async function freezeDataset(source,options={}){
@@ -352,16 +386,19 @@ export async function freezeDataset(source,options={}){
   const kind=options.kind??source.kind??'table';
   const axes=options.axes??source.axes,shape=options.shape??source.shape;
   const pages=[],hash=incrementalSha256(),out=writer(fields.length,maxBytes),tick=yielding(signal,progress);
+  const cache=pageCache(options);
   let total=0,bytes=0,buffered=0;
-  function flush(){
+  async function flush(){
     if(!buffered)return;
     const raw=out.flush();
     hash.update(raw);
-    pages.push({offset:total-buffered,count:buffered,bytes:raw.length,sha256:localSha256(raw),data:encode(raw)});
+    const page={offset:total-buffered,count:buffered,bytes:raw.length,sha256:localSha256(raw),data:encode(raw)};
+    if(cache)await cache.write(page,raw);
+    pages.push(page);
     bytes+=raw.length;
     buffered=0;
   }
-  for await(const part of incoming(source,signal)){
+  for await(const part of incoming(source,options)){
     signal?.throwIfAborted();
     check(Array.isArray(part?.rows)&&(!('offset' in part)||part.offset===total),'Incomplete or out of sequence data page.');
     if(part.quality!=null)check(Array.isArray(part.quality)&&(source.table?
@@ -371,14 +408,15 @@ export async function freezeDataset(source,options={}){
       checkRow(row,quality,indices,!source.table);
       const size=out.prepare(row,quality,fields,cellQuality,table.time);
       budget(bytes+out.size+size,maxBytes);
-      if(size>out.fitsBytes||buffered>=limit)flush();
+      if(size>out.fitsBytes)await flush();
       out.append(fields);
       total++;buffered++;
+      if(buffered>=limit||!out.fitsBytes)await flush();
       if(total%256===0)await tick(total,expected);
     }
   }
   check(expected==null||total===expected,'Input page count differs from expected rows.');
-  flush();
+  await flush();
   const snapshot={version:1,kind,total,shape:copy(shape??(kind==='scalar'?[]:[total])),
     ...(axes!=null&&{axes:copy(axes)}),table,bytes,pages};
   layout(snapshot);
@@ -400,11 +438,12 @@ async function* batches(snapshot,options,script){
   validateDataset(snapshot,{...options,deep:false});
   const tick=yielding(signal,progress),hash=incrementalSha256();
   const pick=projection(snapshot.table,columns),limit=rowLimit(options.pageRows??Number.MAX_SAFE_INTEGER);
+  const cache=pageCache(options);
   let count=0;
   for(const page of snapshot.pages){
     signal?.throwIfAborted();
     validatePage(page,count,snapshot.table.columns.length);
-    const raw=decode(page);
+    const raw=cache?await cache.read(page):decode(page);
     hash.update(raw);
     const {offset,rows,quality}=parse(raw,page,snapshot.table,pick,script);
     count+=page.count;
@@ -423,7 +462,7 @@ export function datasetPages(snapshot,options={}){
 // Expand explicitly supplied coordinates for reports and native Earth layers.
 // Preserve measurement IDs and order. An existing field wins over an axis
 // of the same name. Never infer geodetic positions from shape alone.
-function coordinateFields(snapshot,table){
+export function coordinateFields(snapshot,table){
   const used=new Set(table.columns.map(c=>c.id)),extra=[];
   let stride=snapshot.total;
   for(const [i,axis] of (snapshot.axes??[]).entries()){
@@ -532,9 +571,12 @@ export async function* scriptPages(snapshot,options={}){
 }
 // Use a fresh schema and re-encode the rows. Removing only the report run
 // would leave labels, axis annotations and excluded measurements in the file.
-export async function sharedDataset(snapshot,{onTime}={}){
+export async function sharedDataset(snapshot,{onTime,includeAxes=false,maxAxisBytes}={}){
   validateDataset(snapshot,{deep:false});
-  const schema=scriptSchema(snapshot,{});
+  const {axes}=scriptAxes(snapshot,{includeAxes,maxAxisBytes});
+  if(includeAxes)check(axes?.some(axis=>axis.values?.length),'This output has no coordinate values to share.');
+  const schema=scriptSchema(snapshot,{},axes);
+  if(onTime&&axes)for(const axis of axes)if(axis.type==='time')for(const value of axis.values??[])onTime(value);
   const clocks=onTime?schema.columns.flatMap((c,i)=>c.type==='time'?[i]:[]):[];
   async function* visiblePages(){
     for await(const page of scriptPages(snapshot)){
