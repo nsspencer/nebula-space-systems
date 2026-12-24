@@ -40,6 +40,17 @@ For timings, set `NEBULA_EXCHANGE_PROFILE=desktop` or `software` before running 
 - Add the GUI preview and import timings for click-to-completion. The desktop profile also imports a 32,768-row NPY ramp and verifies its maximum. Run several fresh profiles and compare medians on the same hardware.
 - Module counts are observed script requests. A cached response may transfer no body. The hosted worker combines its dependencies into one script and loads the HDF5 runtime on demand.
 
+### Separate scenario creation from Earth rendering
+
+Opening [Studio](https://www.nebulaspacesystems.com/?mode=analysis) skips the sky departure animation. You can create a scenario and start calculations while the Earth loads. Compact and automatic memory modes both draw an initial globe before detailed surface and cloud shading are ready. The two materials switch together between frames. A 3D export waits for the detailed materials. Weather and local imagery still depend on data availability.
+
+Run `node tests/scenario-startup.browser.mjs` after building the public candidate. The default test holds back an ocean texture until two new scenarios have opened, releases it, and checks that a preview and a full frame render. Set `SCENARIO_CASE` to `direct-compact`, `direct-auto` or `home-auto` for ordinary timings. Append `-live` for the public release, or `-serial` to exercise the fallback without the parallel shader extension. The 720 × 650 profile restricts network resolution to the site and loopback for repeatability. Use `direct-compact-wide-live` for a 1440 × 970 run with normal DNS.
+
+- Compare `form`, `first3d` and `full` in milliseconds since navigation. Subtract `submit` from `presented` for scenario creation after the form is open. The first draw measures command submission. Neither rendering mark measures display scanout or the arrival of every tile.
+- To verify analysis independently of imagery, set `NEBULA_EXCHANGE_STATIC=yes` and `NEBULA_EXCHANGE_HOLD_EARTH=yes` for the local MCP exchange test above. The test checks that pairing creates no renderer and that the data survives export, reimport and comparison while the image is pending.
+- Run `node tests/earth-quality.browser.mjs` with `EARTH_SNAPSHOT=save` on the reference build and `EARTH_SNAPSHOT=compare` on the candidate using the same GPU and driver. The three fixed views use local imagery. Do not compare changing live weather this way.
+- Run browser tests serially. On Windows the guard measures the whole job's private commit. It does not measure all shared or GPU memory.
+
 ## MCP and SDKs
 
 Use the same `of_custom` operations in the paired workspace.

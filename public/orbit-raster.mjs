@@ -88,7 +88,7 @@ async function decodeOffThread(blob, limit, terrain, resizeWidth) {
 }
 
 export async function loadRaster(url, limit, terrain = false, resizeWidth) {
-  const response = await fetch(url);
+  const response = await fetch(url,{priority:terrain?'high':'auto'});
   if (!response.ok) throw new Error('Earth imagery unavailable');
   const blob = await response.blob();
   if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function') {

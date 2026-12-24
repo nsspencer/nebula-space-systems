@@ -160,8 +160,10 @@ function terrainFixture(t, maxTextureSize = 4096) {
       };
     },
   }) };
+  const atlases=[];
   const renderer = {
-    capabilities: { maxTextureSize }, initTexture() {},
+    capabilities: { maxTextureSize },
+    initTexture(texture) { if(texture.isFramebufferTexture)atlases.push(texture); },
     copyTextureToTexture(source, atlas, region, destination, srcLevel, dstLevel) {
       assert.equal(source.flipY, false);
       assert.equal(source.colorSpace, atlas.colorSpace);
@@ -174,15 +176,17 @@ function terrainFixture(t, maxTextureSize = 4096) {
   camera.position.set(1.07, 0, 0);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  return { requests, copies, camera, tiles: createTerrain(renderer, false, {}) };
+  return { requests, copies, camera, atlases, tiles: createTerrain(renderer, false, {}) };
 }
 
 test('a transparent night tile replaces the previous mip pixels and fading does not re-upload the page table', t => {
-  const { requests, copies, camera, tiles } = terrainFixture(t);
+  const { requests, copies, camera, tiles, atlases } = terrainFixture(t);
   const { detailPages, tileFade } = tiles.uniforms;
   const pages = detailPages.value;
   const tick = now => tiles.update(camera, 1080, new THREE.Vector3(-1, 0, 0), now, true);
   tick(0);
+  assert.equal(atlases.length,0,'no atlas while imagery is in flight');
+  assert.equal(tiles.uniforms.detailAtlas.value,null);
   for (const [i, opaque] of [true, false].entries()) {
     const { url, image } = requests.shift();
     assert.match(url, /^\/orbit-tiles\/night\//);
@@ -190,6 +194,8 @@ test('a transparent night tile replaces the previous mip pixels and fading does 
     image.onload();
     pages.clearUpdateRanges();
     tick(10 + i * 10);
+    assert.equal(atlases.length,1,'reuse the same atlas on every upload');
+    assert.equal(tiles.uniforms.detailAtlas.value,atlases[0]);
     assert.deepEqual(copies.splice(0), Array(5).fill(opaque));
     const bytes = pages.updateRanges.reduce((sum, range) => sum + range.count, 0);
     assert.ok(bytes > 0 && bytes < pages.image.data.byteLength / 100);

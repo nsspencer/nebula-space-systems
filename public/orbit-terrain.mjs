@@ -337,8 +337,10 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   atlas.flipY = false;
   const pages = new THREE.DataTexture(new Uint8Array(pageWidth * pageHeight * 4), pageWidth, pageHeight);
   pages.needsUpdate = true;
-  renderer.initTexture(atlas);
-  renderer.initTexture(pages);
+  // An empty page table always returns before sampling the atlas. Keep
+  // the shared sampler unbound until the first tile actually needs GPU
+  // storage (48 MiB compact, up to 320 MiB on a large display).
+  const detailAtlas = { value: null };
   const tileFade = new Float32Array(MAX_SLOTS);
   const rideTerrain = { value: false };
   const changed = new Set();
@@ -933,6 +935,10 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
     const local = land ? slot - landStart : 0;
     const cell = land ? landStart + (local >> 2) : slot;
     const source = sources[land ? 1 : 0];
+    if (!detailAtlas.value) {
+      renderer.initTexture(atlas);
+      detailAtlas.value = atlas;
+    }
     source.image = image;
     source.needsUpdate = true;
     renderer.initTexture(source);
@@ -1091,7 +1097,7 @@ export function createTerrain(renderer, smallScreen, waterMap, lights, reduced=f
   return {
     uniforms: {
       tileFade: { value: tileFade }, rideTerrain, landStart: { value: landStart },
-      detailAtlas: { value: atlas }, detailPages: { value: pages }, atlasGrid: { value: new THREE.Vector2(columns, rows) },
+      detailAtlas, detailPages: { value: pages }, atlasGrid: { value: new THREE.Vector2(columns, rows) },
       pageRegions: { value: layers.map(layer => new THREE.Vector3(layer.width, layer.width / 2, layer.top)) },
     },
     setWeather, updateMap,

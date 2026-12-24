@@ -8,6 +8,8 @@ guardGraphics(import.meta.url);
 // Use the checksummed production bridge only for an explicit release check.
 const liveScience=process.env.NEBULA_SCIENCE_LIVE==='yes';
 const profile=process.env.NEBULA_EXCHANGE_PROFILE;
+const holdEarth=process.env.NEBULA_EXCHANGE_HOLD_EARTH==='yes';
+assert.ok(!holdEarth||!liveScience,'Use the delayed texture fixture locally only');
 if(profile)assert.match(profile,/^(routed-)?(desktop|software)$/);
 const {page,connect,client,errors,close}=await automationFixture({agentOnly:true,liveScience,
   staticScience:process.env.NEBULA_EXCHANGE_STATIC==='yes',
@@ -34,11 +36,22 @@ async function read(file){
   await drop(file.transfer);
   return Buffer.concat(chunks);
 }
+let releaseEarth;
 try{
   page.setDefaultTimeout(liveScience||profile?45000:10000);
   await connect(['write','run','export'],'live');
   await page.locator('#of-pair [data-hide]').click();
   await call('of_status',{compact:true});
+  let delayed=false;
+  if(holdEarth){
+    const gate=new Promise(resolve=>{releaseEarth=resolve});
+    assert.equal(await page.locator('#orbit-canvas').getAttribute('data-earth-memory'),null,'No WebGL during pairing');
+    await page.route('**/orbit-assets/earth-ocean.jpg',async route=>{
+      delayed=true;
+      await gate;
+      await route.continue().catch(()=>{});
+    });
+  }
   if(profile)await observe();
   const start=Date.UTC(2026,0,1);
   await call('of_new',{revision,start,end:start+3600000,epoch:start,name:'Field exchange'});
@@ -113,10 +126,18 @@ try{
   const {summary}=await custom({mode:'summary',id:'newgrid'});
   assert.equal(summary.columns[0].max,3);
   assert.equal(summary.columns[0].excluded,1);
+  if(holdEarth){
+    assert.ok(delayed,'Expected the renderer to request Earth imagery');
+    assert.equal(await page.locator('#orbit-canvas').getAttribute('data-earth-quality'),null);
+    releaseEarth();
+    await page.locator('#orbit-canvas[data-earth-quality="full"]').waitFor({state:'attached',timeout:30000});
+    mark('Earth released to full shading');
+    console.log('MCP and GUI round-trip complete before Earth imagery, full shading restored');
+  }
   if(profile?.endsWith('desktop'))await largerImport({editor,click,custom,mark});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({sizes,masked:true,reviewed:true}));
 }catch(error){
   console.error(sizes,errors.slice(0,2),await editor.locator('.sd-notice').allTextContents());
   throw error;
-}finally{await close()}
+}finally{releaseEarth?.();await close()}

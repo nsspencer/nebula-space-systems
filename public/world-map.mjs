@@ -77,12 +77,12 @@ export function moveMap(view, factor, x, y, dx = 0, dy = 0) {
   };
 }
 
-export function flatEarth(scene,includeCatalog=true) {
+const mapLayers = () => ({ clouds: true, night: true, lightning: true, satellites: true });
+export function flatEarth(scene,includeCatalog=true,layers=mapLayers()) {
   const projection = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   const rect = { value: new THREE.Vector3() };
   const viewport = { value: new THREE.Vector2() };
-  const layers = { clouds: true, night: true, lightning: true, satellites: true };
   const clouds = { value: true }, night = { value: true }, detail = { value: false };
   // Independent comparison clocks must not overwrite the main weather shader.
   const sunDirection=includeCatalog?scene.mapAssets.uniforms.sunDirection:{value:new THREE.Vector3()};
@@ -504,7 +504,9 @@ function paintFlashes(ctx, view, { start, end, rows, status }, reduced) {
 }
 
 export function createWorldMap({ scene, satellite, host, select, pickMarker, pickEvent, locate, onPan, studio }) {
-  const flat = flatEarth(scene);
+  // Camera and layer edits can precede the shared globe textures.
+  const layers = mapLayers();
+  let flat,geographyLayer;
   const base = host.querySelector('#orbit-canvas');
   function overlay(id) {
     const canvas = document.createElement('canvas');
@@ -520,7 +522,10 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
   canvas.setAttribute('aria-label', 'World map. Drag or use arrow keys to pan. Pinch or scroll to zoom. Press R to reset.');
   canvas.tabIndex = 0;
   base.after(lines, canvas);
-  const geographyLayer = geography(lines, scene.mapAssets);
+  function initialize(){
+    flat ??= flatEarth(scene,true,layers);
+    geographyLayer ??= geography(lines,scene.mapAssets);
+  }
   let labelArea,lastMeasure=-Infinity,coordinates;
   function labelBounds(now,capture,scale,style){
     if(!style?.gridLabels)return false;
@@ -583,7 +588,7 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
   function show(visible) {
     if (visible === !canvas.hidden) return;
     lines.hidden = canvas.hidden = !visible;
-    scene.setMapLightning(visible && flat.layers.lightning);
+    scene.setMapLightning(visible && layers.lightning);
     if (visible) {
       refresh();
       canvas.focus({ preventScroll: true });
@@ -595,14 +600,14 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
       lastMeasure=-Infinity;
       lines.width = canvas.width = 1;
       ink = false;
-      geographyLayer.reset();
+      geographyLayer?.reset();
       if (document.activeElement === canvas) base.focus({ preventScroll: true });
     }
     cursor();
   }
   function setLayer(name, value) {
-    if (!Object.hasOwn(flat.layers, name)) return;
-    flat.layers[name] = Boolean(value);
+    if (!Object.hasOwn(layers, name)) return;
+    layers[name] = Boolean(value);
     if (!canvas.hidden && name === 'lightning') scene.setMapLightning(Boolean(value));
   }
 
@@ -700,7 +705,7 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
       const distance=event.pointerType==='touch'?18:9;
       if(event.shiftKey&&pickEvent?.(canvas,x,y,distance))return;
       if(!pickMarker?.(x,y,distance)){
-        const id=flat.layers.satellites?scene.pickMap(view,x,y,distance):null;
+        const id=layers.satellites?scene.pickMap(view,x,y,distance):null;
         if(id||!pickEvent?.(canvas,x,y,distance))select(id);
       }
     }
@@ -722,6 +727,7 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
     }
   });
   function render(observer, time, controls, now, trails, accelerated = false, capture) {
+    initialize();
     if (!pose) {
       // Preserve useful geographic scale in portrait. Zooming out still
       // fits all longitudes in a single view.
@@ -760,7 +766,8 @@ export function createWorldMap({ scene, satellite, host, select, pickMarker, pic
     ctx.restore();
     return state;
   }
-  return { show, project, render, center, centerSatellite, pan, zoom, setLayer,readyLines:geographyLayer.ensure,
+  return { show, project, render, center, centerSatellite, pan, zoom, setLayer,
+    async readyLines(...args){await scene.ready;initialize();return geographyLayer.ensure(...args);},
     get hasCoordinates(){return !!coordinates;},
     captions(display,layout){paintCoordinates(canvas.getContext('2d'),view,display,layout,coordinates);},
     get pathMap(){return view;},

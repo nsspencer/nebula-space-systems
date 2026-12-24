@@ -876,8 +876,9 @@ for(const button of [earthButton,el('open-world'),el('fly-alongside'),...shortcu
   button.addEventListener('pointerenter',hintFlight,{once:true});
   button.addEventListener('focus',hintFlight,{once:true});
 }
-function loadFlight() {
+function loadFlight(deferEarth=false) {
   flightLoading ??= import('/flight.mjs').then(module => module.createFlight({
+    deferEarth,
     timeNow, openLocation, enterSky: id => select(id ? { id } : null), playbackRate, isLive, scenarioWindow, selectionChanged, setPlaybackRate, limitPlayback, wakeSky, onError: showFlightError,satellitePanel,
     loadObjects: options => talk('orbit-frame', options), showTrails: () => pressed('trails'),
     loadRecord: satelliteId => talk('ride-elements', { satelliteId }),loadPins,queryGroups,groupFacets,catalogUpdates,
@@ -1092,15 +1093,15 @@ if(new URLSearchParams(location.search).has('graphicsApi'))window.orbitalGraphic
     return flight.exportPresentation(captureRequest(flight.graphics,options),hooks);
   }
 });
-async function openEarth(flat = false, analyze = false) {
+async function openEarth(flat = false, analyze = false, studioEntry = false) {
   if (film || flight?.active || earthButton.disabled || el('fly-alongside').disabled) return;
   for (const dialog of [filterDialog, appearanceDialog]) if (dialog.open) dialog.close();
   earthButton.disabled = el('open-world').disabled = true;
   const label = earthButton.querySelector('span');
   label.textContent = 'Loading…';
   try {
-    flight = await loadFlight();
-    flight.launchEarth(observer, flat ? el('open-world') : earthButton, flat, chosen, analyze);
+    flight = await loadFlight(studioEntry);
+    flight.launchEarth(observer, flat ? el('open-world') : earthButton, flat, chosen, analyze,studioEntry);
     if(!skyPaths?.canceled)skyPaths?.clear();
   } catch (error) {
     showFlightError(error.message);
@@ -1467,7 +1468,7 @@ async function applyScenario(project, focus) {
   if (!Array.from(el('analysis-mask').options).some(o => +o.value === mask)) el('analysis-mask').add(new Option(mask + '°', mask));
   el('analysis-mask').value = String(mask);
   select(null);
-  if (!flight?.active && camera?.view !== 'sky' && project) await openEarth(camera?.view === 'map');
+  if (!flight?.active && camera?.view !== 'sky' && project) await openEarth(camera?.view === 'map',false,!!project.workspace);
   if (flight?.active) {
     while (flight.active && !flight.inOrbit) await new Promise(requestAnimationFrame);
     await flight.restore(record, focus ? null : camera, mask);
@@ -1492,7 +1493,7 @@ function initializeProjects() {
       const [,module] = await Promise.all([ensureProjects(),import('./studio.mjs')]);
       studio ??= module.createStudio({
         projects, timeNow, setPlaybackRate, playbackRate, flight:()=>flight,panels:interfacePanels,
-        ensureViewer:async()=>{flight??=await loadFlight();},
+        ensureViewer:async()=>{flight??=await loadFlight(true);},
       });
       await studio.open(example,agent);
     } catch (error) { showFlightError(error.message); }
@@ -1535,6 +1536,35 @@ function initializeProjects() {
 async function boot() {
   if (film) document.body.classList.add('film');
   mode(film ? 'TIME-LAPSE' : 'LOADING', film ? 'replay' : 'loading');
+  const route = new URLSearchParams(location.search);
+  const agent = !film && route.get('mode')==='analysis' && route.get('tool')==='agent' &&
+    !route.has('studio') && !route.has('fly') && !route.has('wall');
+  const showWorld = !film && !agent && !route.has('fly') && !route.has('wall') && route.get('view') !== 'sky';
+  const direct = showWorld && (route.get('mode')==='analysis'||route.get('studio')==='1') &&
+    !route.has('sat') && !route.has('site') && (!route.has('studio')||route.get('studio')==='1');
+  // Start module discovery during configuration. Pairing by itself should
+  // never pay for WebGL or initiate a single imagery request.
+  if (agent||direct) {
+    void import('./mission.mjs').catch(()=>{});
+    void import('./studio.mjs').catch(()=>{});
+  }
+  if(showWorld){
+    void import('/flight.mjs').catch(()=>{});
+    // Only hint the day raster when we know which one will be used
+    // before querying the GPU's texture limit. Fetch once, decode once.
+    if(earthMemoryPreference().mode==='compact'||matchMedia('(max-width: 760px)').matches||(navigator.deviceMemory??8)<8){
+      const link=document.createElement('link');
+      link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';
+      link.href='/orbit-assets/earth-day-mobile.jpg';
+      document.head.append(link);
+    }
+    for(const file of ['earth-city-lights-mobile.jpg','earth-ocean.jpg']){
+      const link=document.createElement('link');
+      link.rel='preload'; link.as='image'; link.crossOrigin='anonymous';
+      link.href='/orbit-assets/'+file;
+      document.head.append(link);
+    }
+  }
   const config = await fetch(staticSite ? '/feeds/config.json' : '/api/config').then(response => response.json());
   configureTiles(config.imagery,config.tileRows);
   versionedCatalog = config.versionedCatalog === true;
@@ -1544,23 +1574,15 @@ async function boot() {
   updateFilterControls();
   updateAppearanceControls();
   updateLegend();
-  await document.fonts.ready;
-  art.redrawBase();
-  const route = new URLSearchParams(location.search);
+  if (showWorld) void loadFlight(direct).catch(() => {});
+  const fonts=document.fonts.ready.then(()=>art.redrawBase());
+  await Promise.all([showWorld||agent?null:fonts,loadCatalog()]);
   const metric=route.get('footprint');
   if(route.has('sat')&&!route.has('studio')&&route.get('mode')!=='analysis'&&['outline','doppler','delay','dopplerFactor'].includes(metric)) {
     const frequency=Number(route.get('mhz'));
     initialLink={metric,chart:metric==='outline'?'delay':metric,
       frequencyMHz:frequency>=.000001&&frequency<=1e9?frequency:2200};
   }
-  // Let agents pair and calculate without allocating a WebGL Earth or
-  // downloading its textures. A Studio handoff initializes the normal viewer.
-  const agent = !film && route.get('mode')==='analysis' && route.get('tool')==='agent' &&
-    !route.has('studio') && !route.has('fly') && !route.has('wall');
-  const showWorld = !film && !agent && !route.has('fly') && !route.has('wall') && route.get('view') !== 'sky';
-  // Load the renderer while the catalog worker parses its first batch.
-  if (showWorld) void loadFlight().catch(() => {});
-  await loadCatalog();
   if (film) {
     window.orbitalFilm = { renderAt: time => calculate(time, true), label: observer.label };
   } else {
@@ -1593,10 +1615,11 @@ async function boot() {
     if (agent) {
       await startStudio(false,true);
     } else if (showWorld) {
-      await openEarth(['2d', 'map'].includes(route.get('view')));
+      await openEarth(['2d', 'map'].includes(route.get('view')),false,direct);
       const mode=route.get('studio');
       const example=['device-test','integrated','meridian-flight','meridian-network',...Object.keys(annualExamples),'meridian-planning','pnt','meridian','radiation','polar-reference','systems','kestrel','sable','sable-selected','sable-system','aster-rf','atlantic','tidewatch','tidewatch-selected','tidewatch-advanced','tidewatch-fleet','tidewatch-fleet-study'].includes(mode)?mode:mode==='aurora';
-      if((route.get('mode')==='analysis'||mode==='1'||example)&&flight?.active) {
+      if(direct) await startStudio();
+      else if((route.get('mode')==='analysis'||mode==='1'||example)&&flight?.active) {
         while(flight.active&&!flight.inOrbit) await new Promise(requestAnimationFrame);
         if(flight.active) await startStudio(example);
       }

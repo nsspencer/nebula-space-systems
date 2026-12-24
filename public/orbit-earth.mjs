@@ -197,6 +197,9 @@ const geography = /* glsl */ `
     vec3 beam = solarBeam(altitude + 6.0, localSun);
     vec3 source = scattered(column, tau, phaseWeights(sunward), beam, localSun);
     vec3 color = light * transmittance + source * (1.0 - transmittance);
+    // The sky shell already draws the limb and aurora. During startup
+    // use single scattering over the disk until both detailed passes link.
+    #ifndef ORBIT_STARTUP
     if (mu < 0.085 && eyeHeight > 100.0) {
       float r = 6378.137 + altitude;
       float radius = r * sqrt(1.0 - mu * mu);
@@ -215,6 +218,7 @@ const geography = /* glsl */ `
       float first=dot(origin,path);
       color+=curtains(origin-first*path,path,radius,max(0.,first),dot(cameraPosition*scale*6378.137,path));
     }
+    #endif
     if (sunward > 0.87) color += glare(sqrt(max(0.0, 2.0 - 2.0 * sunward)));
     return color;
   }
@@ -360,29 +364,32 @@ const cloudSampling = /* glsl */ `
     float satelliteFacing = cos(radians(latitude)) * cos(radians(longitude - region.y));
     float blend = region.x * smoothstep(0.38, 0.66, satelliteFacing);
     if (blend == 0.0) return globalCoverage;
+    // One atlas lookup site for both sources. Inlining the full page,
+    // neighbor and parent filters for every branch is expensive on ANGLE.
+    vec2 detailUV = uv;
+    float observedDay = 1.0;
     if (useWeather) {
-      float observedDay = smoothstep(0.05, 0.27, dot(weatherSun[int(region.w)], location));
+      observedDay = smoothstep(0.05, 0.27, dot(weatherSun[int(region.w)], location));
       if (observedDay == 0.0) return globalCoverage;
-      vec3 lowpass;
       // Daytime texture has its own observation time, often different from IR.
-      vec2 detailUV = uv - rate * (detailHours[int(region.w)] + offsetHours);
-      vec4 detailCloud = tileDetail(detailUV, 3, lowpass);
-      if (detailCloud.a < 0.004) return globalCoverage;
-      float groundBrightness = sqrt(dot(mapSample(terrain, uv, 0.0).rgb, vec3(0.25, 0.59, 0.16)));
-      float cutoff = mix(0.23, 0.48, smoothstep(0.24, 0.71, groundBrightness));
+      detailUV -= rate * (detailHours[int(region.w)] + offsetHours);
+    }
+    vec3 lowpass;
+    vec4 detailCloud = tileDetail(detailUV, 3, lowpass);
+    vec4 overview = vec4(0.);
+    if (!useWeather) overview = mapSample(referenceClouds, uv, 0.0);
+    float available = max(overview.a, detailCloud.a);
+    if (available < 0.004) return globalCoverage;
+    float groundBrightness = sqrt(dot(mapSample(terrain, uv, 0.0).rgb, vec3(0.25, 0.59, 0.16)));
+    float cutoff = mix(0.23, 0.48, smoothstep(0.24, 0.71, groundBrightness));
+    if (useWeather) {
       bool redBand = region.z > 0.5;
       float fine = imageToCloud(detailCloud.rgb, cutoff, redBand) - imageToCloud(lowpass, cutoff, redBand);
       // The global observation supplies the cloud field. Close imagery adds local texture.
       float strength = smoothstep(0.10, 0.38, globalCoverage);
       return clamp(globalCoverage + fine * strength * blend * observedDay * detailCloud.a * 1.36, 0.0, 1.0);
     }
-    vec4 overview = mapSample(referenceClouds, uv, 0.0);
-    vec4 detailCloud = tileDetail(uv, 3);
-    float available = max(overview.a, detailCloud.a);
-    if (available < 0.004) return globalCoverage;
     vec3 sourceRGB = mix(overview.rgb, detailCloud.rgb, detailCloud.a);
-    float groundBrightness = sqrt(dot(mapSample(terrain, uv, 0.0).rgb, vec3(0.25, 0.59, 0.16)));
-    float cutoff = mix(0.23, 0.48, smoothstep(0.24, 0.71, groundBrightness));
     float detail = imageToCloud(sourceRGB, cutoff, region.z > 0.5);
     return mix(globalCoverage, detail, available * blend);
     #endif
@@ -425,12 +432,21 @@ const cloudSampling = /* glsl */ `
     float detailed = observed;
     float structure = 0.0;
     if (detail > 0.0) {
-      detailed = cloudDensity(uv, observed, normal, flow.rate.xy, cloudClock.z);
-      structure = billows(parcel);
-      if (cloudClock.w > 0.) {
-        nextParcel = cloudParcel(uv - flow.shift.zw);
-        detailed = mix(detailed, cloudDensity(uv, observed, normal, flow.rate.zw, cloudClock.z - cycleHours), cloudClock.w);
-        structure = mix(structure, billows(nextParcel), cloudClock.w);
+      // Uniform trip count. Evaluate the same filter for the second
+      // advection cycle only while blending across the cycle boundary.
+      int cycles = cloudClock.w > 0. ? 2 : 1;
+      for (int i = 0; i < cycles; ++i) {
+        vec2 rate = i == 0 ? flow.rate.xy : flow.rate.zw;
+        float offset = i == 0 ? cloudClock.z : cloudClock.z - cycleHours;
+        float sampleDensity = cloudDensity(uv, observed, normal, rate, offset);
+        if (i == 0) {
+          detailed = sampleDensity;
+          structure = billows(parcel);
+        } else {
+          nextParcel = cloudParcel(uv - flow.shift.zw);
+          detailed = mix(detailed, sampleDensity, cloudClock.w);
+          structure = mix(structure, billows(nextParcel), cloudClock.w);
+        }
       }
       structure *= detail;
       detailed = mix(observed, detailed, detail);
@@ -734,11 +750,24 @@ const groundFragment = /* glsl */ `
     float footprint = length(fwidth(geographic));
     float sunlight = dot(normal, sunDirection);
     vec3 albedo = mapSample(terrain, uv, 0.0).rgb;
+    float night = 1.0 - smoothstep(-0.14, -0.018, sunlight);
+    float city = 0., halo = 0.;
+    if (night > 0.0) {
+      vec4 detail = tileDetail(uv, 1);
+      float fallback = max(0.0, mapSample(cityLights, uv, 0.0).r - 0.024);
+      float core = clamp(detail.r + 0.21 * (detail.r - detail.g), 0.0, 1.0);
+      city = mix(fallback * 0.73, core, detail.a);
+      halo = mix(fallback * 0.55, detail.g, detail.a);
+    }
+    // Day albedo and high-contrast city lighting share one Sentinel
+    // filter, including in twilight where both consumers need its result.
+    vec3 sentinelSmooth = vec3(0.);
+    vec4 sentinel = vec4(0.);
+    if (sunlight > -0.035 || (!lowDetail && city > 0.20))
+      sentinel = tileDetail(uv, 2, sentinelSmooth);
     if (sunlight > -0.035) {
       vec4 detail = tileDetail(uv, 0);
       albedo = mix(albedo, detail.rgb, detail.a);
-      vec3 sentinelSmooth;
-      vec4 sentinel = tileDetail(uv, 2, sentinelSmooth);
       float usable = smoothstep(0.001, 0.016, max(max(sentinel.r, sentinel.g), sentinel.b));
       float land = 1.0 - smoothstep(0.60, 0.94, water);
       vec3 contrast = clamp((sentinel.rgb + 0.026) / (sentinelSmooth + 0.026), vec3(0.51), vec3(1.92));
@@ -772,7 +801,11 @@ const groundFragment = /* glsl */ `
     float sunward = -dot(view, sunDirection);
     vec3 color = nightSurface(albedo);
     if (day > 0.001) {
-      vec2 light = terrainLight(geographic, sunlight, water, footprint);
+      #ifdef ORBIT_STARTUP
+        vec2 light = vec2(sunlight, 1.0);
+      #else
+        vec2 light = terrainLight(geographic, sunlight, water, footprint);
+      #endif
       float transmission = solarTransmission(surface, sunlight, altitude);
       float beam = pow(max(light.x, 0.0), 0.72) * transmission;
       vec3 direct = solarBeam(altitude, sunlight);
@@ -784,23 +817,15 @@ const groundFragment = /* glsl */ `
         color += direct * glint * water * transmission;
       }
     }
-    float night = 1.0 - smoothstep(-0.14, -0.018, sunlight);
     if (night > 0.0) {
-      vec4 detail = tileDetail(uv, 1);
-      float fallback = max(0.0, mapSample(cityLights, uv, 0.0).r - 0.024);
-      float core = clamp(detail.r + 0.21 * (detail.r - detail.g), 0.0, 1.0);
-      float city = mix(fallback * 0.73, core, detail.a);
-      float halo = mix(fallback * 0.55, detail.g, detail.a);
       float emission = city * (0.16 + city * (0.52 + city));
       if (!lowDetail && city > 0.20) {
         // Bright VIIRS districts can saturate. Use local Sentinel-2
         // contrast to vary existing light, never to add new lit areas.
-        vec3 neighborhood;
-        vec4 land = tileDetail(uv, 2, neighborhood);
         vec3 weights = vec3(0.24, 0.64, 0.12);
-        float ratio = (dot(land.rgb, weights) + 0.006) / (dot(neighborhood, weights) + 0.006);
+        float ratio = (dot(sentinel.rgb, weights) + 0.006) / (dot(sentinelSmooth, weights) + 0.006);
         float contrast = clamp((ratio - 0.58) * 1.26, 0.038, 1.68);
-        emission *= mix(1.0, contrast, land.a * smoothstep(0.20, 0.65, city));
+        emission *= mix(1.0, contrast, sentinel.a * smoothstep(0.20, 0.65, city));
       }
       vec3 bulbs = mix(vec3(1.0, 0.36, 0.085), vec3(1.0, 0.81, 0.61), smoothstep(0.18, 1.85, emission));
       // Apply extinction once, at the cloud intersected by the camera ray.
@@ -1035,7 +1060,7 @@ function globeLayer(scene, geometry, materials, fragmentShader, altitude, option
 }
 
 async function loadOutlines(scene, uniforms, geographyData) {
-  const response = await fetch(`${ASSETS}earth-boundaries.json`);
+  const response = await fetch(`${ASSETS}earth-boundaries.json`,{priority:'low'});
   if (!response.ok) return;
   const { countries, states } = await response.json();
   geographyData.boundaries = { countries, states };
@@ -1046,22 +1071,29 @@ async function loadOutlines(scene, uniforms, geographyData) {
     const ring = Math.cos(latitude);
     return [ring * Math.cos(longitude), Math.sin(latitude), -ring * Math.sin(longitude)];
   }
-  const positions = [];
-  const strengths = [];
+  // Allocate the final buffers once. Avoid large JS arrays and an
+  // extra typed-array copy while the renderer is compiling.
+  let vertices=0;
+  for(const lines of [countries,states])for(const line of lines)vertices+=Math.max(0,line.length-2);
+  const positions = new Float32Array(vertices*3);
+  const strengths = new Float32Array(vertices);
+  let cursor=0;
   for (const [lines, strength] of [[countries, 1.0], [states, 0.72]]) {
     for (const line of lines) {
       let previous = position(line[0], line[1]);
       for (let i = 2; i < line.length; i += 2) {
         const next = position(line[i], line[i + 1]);
-        positions.push(...previous, ...next);
-        strengths.push(strength, strength);
+        positions.set(previous,3*cursor);
+        positions.set(next,3*cursor+3);
+        strengths[cursor++]=strength;
+        strengths[cursor++]=strength;
         previous = next;
       }
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('strength', new THREE.BufferAttribute(strengths, 1));
   const material = new THREE.ShaderMaterial({
     // Drape the outlines over the same geodetic surface. The fragment's
     // nearSide mask hides the back of the globe and the grazing horizon.
@@ -1496,19 +1528,26 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
   // Compile a light first pass with real terrain, illumination and advected
   // weather. Keep the expensive programs out of the active scene until BOTH
   // are ready, so cloud tops and their shadows change detail together.
-  let readyStages;
-  async function prepare(camera) {
+  let readyStages, compileDetail, detailJob, preview = false;
+  function startDetail() {
+    if (compileDetail && !detailJob) {
+      detailJob = compileDetail();
+      compileDetail = null;
+      // A preview remains usable on a driver failure. Keep the original
+      // rejection for callers that explicitly require a full-quality export.
+      detailJob.catch(error => console.warn('Keeping the initial Earth shading',error));
+    }
+    return detailJob;
+  }
+  async function prepare(camera, progressive = false) {
     refreshWeather(performance.now());
-    // Compact sessions cannot afford two complete sets of GPU programs
-    // while the spacecraft is loading. Compile the final shaders once.
-    if (reduced || !renderer.extensions.has('KHR_parallel_shader_compile')) {
+    if (!progressive) {
       await renderer.compileAsync(scene, camera);
       return;
     }
-    const full = new THREE.Group();
+    preview = true;
     const stages = [relief.mesh, cloudDeck].map(mesh => {
       const original = mesh.material;
-      full.add(new THREE.Mesh(mesh.geometry, original));
       mesh.material = new THREE.ShaderMaterial({
         vertexShader: original.vertexShader, fragmentShader: original.fragmentShader,
         transparent: original.transparent, depthWrite: original.depthWrite,
@@ -1517,15 +1556,37 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
       return { mesh, original };
     });
     await renderer.compileAsync(scene, camera);
-    // The group shares geometries and uniforms. Compiling it does not
-    // render another globe or upload another copy of the tile atlas.
-    void renderer.compileAsync(full, camera, scene).then(() => {
+    // Wait for the first actual globe frame. A map-only visit doesn't
+    // need the detailed 3D programs. No second atlas or framebuffer.
+    compileDetail = async () => {
+      const compile = ({mesh,original}) => {
+        const group = new THREE.Group();
+        group.add(new THREE.Mesh(mesh.geometry,original));
+        return renderer.compileAsync(group,camera,scene);
+      };
+      const serial = !renderer.extensions.has('KHR_parallel_shader_compile') ||
+        (reduced && ((navigator.deviceMemory??4)<4 || (navigator.hardwareConcurrency??4)<4));
+      if (serial) {
+        // Bound peak compiler scratch memory, including on software GL.
+        for (const stage of stages) {
+          await yieldFrame();
+          await compile(stage);
+        }
+      } else await Promise.all(stages.map(compile));
       readyStages = stages;
-    }).catch(error => console.warn('Keeping the initial Earth shading', error));
+    };
   }
 
   return {
     prepare,
+    get preview() { return preview; },
+    afterDraw() {
+      if (compileDetail && !detailJob) setTimeout(startDetail,0);
+    },
+    async fullQuality() {
+      await startDetail();
+      this.useFullDetail();
+    },
     // Some drivers defer pipeline work to the first draw. Switch between
     // frames once the gesture ends, even if linking finished mid-drag.
     useFullDetail() {
@@ -1535,6 +1596,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
         mesh.material = original;
       }
       readyStages = null;
+      preview = false;
     },
     earthshine,
     moon,
@@ -1553,6 +1615,7 @@ export async function loadEarth(scene, renderer, smallScreen, sunAt, reduced=fal
     siteSunlight: siteSunlight(renderer, uniforms),
     setCloudShadows(value) { uniforms.cloudShadows.value = value; },
     setCloudVisibility(value) { cloudsVisible=value; },
+    setMoonVisibility(value) { moon.visible=value; },
     setLowDetail(value) { uniforms.lowDetail.value = value; },
     reflectOn(material, finish) { reflectEarth(material, air.position, uniforms, finish); },
     setBorders(value) {

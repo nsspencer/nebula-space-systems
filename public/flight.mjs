@@ -26,7 +26,7 @@ const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const boardingMs = 1620;
 const timestamp = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
 
-export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError,satellitePanel }) {
+export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError,satellitePanel, deferEarth=false }) {
   const get = id => document.getElementById(id);
   const shell = get('orbit-view');
   const windowLayer = get('orbit-window');
@@ -60,7 +60,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   }
   const ground = document.querySelector('.plate');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const scene = await createOrbitScene(canvas);
+  const scene = await createOrbitScene(canvas,{defer:deferEarth});
   const hintRide = () => { if (globe && selectedRecord && !fly.hidden) scene.prefetchModel(selectedRecord); };
   fly.addEventListener('pointerenter',hintRide);
   fly.addEventListener('focus',hintRide);
@@ -323,6 +323,16 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   let pendingSwap, dissolve, preload;
   let progress = 0;
   let frame = 0;
+  if(deferEarth){
+    canvas.setAttribute('aria-busy','true');
+    scene.ready.then(()=>{
+      canvas.removeAttribute('aria-busy');
+      if(!frame&&!shell.hidden&&!document.hidden)frame=requestAnimationFrame(animate);
+    },error=>{
+      canvas.removeAttribute('aria-busy');
+      onError(error.message || 'Unable to load the Earth view.');
+    });
+  }
   const pointers = new Map();
   const orbit = orbitControl();
   const controls = { orbit: orbit.current, yaw: 0, pitch: 0, zoom: 0, manual: false, band: 0, selected: false, instruments: true };
@@ -675,6 +685,20 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     controls.manual=true;
   }
   let captureJob,mapOutput,exporting=false;
+  // Share the live renderer's warmup with exports. Canceling a capture
+  // releases the waiter immediately without stopping the visible globe.
+  async function readyForCapture(view,signal){
+    signal?.throwIfAborted();
+    const wait=view==='globe'||view==='ride'?scene.fullQuality():scene.ready;
+    if(!signal)return wait;
+    let stop;
+    const canceled=new Promise((_,reject)=>{
+      stop=()=>reject(signal.reason);
+      signal.addEventListener('abort',stop,{once:true});
+    });
+    try{await Promise.race([wait,canceled]);}
+    finally{signal.removeEventListener('abort',stop);}
+  }
   function exportPresentation(options,hooks={}){
     return catalogUpdates.hold(async()=>{
       if(!scenarioWindow())await groups.ready();
@@ -689,6 +713,8 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     const project=scenarioWindow(),restoreTime=timeNow(),rate=playbackRate(),live=isLive(),map=isFlat();
     const initial=currentCamera(),manual=controls.manual,following=controls.followFootprint;
     const view=activeWindow(project),windowId=view?.id;
+    // Captures must never bake in preview shading.
+    await readyForCapture(initial.view,signal);
     const verifyPins=!project&&pins.status().total?await pins.ready(signal):null;
     if(map&&controls.instruments)await world.readyLines(controls.layers,controls.display,signal);
     if(exporting||motion||shell.hidden||project!==scenarioWindow()||initial.view!==layerView())throw Error('The source changed while loading catalog pins.');
@@ -863,7 +889,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   function animate(now) {
     frame = 0;
-    if (document.hidden) return;
+    if (document.hidden || !scene.drawable) return;
     const transitioning = Boolean(motion);
     const active = transitioning || controls.approach || playbackRate() > 1 || now < interactiveUntil;
     const cap = frameRate.value === 'auto' ? (active ? 60 : 30) : Number(frameRate.value);
@@ -1821,7 +1847,16 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       shell.hidden = false;
       ground.inert = true;
       clearView(document.body.classList.contains('wall'));
-      transition('departing',!earthLink&&!flat?{station:stationPoint()}:null);
+      if(arrived){
+        // Studio opens directly at its saved pose. Avoid taking focus
+        // from a form or waiting for a flight from an invisible sky.
+        progress=1;
+        shell.dataset.phase='orbit';
+        windowLayer.style.opacity='1';
+        shell.style.setProperty('--orbit-hud',1);
+        nextRender=0;
+        if(!frame&&scene.drawable)frame=requestAnimationFrame(animate);
+      }else transition('departing',!earthLink&&!flat?{station:stationPoint()}:null);
       if (selectedId) {
         void selectGlobe(selectedId, true);
         if (analyze) analysis.show(true);
@@ -1962,7 +1997,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     map.show(false);
     analysis.show(false);
     enterSky(satelliteId);
-    if (shell.dataset.phase === 'departing' && progress < 0.52) finish();
+    if (!scene.drawable || (shell.dataset.phase === 'departing' && progress < 0.52)) finish();
     else transition('returning',globe&&!isFlat()?{station:stationPoint(),start:currentPose()}:null);
   }
 
@@ -2213,7 +2248,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     },
     get weather(){return scene.weather;},
     get flashes(){return scene.lightning;},
-    showWorld,resetView,selectFrame,rideSelected,exportPresentation,
+    showWorld,resetView,selectFrame,rideSelected,exportPresentation,readyForCapture,
     fitSelected,
     vertexScene,
     get graphics(){return structuredClone(controls.display??visualDefaults);},

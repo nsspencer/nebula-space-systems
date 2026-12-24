@@ -552,6 +552,16 @@ test('Path controls round-trip signed bounds and convert units. Legend navigatio
         assert.equal(blob.type,'image/png');
         assert.deepEqual(seen,[epoch+9000]);assert.equal(pane.lastEpoch,epoch+8000);
         assert.equal(pane.exporting,false);assert.equal(api.describe()[0].time,epoch+8000);
+        const originalFlight=ctx.flight;
+        let failWarmup;
+        ctx.flight=()=>({active:true,readyForCapture:()=>new Promise((_,reject)=>{failWarmup=reject;})});
+        const warming=api.capture(0,{width:16,height:16});
+        assert.throws(()=>api.style(0,{name:'Busy during warmup'}),/export/);
+        assert.equal(pane.request,null);
+        failWarmup(Error('Renderer failed'));
+        await assert.rejects(warming,/Renderer failed/);
+        assert.equal(pane.exporting,false);
+        ctx.flight=originalFlight;
         const controller=new AbortController();
         const abort=api.capture(0,{width:16,height:16},{signal:controller.signal});
         controller.abort();

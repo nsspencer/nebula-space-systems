@@ -296,7 +296,7 @@ export function createGroundMap(scene, satellite, bind) {
   const follow = get('orbit-map-follow');
   const expand = get('orbit-map-expand');
   const canvas = get('orbit-map-canvas');
-  const surface = createMapSurface(scene.mapAssets);
+  let surface;
   const flashes = lightningOverlay(get('orbit-map-flashes'), scene.mapFlashes);
   const layers = { clouds: true, lightning: true, night: true };
   const lightningButton = get('map-lightning');
@@ -338,6 +338,8 @@ export function createGroundMap(scene, satellite, bind) {
     lastFrame = [state, time, observer];
     if (panel.classList.contains('expanded')) get('orbit-map-location').textContent = get('orbit-ground-track').textContent;
     const assets = scene.mapAssets;
+    if (!assets) return;
+    surface ??= createMapSurface(assets);
     const w = canvas.clientWidth;
     if (!w) return;
     const close = follow.getAttribute('aria-pressed') === 'true';
@@ -428,7 +430,7 @@ export function createGroundMap(scene, satellite, bind) {
     }
     if (!visible) {
       flashes.clear();
-      surface.release();
+      surface?.release();
       lastFrame = null;
       lastDraw = null;
       expand.setAttribute('aria-pressed', 'false');

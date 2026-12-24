@@ -248,6 +248,14 @@ export function comparison(ctx,positions,appearance,compileTracks,field,geometry
       catch(e){p.request.reject(e);}
     },500);
     try{
+      // Reserve the pane before any asynchronous renderer work. A
+      // second export or edit cannot take its place during warmup.
+      const viewer=ctx.flight();
+      if(viewer.readyForCapture){
+        await viewer.readyForCapture(view.camera.view,hooks.signal);
+        checkVisible(p);
+        if(ctx.project!==project||view.camera.view!==p.view.camera.view)throw Error('The comparison changed while preparing the renderer.');
+      }
       return await encodeViewer(settings,start,project,{...hooks,checkpoint,frameCamera:()=>structuredClone(view.camera)},(output,time,{clip,fraction})=>new Promise((resolve,reject)=>{
         checkVisible(p);
         view.camera=shotCamera(clip.shot,fraction)??initial;

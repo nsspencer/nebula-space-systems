@@ -252,7 +252,7 @@ function vehicleAntialias(renderer) {
   return { draw, release };
 }
 
-export async function createOrbitScene(canvas) {
+export async function createOrbitScene(canvas,{defer=false}={}) {
   const smallScreen = matchMedia('(max-width: 760px)').matches;
   const reduced = earthMemoryPreference().mode==='compact';
   const compactEarth = smallScreen || reduced;
@@ -318,15 +318,29 @@ export async function createOrbitScene(canvas) {
   const fillLight = new THREE.AmbientLight(0x9eaecb, 0.16);
   vehicleScene.add(key, bounce, fillLight);
 
-  let earth;
-  try {
-    earth = await loadEarth(scene, renderer, compactEarth, time => worldVector(solarDirection(time, satellite, astronomy)).normalize(),reduced);
-    camera.position.set(0, 0, 2.0);
-    await earth.prepare(camera);
-  } catch (error) {
+  // Camera, catalog, analysis and scene configuration are usable before
+  // the first texture arrives. Coalesce early changes by property, never
+  // capture whole projects or replay an unbounded list of edits.
+  let earth, meter, drawable=false;
+  const pending = new Map();
+  function setEarth(method,value){
+    if(earth)earth[method](value);
+    else pending.set(method,value);
+  }
+  camera.position.set(0, 0, 2.0);
+  const ready = loadEarth(scene, renderer, compactEarth, time => worldVector(solarDirection(time, satellite, astronomy)).normalize(),reduced).then(async loaded=>{
+    earth=loaded;
+    meter=exposureMeter(earth.earthshine.reflectance);
+    for(const [method,value] of pending)earth[method](value);
+    pending.clear();
+    await earth.prepare(camera,true);
+    drawable=true;
+  }).catch(error=>{
+    canvas.dataset.earthQuality='failed';
     renderer.dispose();
     throw error;
-  }
+  });
+  if(!defer)await ready;
 
   let track;
   let previousTrack;
@@ -360,6 +374,8 @@ export async function createOrbitScene(canvas) {
   }
 
   const transfer = modelTransfer(async (key, bytes, signal, beforeUse) => {
+    await ready;
+    signal.throwIfAborted();
     const craft = await loadSpacecraft(key, earth, reduced, bytes);
     try {
       signal.throwIfAborted();
@@ -390,7 +406,6 @@ export async function createOrbitScene(canvas) {
     return label;
   }
 
-  const meter = exposureMeter(earth.earthshine.reflectance);
   function drawEarth(sun, time, now, vehicleLight) {
     earth.setAtmosphereTime(time);
     const moon = moonAt(time);
@@ -404,10 +419,13 @@ export async function createOrbitScene(canvas) {
     stars.material.uniforms.visibility.value = visibility;
     stars.visible = stars.userData.enabled!==false && visibility > 0.001;
     renderer.render(scene, camera);
+    const quality = earth.preview ? 'preview' : 'full';
+    if (canvas.dataset.earthQuality !== quality) canvas.dataset.earthQuality = quality;
+    earth.afterDraw();
   }
 
   function begin(earthView = false, continuous = false) {
-    if (!continuous) meter.reset();
+    if (!continuous) meter?.reset();
     globe = earthView;
     camera.fov = CAMERA_FOV;
     camera.updateProjectionMatrix();
@@ -417,11 +435,11 @@ export async function createOrbitScene(canvas) {
     if (globe) temporal.release();
     globeObjects.clear();
     orbitTrace.hide();
-    earth.earthshine.reset();
+    earth?.earthshine.reset();
     shadowDirection.set(0, 0, 0);
     averagedFrame = 17;
     lowDetail = false;
-    earth.setLowDetail(false);
+    earth?.setLowDetail(false);
     chase.reset();
     descentStart = null;
     lastCamera = null;
@@ -747,6 +765,10 @@ export async function createOrbitScene(canvas) {
   const aux=new THREE.PerspectiveCamera(CAMERA_FOV,1,camera.near,camera.far);
   let maxViewport;
   function compare(target,view,flat,map,now,time,mainLayers,equipment,capture){
+    if (!flat) {
+      earth.useFullDetail();
+      earth.afterDraw();
+    }
     const w=target.width,h=target.height;
     if(!w||!h||!canvas.width||!canvas.height)return;
     if(w>canvas.width||h>canvas.height){
@@ -811,6 +833,8 @@ export async function createOrbitScene(canvas) {
     }
   }
   return { prepareModel, prefetchModel, cancelModel:transfer.cancel, begin, setRecord, render, view, renderMap, focusAt, compare,
+    ready, get drawable(){return drawable;},
+    async fullQuality(){await ready;await earth.fullQuality();},
     rideDepth(w,h){
       if(globe||!vehicleDepth)return;
       guides??=rideDepthLayer(renderer,vehicleScene,vehicleCamera);
@@ -863,10 +887,10 @@ export async function createOrbitScene(canvas) {
     },
     setViewLayers(layers) {
       catalogLayer.visible = layers?.satellites ?? true;
-      earth.moon.visible=layers?.moon!==false;
-      earth.setBorders(layers?.borders??true);
+      setEarth('setMoonVisibility',layers?.moon!==false);
+      setEarth('setBorders',layers?.borders??true);
       stars.userData.enabled=layers?.stars??true;
-      earth.setCloudVisibility(layers?.clouds??true);
+      setEarth('setCloudVisibility',layers?.clouds??true);
     },
     locateAurora(time,sign,activity){
       const pole=new THREE.Vector3(...auroraPole).multiplyScalar(sign);
@@ -878,6 +902,7 @@ export async function createOrbitScene(canvas) {
         zoom:Math.log(.53/(Math.min(1,aspect)*(globeDistance(aspect)-1)))};
     },
     locateClouds(time, shadows = false) {
+      if(!earth)return null;
       const {flow,clouds,ocean} = earth.mapAssets;
       const point = shadows ? cloudShadowView(clouds, ocean, sunAt(time)) : movingCloudView(flow, clouds, sunAt(time));
       if (!point) return null;
@@ -920,10 +945,10 @@ export async function createOrbitScene(canvas) {
       return { pitch: observer.latitude * DEGREES * 0.72, yaw: sunLon + clamp(offset, -1.56, 1.56), zoom: 0 };
     },
     get track() { return track; },
-    mapAssets: earth.mapAssets,
-    setCloudMode: earth.setCloudMode,
-    setAurora: earth.setAurora,
-    setCloudShadows: earth.setCloudShadows,
+    get mapAssets(){return earth?.mapAssets;},
+    setCloudMode:value=>setEarth('setCloudMode',value),
+    setAurora:value=>setEarth('setAurora',value),
+    setCloudShadows:value=>setEarth('setCloudShadows',value),
     mapFlashes: lightning.active,
     setMapLightning: lightning.setMapEnabled,
     end() { temporal.release(); },
@@ -941,6 +966,6 @@ export async function createOrbitScene(canvas) {
     }, setLightning: lightning.setEnabled,
     setCameraMotion(value) { movingCamera = value; },
     get lightning() { return lightning.status; },
-    setOverlays(value) { objects.enabled = value; earth.setBorders(value); },
-    get weather() { return earth.weather; } };
+    setOverlays(value) { objects.enabled = value; setEarth('setBorders',value); },
+    get weather() { return earth?.weather??{status:'checking'}; } };
 }
