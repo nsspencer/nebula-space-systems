@@ -48,6 +48,10 @@ async function isolate(input,ctx){
     workerMiB:Math.max(1,Math.min(budget.memoryMiB,limits.memoryMiB,Math.ceil(input.options.maxBytes*3/MiB)+48)),
     cancel:()=>controller.abort(),releaseAfterTeardown:true},budget);
   const stop=()=>request.stop();
+  const progress=value=>{
+    request.progress(value);
+    ctx.onProgress?.({progress:value,total:1,message:'Converting '+input.format.toUpperCase()});
+  };
   signal.addEventListener('abort',stop,{once:true});
   try{
     signal.throwIfAborted();
@@ -57,10 +61,10 @@ async function isolate(input,ctx){
     if(typeof Worker!=='function'){
       ensure(typeof window==='undefined','A module worker is required for file exchange.');
       const {exchangeTask}=await import('./science-codecs.mjs');
-      return await exchangeTask({...input,options:{...input.options,signal:runSignal}},request.progress);
+      return await exchangeTask({...input,options:{...input.options,signal:runSignal}},progress);
     }
     const worker=new Worker(new URL('./science-file-worker.mjs',import.meta.url),{type:'module'});
-    return await runTask(worker,'exchange',input,{signal:runSignal,timeoutMs:limits.timeoutMs,progress:request.progress});
+    return await runTask(worker,'exchange',input,{signal:runSignal,timeoutMs:limits.timeoutMs,progress});
   }finally{signal.removeEventListener('abort',stop);request.release()}
 }
 async function png(svg,limits){
@@ -83,8 +87,12 @@ export async function exchange(a,ctx){
   if(mode==='decode'){
     check('write');
     ensure(id&&transfer,'Choose the uploaded file and destination dataset ID.');
-    const {blob}=transfers.uploaded(transfer,'science',signal);
-    return isolate({blob,format,options},ctx);
+    const key=JSON.stringify([ctx.expected,id,format,options,limits]);
+    return transfers.decodeScience(transfer,{signal,key,commit:a.commit,maxBytes},async blob=>{
+      const result=await isolate({blob,format,options},ctx);
+      guard();
+      return result;
+    });
   }
   const {file,run,style}=resolve(a,model);
   const preview=preflight(file,a,run,maxBytes);

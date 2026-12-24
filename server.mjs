@@ -117,7 +117,7 @@ export const assets = new Map([
     'studio-link-pass','geography','geography-editor','geography-layer','analysis-api','analysis-recipe','analysis-providers','coverage-stream',
     'zonal', 'definitions', 'figures', 'trades', 'coverage-editor', 'trade-panel','result-channel','study-outputs','constellation-panel','fleet-fixture',
     'components','component-catalog','component-math','civil-altimeter','forces','force-editor','force-calibration','force-calibration-panel','force-data','force-solver','nrlmsise',
-    'lab-trade','lab-trade-panel','trade-convergence','experiment','iau','iau-series',
+    'lab-trade','lab-trade-panel','trade-convergence','experiment','iau','iau-series','utc-offsets','orbit-file',
     'automation-contracts','automation-query','automation-recovery','automation-review-ui','automation-review',
     'workflow-expressions','workflow-plan','workflow-schema','workflow-service',
     'agent-render','agent-camera','automation-physics','plot-schema','mcp-chart','plot-statistics','trace-editor',

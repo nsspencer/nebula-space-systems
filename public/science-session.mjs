@@ -13,6 +13,7 @@ import {hasLinks,linkPlan,linkOutput,requestLinks,refreshChain,liveNode,detached
 import {readCheckpoint,localStatus,discardCheckpoint} from './science-checkpoint.mjs';
 
 const MiB=1048576;
+let exchangeHandler;
 const sharing=['id','runId','output','format','columns','includeAxes','includeCode','variable','objectId','name'];
 const accepted={
   figure:['id','runId','output','figure','columns','format','dataOnly','includeAxes'],
@@ -118,7 +119,7 @@ export async function executeScience(a,ctx){
   async function apply(next,preview,lab){
     guard();
     ctx.draftApply?.({...source,science:next,...(lab&&{lab})});
-    if(a.commit)await ctx.publish({...source,science:next,...(lab&&{lab})},expected,signal);
+    if(a.commit)await ctx.publish({...source,science:next,...(lab&&{lab})},expected,signal,{scienceOnly:!lab});
     return {mode,preview,committed:!!a.commit};
   }
   if(a.revision!=null)checkRevision(a.revision);
@@ -127,10 +128,12 @@ export async function executeScience(a,ctx){
     ctx.check('write');checkRevision(a.revision);
   }
   if(['disclosure','encode','decode','figure'].includes(mode)){
-    const {exchange}=await import('./science-exchange.mjs');
+    const exchange=exchangeHandler??=(await import('./science-exchange.mjs')).exchange;
     const result=await exchange(a,{...ctx,model,limits});
     guard();
     if(mode!=='decode')return result;
+    // A transfer can be dropped while a worker reply is being delivered.
+    ctx.transfers.uploaded(a.transfer,'science',signal);
     const {file}=result;
     return apply(withDataset(model,id,a.name??file.table.name??id,file),{id,...info(file),axes:file.axes?.map(x=>x.id)});
   }

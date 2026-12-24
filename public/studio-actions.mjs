@@ -29,8 +29,9 @@ export function commands(ctx){
     const before=structuredClone(ctx.snapshot());
     const workspace=graphics?propertyWorkspaceEdit(before.workspace,next.workspace,'@graphics'):options.workspace;
     const transaction={token:Symbol(),workspace,inverse:options.inverse};
-    await ctx.commit(next,id,{visual:true,restoreDesk,outputsOnly,rideDisplay:options.rideDisplay,transaction});
-    changed.push({before,next:structuredClone(ctx.snapshot()),id,label,restoreDesk,outputsOnly,transaction});
+    const scienceOnly=options.scienceOnly;
+    await ctx.commit(next,id,{visual:true,restoreDesk,outputsOnly,scienceOnly,rideDisplay:options.rideDisplay,transaction});
+    changed.push({before,next:structuredClone(ctx.snapshot()),id,label,restoreDesk,outputsOnly,scienceOnly,transaction});
     if(changed.length>16)changed.shift();undone.length=0;
     ctx.say(label+' · Undo with Ctrl+Z');
   }
@@ -85,7 +86,8 @@ export function commands(ctx){
       }
       transaction.workspace=ws;
     }
-    await ctx.commit(copy,copy.workspace.desk.selected??null,{visual:true,restoreDesk:item.restoreDesk,outputsOnly:item.outputsOnly,transaction});a.pop();b.push(item);
+    await ctx.commit(copy,copy.workspace.desk.selected??null,{visual:true,restoreDesk:item.restoreDesk,
+      outputsOnly:item.outputsOnly,scienceOnly:item.scienceOnly,transaction});a.pop();b.push(item);
     ctx.say((undo?'Undid ':'Redid ')+item.label);
   }
   async function visibility(ids,status){

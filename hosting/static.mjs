@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {readPublicObserver,checkPublicFile} from './release-privacy.mjs';
 import {agentSettings} from '../public/agent-settings.mjs';
 import {webBridge} from './mcp-download.mjs';
+import {fileWorkerBundle} from './science-worker.mjs';
 
 const publicSite=process.argv.includes('--public-site');
 // The LAN packager gives us an empty staging directory. Never read deployment
@@ -131,7 +132,9 @@ for(const file of await readdir(root,{recursive:true,withFileTypes:true})){
 for(const [name,source] of files){
   const dest=join(root,name);
   await mkdir(dirname(dest),{recursive:true});
-  if(Object.hasOwn(transforms,name)){
+  if(name==='science-file-worker.mjs'){
+    await writeFile(dest,await fileWorkerBundle(source));
+  }else if(Object.hasOwn(transforms,name)){
     const [from,to]=transforms[name];
     const text=await readFile(source,'utf8');
     if(!text.includes(from))throw Error('Build input changed: '+source);

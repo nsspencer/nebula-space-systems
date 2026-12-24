@@ -17,6 +17,10 @@ import {workbenchRequestKey,rawWorkbenchRequestKey} from './science-links.mjs';
 import {revisionKey} from './run-manifest.mjs';
 import {plotExamples,withChart} from './plot-schema.mjs';
 
+// Cache only the resolved handler. Even an already-loaded dynamic import
+// waits on the browser's task queue, which can be busy drawing Earth.
+let scienceHandler;
+
 function work(data,signal,onUpdate){
   signal.throwIfAborted();
   return new Promise((resolve,reject)=>{
@@ -157,6 +161,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     if(next){
       // Operator edits are a history boundary. Agent undo must never undo human work.
       project=validateScenario(next);revision=stamp(project);back.length=forward.length=0;
+      transfers.clearPreview();
       live?.refresh?.(current);
     }
     log('operator.'+kind,true);
@@ -177,6 +182,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         dst.push(project);src.pop();
       }else if(!options.view){back.push(project);forward.length=0}
       project=applied?validateScenario(applied):checked;revision=stamp(project);
+      transfers.clearPreview();
       live?.refresh?.(current);
       return details(project);
     };
@@ -364,7 +370,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     }
     switch(name){
       case 'of_custom':{
-        const {executeScience}=await import('./science-session.mjs');
+        const executeScience=scienceHandler??=(await import('./science-session.mjs')).executeScience;
         const jobProject=()=>{
           check('run');
           if(project.id!==source.id)throw problem('STALE','The active mission changed.');
@@ -378,7 +384,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         const validateStyle=settings=>checkArguments(definition('of_view'),{...settings,window:'dashboard'});
         const validateEdit=edit=>checkArguments(definition('of_custom'),edit);
         return executeScience(a,{source,expected,signal,worker,runKey,validateRequest,validateTransform,validateStyle,validateEdit,computer:compute(),completed,typedSource,current,
-          showEditor:live?.showEditor,transfers,begin,guard,jobProject,check,checkRevision,publish,problem});
+          showEditor:live?.showEditor,transfers,onProgress,begin,guard,jobProject,check,checkRevision,publish,problem});
       }
       case 'of_live':return {mode:live?.mode??'independent',follow:!!live?.follow(),...live?.read(),
         sequence,events:structuredClone(audit.filter(e=>e.sequence>(a.since??0)).slice(-60))};
@@ -1100,7 +1106,14 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
     check('read');check('run');check('export');
     return structuredClone(completed(id).project);
   }
-  return {call,close,capture,tables,reportProject,grants:[...scopes],download:descriptor=>transfers.verifiedDownload(descriptor,lifetime.signal),snapshot:()=>{check('read');return structuredClone(project)},audit:()=>structuredClone(audit),
+  return {call,close,capture,tables,reportProject,grants:[...scopes],
+    uploadScience(file,signal){
+      check('read');
+      if(paused)throw problem('PAUSED','Operator paused the session.');
+      return transfers.uploadScience(file,signal);
+    },
+    download:(descriptor,signal)=>transfers.verifiedDownload(descriptor,signal?AbortSignal.any([lifetime.signal,signal]):lifetime.signal),
+    snapshot:()=>{check('read');return structuredClone(project)},audit:()=>structuredClone(audit),
     inspectLocal:(includeRecovery=true)=>{check('read');return {revision,paused,name:project.name,jobs:[...jobs.values()].map(describe),
       ...(includeRecovery&&{retries:structuredClone([...receipts.values()]),workflows:flows?.snapshot()??workflows}),workflowStatus:flows?.list()??[]}},
     checkpointLocal:()=>{check('read');return checkpoint(project,sessionStates)},

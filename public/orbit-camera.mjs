@@ -8,6 +8,28 @@ export const MIN_GLOBE_ZOOM = -8.35;
 const LENS_START = -6.75;
 // Normalize the nearby model scene to this radius for consistent clipping and shadows.
 export const MODEL_RADIUS = 14;
+
+// Measure only the first animation callback following a draw. A configured
+// FPS cap or time we deliberately leave for the UI must not count as GPU lag.
+// Give workers, input and transport callbacks a turn on overloaded machines.
+export function studioFramePacer(){
+  let lastDraw, misses=0, resume=0;
+  return (now,idle,due)=>{
+    if(!idle){
+      lastDraw=undefined;misses=resume=0;
+      return false;
+    }
+    if(lastDraw!==undefined){
+      const gap=now-lastDraw;
+      lastDraw=undefined;
+      misses=gap>=100&&gap<2500?misses+1:0;
+      if(misses>=2)resume=now+Math.min(800,gap*2);
+    }
+    if(now<resume)return true;
+    if(due)lastDraw=now;
+    return false;
+  };
+}
 const DEGREES = Math.PI / 180;
 const clamp = THREE.MathUtils.clamp;
 const segment = THREE.MathUtils.smoothstep;

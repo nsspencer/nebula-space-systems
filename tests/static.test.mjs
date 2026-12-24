@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resize} from '../public/static-weather.mjs';
 import {assets} from '../server.mjs';
+import {fileWorkerBundle} from '../hosting/science-worker.mjs';
 import {publicObserver,checkPublicFile} from '../hosting/release-privacy.mjs';
 
 test('public releases accept only the neutral observer and reject private fields',async()=>{
@@ -43,6 +44,14 @@ test('static export preserves all served assets except transport switches',{skip
   for(const [url,[file]] of assets) {
     if(['/site-mode.mjs','/weather-tracker.mjs'].includes(url))continue;
     const dest='.orbital-static'+(url==='/'?'/index.html':url);
+    if(url==='/science-file-worker.mjs'){
+      const bytes=await fileWorkerBundle(file);
+      assert.equal(await hash(dest),createHash('sha256').update(bytes).digest('hex'));
+      const js=new TextDecoder().decode(bytes);
+      assert.deepEqual([...js.matchAll(/\bimport\("([^"]+)"\)/g)].map(m=>m[1]),['/vendor/h5/hdf5_hl.js']);
+      assert.ok(bytes.length<350*1024,'Keep orbit dynamics and HDF5 out of the base file worker');
+      continue;
+    }
     assert.equal(await hash(dest),await hash(file.replace(/^output\//,'examples/bundled/')),url);
   }
   const root='.orbital-static/feeds/';

@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import {uploadArtifact,downloadArtifact} from '../agent-client.mjs';
 import {automationFixture} from './automation-fixture.mjs';
+import {measureExchange,largerImport} from './science-exchange-profile.mjs';
 import {guardGraphics} from './guard-graphics.mjs';
 guardGraphics(import.meta.url);
 
 // Use the checksummed production bridge only for an explicit release check.
 const liveScience=process.env.NEBULA_SCIENCE_LIVE==='yes';
-const {page,connect,client,errors,close}=await automationFixture({agentOnly:true,liveScience});
+const profile=process.env.NEBULA_EXCHANGE_PROFILE;
+if(profile)assert.match(profile,/^(routed-)?(desktop|software)$/);
+const {page,connect,client,errors,close}=await automationFixture({agentOnly:true,liveScience,
+  staticScience:process.env.NEBULA_EXCHANGE_STATIC==='yes',
+  observeOnly:liveScience&&!!profile&&!profile.startsWith('routed-'),
+  softwareGraphics:profile?profile.endsWith('software'):liveScience});
+const {mark,observe,sample}=measureExchange(page,!!profile);
 const editor=page.locator('#sd-science');
 const click=name=>editor.getByRole('button',{name,exact:true}).click();
 let revision;
 async function call(name,args){
-  const reply=await client.call(name,args,{signal:AbortSignal.timeout(liveScience?60000:15000)});
+  const reply=await client.call(name,args,{signal:AbortSignal.timeout(liveScience||profile?60000:15000)});
   assert.ok(reply.ok,name+' '+args.mode+' '+args.format+' '+JSON.stringify(reply.error));
   revision=reply.revision;
+  mark([name,args.mode,args.format].filter(Boolean).join(' '));
   return reply.data;
 }
 const custom=args=>call('of_custom',args);
@@ -27,17 +35,18 @@ async function read(file){
   return Buffer.concat(chunks);
 }
 try{
-  page.setDefaultTimeout(liveScience?45000:10000);
+  page.setDefaultTimeout(liveScience||profile?45000:10000);
   await connect(['write','run','export'],'live');
   await page.locator('#of-pair [data-hide]').click();
   await call('of_status',{compact:true});
+  if(profile)await observe();
   const start=Date.UTC(2026,0,1);
   await call('of_new',{revision,start,end:start+3600000,epoch:start,name:'Field exchange'});
   const data={version:1,name:'Signal',columns:[{id:'z',unit:'m'}],rows:[[0],[116],[2],[3]],
     quality:[{},{z:'excluded'},{},{}],kind:'matrix',shape:[2,2],
     axes:[{id:'x',unit:'km',values:[20,25]},{id:'y',unit:'km',values:[2,7]}]};
   await capture('sample',data);
-  for(const format of ['arrow','parquet','hdf5','netcdf','npz','mat','npy','ipynb','oem','aem']){
+  for(const format of profile?['parquet','parquet']:['arrow','parquet','hdf5','netcdf','npz','mat','npy','ipynb','oem','aem']){
     const arc=['oem','aem'].includes(format),rotation=format==='aem';
     if(arc){
       const columns=[{id:'time',type:'time',unit:'ms'},...(rotation?['qx','qy','qz','qw']:['x','y','z','vx','vy','vz'])
@@ -52,13 +61,15 @@ try{
     const bytes=await read(file);
     sizes[format]=bytes.length;
     const {transfer}=await uploadArtifact(client,'science',new Blob([bytes]));
+    mark('transfer');
     const decoded=await custom({mode:'decode',id:'checked',transfer,format});
     assert.equal(decoded.preview.rows,arc?2:4,format);
     if(!arc)assert.deepEqual(decoded.preview.shape,[2,2],format);
     await drop(transfer);
+    if(profile)await sample();
   }
-  await capture('grid',{...data,quality:[{},{},{},{}]});
-  for(const format of ['png','svg']){
+  if(!profile)await capture('grid',{...data,quality:[{},{},{},{}]});
+  for(const format of profile?[]:['png','svg']){
     const {file}=await custom({mode:'figure',format,id:'grid',includeAxes:true,figure:{kind:'surface',x:'x',y:'y',z:'z'}});
     const bytes=await read(file);sizes[format]=bytes.length;
     assert.ok(format==='png'?bytes.subarray(1,4).toString()==='PNG':bytes.includes('<svg'));
@@ -68,30 +79,41 @@ try{
   await pick.waitFor();
   assert.equal(await pick.inputValue(),'data:sample');
   await editor.locator('select[name="File format"]').selectOption('parquet');
+  mark('GUI ready');
   await click('Preview disclosure');
   await editor.getByText('Coordinate axes omitted.',{exact:true}).waitFor();
+  mark('GUI disclosure');
   await editor.getByLabel('Include coordinate axes').check();
   assert.equal(await editor.getByRole('button',{name:'Save reviewed file'}).isVisible(),false);
   await click('Preview disclosure');
   await editor.getByText(/x · 2 coordinates/).first().waitFor();
+  mark('GUI disclose axes');
   const ready=page.waitForEvent('download');
   await click('Save reviewed file');
   const download=await ready,chunks=[];
   for await(const chunk of await download.createReadStream())chunks.push(chunk);
   await download.delete();
+  mark('GUI save');
   await editor.locator('summary').filter({hasText:'Import a scientific file'}).click();
   await editor.getByLabel('Scientific file',{exact:true}).setInputFiles({name:'sample.parquet',
     mimeType:'application/octet-stream',buffer:Buffer.concat(chunks)});
   await editor.locator('input[name="New dataset ID"]').fill('newgrid');
+  mark('GUI selected');
   await click('Preview file');
+  await editor.getByRole('button',{name:'Import dataset',exact:true}).waitFor();
+  mark('GUI preview');
   await click('Import dataset');
   await editor.getByText(/Imported newgrid/).waitFor();
+  const extra=mark('GUI import');
+  if(profile)await sample();
+  else assert.equal(extra,0,'Accepting this preview must not start another worker');
   const {comparison}=await custom({mode:'compare',id:'sample',otherId:'newgrid'});
   assert.equal(comparison.columns[0].maskChanges,0);
   assert.equal(comparison.columns[0].rmse,0);
   const {summary}=await custom({mode:'summary',id:'newgrid'});
   assert.equal(summary.columns[0].max,3);
   assert.equal(summary.columns[0].excluded,1);
+  if(profile?.endsWith('desktop'))await largerImport({editor,click,custom,mark});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({sizes,masked:true,reviewed:true}));
 }catch(error){

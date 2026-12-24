@@ -75,7 +75,8 @@ const fields={
 };
 export function createTransfers({check}){
   const entries=new Map();
-  let closed=false;
+  let closed=false,preview;
+  function clearPreview(){preview=undefined}
   function active(signal){
     signal?.throwIfAborted();
     if(closed)fail('REVOKED','Transfer session has closed.','','Pair a new session.');
@@ -120,7 +121,11 @@ export function createTransfers({check}){
       return summary(t);
     }
     const t=lookup(transfer,signal);
-    if(action==='drop'){entries.delete(transfer);return {transfer,dropped:true};}
+    if(action==='drop'){
+      if(preview?.transfer===transfer)clearPreview();
+      entries.delete(transfer);return {transfer,dropped:true};
+    }
+    if(t.local&&!t.sha256)fail('TRANSFER_INCOMPLETE','Decode the local file to compute its checksum.','transfer');
     if(action==='status')return summary(t);
     if(action==='read'){
       assert(t.direction==='download','Only exported artifacts may be read.','transfer');
@@ -162,6 +167,39 @@ export function createTransfers({check}){
     assert(t.direction==='upload'&&t.kind===kind,'Use a completed '+kind+' upload.','transfer');
     if(!t.ready)fail('TRANSFER_INCOMPLETE','Call finish before using the upload.','transfer');
     return {blob:t.blob,...summary(t)};
+  }
+  // Only the owning editor can stage a Blob. Slice strips file names and
+  // other File metadata without reading bytes or copying them through JSON.
+  function uploadScience(file,signal){
+    active(signal);check('run');grant('upload','science');
+    assert(file instanceof Blob&&file.size>0,'Choose a nonempty scientific file.');
+    const blob=Blob.prototype.slice.call(file),transfer=token();
+    entries.set(transfer,{transfer,direction:'upload',kind:'science',local:true,ready:true,
+      bytes:blob.size,offset:blob.size,blob});
+    return transfer;
+  }
+  async function decodeScience(transfer,{signal,key,commit,maxBytes},decode){
+    const {blob}=uploaded(transfer,'science',signal);
+    const reviewed=preview;
+    clearPreview();
+    if(commit&&reviewed?.transfer===transfer&&reviewed.key===key)
+      return {file:JSON.parse(reviewed.json)};
+    const result=await decode(blob);
+    const t=lookup(transfer,signal);
+    // The codec hashes the actual source bytes in its worker. Pin that
+    // digest for local files and verify it against finalized MCP uploads.
+    const digest=result.file.table.run.metadata.sha256;
+    if(!/^[a-f0-9]{64}$/.test(digest)||t.sha256&&t.sha256!==digest)
+      discard(t,'TRANSFER_DIGEST','The decoded file failed its SHA-256 check.','transfer');
+    t.sha256=digest;
+    // A single, detached review across all handles. Large imports work as
+    // before without pinning a second copy while the operator reviews them.
+    const budget=Math.min(1048576,Math.floor(maxBytes/8));
+    if(!commit&&blob.size<=budget&&result.file.bytes*3+key.length*2<=budget){
+      const json=JSON.stringify(result.file);
+      if(2*(json.length+key.length)<=budget)preview={transfer,key,json};
+    }
+    return result;
   }
   async function text(transfer,kind,signal){
     const t=uploaded(transfer,kind,signal);
@@ -220,6 +258,6 @@ export function createTransfers({check}){
     if(hash.digest()!==sha256)fail('TRANSFER_DIGEST','The file failed its SHA-256 check.','transfer','Repeat the export.');
     return t.blob;
   }
-  function close(){closed=true;entries.clear();}
-  return {request,text,uploaded,download,downloadBlob,verifiedDownload,close};
+  function close(){closed=true;clearPreview();entries.clear();}
+  return {request,text,uploaded,uploadScience,decodeScience,clearPreview,download,downloadBlob,verifiedDownload,close};
 }

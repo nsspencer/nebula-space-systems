@@ -4,9 +4,29 @@ import * as THREE from 'three';
 import * as satellite from 'satellite.js';
 import { prepareCatalog, rideState } from '../public/astro.mjs';
 import {catalogCaption} from '../public/display.mjs';
-import { globePose, globeDistance, globeFov, MIN_GLOBE_ZOOM, CAMERA_FOV, EARTH_RADIUS_KM } from '../public/orbit-camera.mjs';
+import { globePose, globeDistance, globeFov, MIN_GLOBE_ZOOM, CAMERA_FOV, EARTH_RADIUS_KM, studioFramePacer } from '../public/orbit-camera.mjs';
 import { orbitalSnapshot, searchGlobe, bracketGlobe, globeBuffer } from '../public/orbit-catalog.mjs';
 import { createGlobeObjects, earthBlocks, pickGlobe, globeWeights, globeSpeed, sampleOrbitTrace, createOrbitTrace } from '../public/orbit-objects.mjs';
+
+test('only repeated slow draws in an idle Studio globe defer frames',()=>{
+  const defer=studioFramePacer();
+  assert.equal(defer(0,true,true),false);
+  assert.equal(defer(360,true,true),false);
+  assert.equal(defer(720,true,true),true);
+  assert.equal(defer(735,true,true),true);
+  assert.equal(defer(1440,true,true),false);
+  assert.equal(defer(1800,true,true),true);
+  // Input, timeline changes and capture immediately clear the delay.
+  assert.equal(defer(1810,false,true),false);
+  assert.equal(defer(1820,true,true),false);
+  // A frame cap, a single stall or an inactive tab cannot cause backoff.
+  for(const t of [1836,2120,2450,5200,5400])assert.equal(defer(t,true,false),false);
+  assert.equal(defer(5500,true,true),false);
+  assert.equal(defer(5900,true,true),false);
+  assert.equal(defer(5916,true,true),false);
+  assert.equal(defer(6320,true,true),false);
+  assert.equal(defer(9320,true,true),false);
+});
 
 const epoch = Date.UTC(2026, 11, 13, 12);
 test('catalog age follows the simulated clock and individual elements on map and ride',()=>{

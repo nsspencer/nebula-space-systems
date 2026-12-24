@@ -157,7 +157,7 @@ export async function openScience(ctx,target){
     session=createAutomationSession({initial:ctx.snapshot(),grants:['read','run','write','export'],live:{
       mode:'live',read:()=>({}),follow:()=>false,
       subscribe(listener){refreshSession=listener;return ()=>{refreshSession=null}},
-      async apply(next,{guard}){
+      async apply(next,{guard,scienceOnly}){
         guard();
         if(closed||ctx.project.id!==projectId)throw Error('Editor closed or scenario changed.');
         if(!writeTargets?.length)throw Error('No pending editor change.');
@@ -167,7 +167,7 @@ export async function openScience(ctx,target){
           // producer runs in one undoable edit. Preserve unrelated UI state.
           const fresh={...ctx.snapshot()};
           for(const key of writeTargets)fresh[key]=next[key];
-          await ctx.change(fresh,ctx.selected,'Custom analysis');
+          await ctx.change(fresh,ctx.selected,'Custom analysis',{scienceOnly:scienceOnly&&writeTargets.length===1&&writeTargets[0]==='science'});
           return ctx.snapshot();
         }finally{applying=false}
       }
@@ -254,7 +254,8 @@ export async function openScience(ctx,target){
     }
   }
   const ui={ctx,body,button,field,select,row,safe,sessionCall,run,debug,notice,load,section,area,minimize:w.minimize,
-    revision:()=>session.inspectLocal(false).revision,openTab:render,download:descriptor=>session.download(descriptor),
+    revision:()=>session.inspectLocal(false).revision,openTab:render,
+    uploadScience:(file,signal)=>session.uploadScience(file,signal),download:(descriptor,signal)=>session.download(descriptor,signal),
     editChecks(record,current){
       const d=current&&model().definitions.find(d=>d.id===record.analysis);
       if(d)load(d);else load(record.definition,true,record);

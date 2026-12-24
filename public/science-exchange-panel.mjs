@@ -1,33 +1,15 @@
-import {incrementalSha256} from './local-sha256.mjs';
 import {exchangeFormats} from './science-contract.mjs';
 const formats={arrow:'Arrow IPC',parquet:'Parquet',hdf5:'HDF5',netcdf:'NetCDF classic',npy:'NumPy NPY',npz:'NumPy NPZ',mat:'MATLAB MAT',oem:'CCSDS OEM',aem:'CCSDS AEM',ipynb:'Jupyter notebook'};
 const types=exchangeFormats.map(id=>[id,formats[id]]);
 const units=n=>n.toLocaleString()+' bytes';
-async function upload(file,send,update){
-  const hash=incrementalSha256();
-  for(let start=0;start<file.size;start+=262144){
-    hash.update(new Uint8Array(await file.slice(start,start+262144).arrayBuffer()));
-    update(.3*start/file.size);
-  }
-  let state=await send({action:'begin',kind:'science',bytes:file.size,sha256:hash.digest()});
-  const {transfer}=state;
-  while(state.offset<file.size){
-    const {offset,chunkBytes}=state;
-    const bytes=new Uint8Array(await file.slice(offset,offset+chunkBytes).arrayBuffer());
-    let text='';
-    for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    state=await send({action:'append',transfer,offset,base64:btoa(text)});
-    update(.3+.6*state.offset/file.size);
-  }
-  await send({action:'finish',transfer});return transfer;
-}
 
 export function scienceExchangePanel(ui){
   const {ctx,sessionCall,select,row,field,body,button,notice,section}=ui,{el}=ctx;
   const {runs=[],datasets=[],files={}}=ctx.project.science??{};
   let controller,closed=false,transfer,save;
   const release=key=>key&&sessionCall({action:'drop',transfer:key},'of_transfer').catch(()=>{});
-  const send=(args,tool='of_custom',write=false)=>sessionCall(args,tool,write,{signal:controller.signal});
+  const send=(args,tool='of_custom',write=false)=>sessionCall(args,tool,write,{
+    signal:controller.signal,onProgress:event=>{progress.value=event.progress}});
   const clear=()=>{if(transfer){void release(transfer);transfer=null}};
   const work=el(body,'div');
   const status=row(body),progress=el(status,'progress'),stop=button(status,'Cancel transfer',()=>controller?.abort());
@@ -104,7 +86,7 @@ export function scienceExchangePanel(ui){
     save=button(buttons,'Save reviewed file',task(async()=>{
       const {file}=await send({...reviewed,mode:'encode'});
       try{
-        const blob=await ui.download(file);
+        const blob=await ui.download(file,controller.signal);
         if(closed||controller.signal.aborted)return;
         const link=document.createElement('a');
         link.href=URL.createObjectURL(blob);link.download=file.name;link.click();
@@ -131,12 +113,8 @@ export function scienceExchangePanel(ui){
     const {limits}=await send({mode:'environment'});
     if(file.size*2>limits.bufferBytes)throw Error('The file exceeds the current browser workspace. Select a smaller file or adjust memory settings.');
     try{
-      const handle=await upload(file,async a=>{
-        const state=await send(a,'of_transfer');
-        if(a.action==='begin')transfer=state.transfer;
-        return state;
-      },ratio=>{controller.signal.throwIfAborted();progress.value=ratio});
-      proposal={mode:'decode',id:id.value.trim(),format:type.value,revision,transfer:handle,
+      transfer=ui.uploadScience(file,controller.signal);
+      proposal={mode:'decode',id:id.value.trim(),format:type.value,revision,transfer,
         ...(variable.value.trim()&&{variable:variable.value.trim()}),...(arc.value!==''&&{arc:arc.valueAsNumber})};
       const {preview}=await send(proposal);
       el(details,'p',preview.rows+' rows · '+preview.columns.map(c=>c.id).join(', ')+' · '+units(preview.bytes));

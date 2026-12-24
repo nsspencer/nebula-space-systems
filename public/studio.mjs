@@ -283,7 +283,7 @@ export function createStudio(api) {
       if(editing?.isConnected||busy||pending||document.querySelector('dialog[open]:not(#of-pair)'))
         throw Object.assign(Error('Finish the current edit or analysis before changing the view.'),{code:'BUSY'});
     },
-    async apply(next,{guard,selection,restoreDesk}){
+    async apply(next,{guard,selection,restoreDesk,scienceOnly}){
       if(busy||applyingAgent||pending||editing?.isConnected||document.querySelector('dialog[open]:not(#of-pair)'))
         throw Object.assign(Error('Studio is busy. Finish the open editor or analysis before committing.'),{code:'BUSY'});
       guard();
@@ -295,7 +295,7 @@ export function createStudio(api) {
       const inert=root.inert;
       root.inert=true;
       try{
-        await commit(next,selection,{visual:missionOpen()&&prior.id===next.id,restoreDesk,transaction:{label:'AI collaboration'}});
+        await commit(next,selection,{visual:missionOpen()&&prior.id===next.id,restoreDesk,scienceOnly,transaction:{label:'AI collaboration'}});
         if(!prior||prior.id!==next.id){toggle('tree',!mobile());toggle('inspect',true)}
         return snapshot();
       }finally{applyingAgent=false;root.inert=inert}
@@ -362,11 +362,16 @@ export function createStudio(api) {
       await projects.activate(next,focus);
     }finally{paused=busy=false;}
   }
-  async function commit(project,id=null,{visual=false,changed=true,focus=false,outputsOnly=false,rideDisplay=false,restoreDesk=false,transaction}={}) {
+  async function commit(project,id=null,{visual=false,changed=true,focus=false,outputsOnly=false,scienceOnly=false,rideDisplay=false,restoreDesk=false,transaction}={}) {
     const next=setupProject(project);
     if(p&&p.id!==next.id)await recovery.flush();
     if(rideDisplay&&busy)throw new Error('Wait for the previous change to finish.');
-    if(outputsOnly||rideDisplay)projects.active.workspace=structuredClone(next.workspace);
+    // A dataset edit still refreshes dependencies, undo and recovery below.
+    // Reinstalling an unchanged mission also resets the camera and catalog.
+    if(scienceOnly&&projects.active?.id===next.id&&visual&&!restoreDesk){
+      if(busy)throw new Error('Wait for the previous change to finish.');
+      projects.active.science=structuredClone(next.science);
+    }else if(outputsOnly||rideDisplay)projects.active.workspace=structuredClone(next.workspace);
     else if(visual){
       if(busy)throw new Error('Wait for the previous change to finish.');
       const clock=switchingView={rate:playbackRate(),at:next.time};

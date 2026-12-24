@@ -24,6 +24,22 @@ For results-only projects, the **separate** portable sharing controls can retain
 
 Pages are verified during transfer. Codecs still materialize expanded arrays inside a memory-limited job. Preview estimates are approximate. Use a smaller selection for large data. The runtime cannot guarantee an OS-level cap on malformed or highly compressed input. Prefer trusted files.
 
+## Import performance
+
+Studio passes the selected file directly to a local worker. The worker reads it and calculates its checksum. The session can reuse one small decoded preview when you click **Import dataset** with the same file, options, resource settings and scenario revision. The retained preview is limited to 1 MiB or one eighth of the active buffer allowance, whichever is smaller. Larger reviews can require a second decode. Changing the scenario or dropping the transfer clears the cached preview. MCP file transfers retain their chunk and digest checks.
+
+Saving data updates the analysis without resetting the globe. With **Auto** frame rate, Studio spaces out expensive redraws of a stationary, paused 3D Earth after consecutive slow frames. Moving the camera, changing time, playing the mission or capturing an image bypasses that delay. Rendering resolution stays unchanged.
+
+### Reproduce the timing comparison
+
+Use a developer checkout with dependencies installed. Run one browser at a time. The default `node tests/science-exchange.browser.mjs` tests ten file formats and two figure formats against a local server. To test the Pages build locally, first build the public candidate and set `NEBULA_EXCHANGE_STATIC=yes`. To test the deployed site instead, unset that flag and set `NEBULA_SCIENCE_LIVE=yes`. The live test requires a matching public bridge checksum. Use `NEBULA_VERIFY_SCHEMA=yes` for SDK response validation.
+
+For timings, set `NEBULA_EXCHANGE_PROFILE=desktop` or `software` before running the same script. Live timing profiles observe browser requests passively. Prefix either profile with `routed-` to include the acceptance harness's request interception. Check the reported renderer, animation intervals and long tasks. These are synthetic tests in a disposable browser profile.
+
+- Measure scenario startup separately. For each Parquet round trip, sum the six stage timings from disclosure through the final transfer drop. The two passes share one session. They include export, verified MCP download and upload, decode, and cleanup.
+- Add the GUI preview and import timings for click-to-completion. The desktop profile also imports a 32,768-row NPY ramp and verifies its maximum. Run several fresh profiles and compare medians on the same hardware.
+- Module counts are observed script requests. A cached response may transfer no body. The hosted worker combines its dependencies into one script and loads the HDF5 runtime on demand.
+
 ## MCP and SDKs
 
 Use the same `of_custom` operations in the paired workspace.

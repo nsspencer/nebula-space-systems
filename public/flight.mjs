@@ -9,7 +9,7 @@ import { createOrbitScene } from './orbit-scene.mjs';
 import {displayEditor,displayOverlay,workspaceMarkers,compositeViewer,captionSpace,paintCaptions} from './workspace-markers.mjs';
 import {activeWindow,captureSettings,shotCamera,renderedRecords,catalogColors,displaySettings,visualDefaults,explainCatalogMarker,noradKey} from './workspace-view.mjs';
 import { Quaternion, Vector3 } from 'three';
-import { EARTH_RADIUS_KM, MIN_GLOBE_ZOOM, globeRotation, orbitControl, globeDistance, orbitFitFraction, CAMERA_FOV, glide, advanceFlight } from './orbit-camera.mjs';
+import { EARTH_RADIUS_KM, MIN_GLOBE_ZOOM, globeRotation, orbitControl, globeDistance, orbitFitFraction, CAMERA_FOV, glide, advanceFlight, studioFramePacer } from './orbit-camera.mjs';
 import {editPlaybackRate} from './timeline.mjs';
 import { globeBuffer,catalogPins,fleetTracker } from './orbit-catalog.mjs';
 import { createWorldMap, mapWindow, coverageFootprint } from './world-map.mjs';
@@ -161,6 +161,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
   const smoothing = get('orbit-aa');
   smoothing.checked = !matchMedia('(max-width: 760px)').matches;
   let nextRender = 0;
+  const deferIdleFrame=studioFramePacer();
   let interactiveUntil = 0;
   let lastCap = 0;
   const attitudes = {
@@ -871,7 +872,11 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       lastCap = cap;
     }
     const interval = cap ? 1000 / cap : 0;
-    if (interval && now + 0.4 < nextRender) {
+    const idle=studioView&&globe&&!isFlat()&&!playbackRate()&&!active&&!pointers.size&&
+      !captureJob&&!pendingSwap&&!screenText.waiting()&&frameRate.value==='auto'&&
+      nextRender!==0&&signalTime===timeNow();
+    const due=!interval||now+0.4>=nextRender;
+    if (deferIdleFrame(now,idle,due) || !due) {
       frame = requestAnimationFrame(animate);
       return;
     }
@@ -1064,6 +1069,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      deferIdleFrame(0,false);
       cancelAnimationFrame(frame);
       frame = 0;
     } else if (!shell.hidden && !frame) {

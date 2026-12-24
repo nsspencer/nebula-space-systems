@@ -12,7 +12,7 @@ function arcFields(kind,frame){
     .map((id,i)=>({id,type:'number',unit:rotation?'1':i<3?'km':'km/s',frame}))];
 }
 async function writeArc(format,data,{objectId}){
-  const {writeOrbitFile}=await import('./orbit-exchange.mjs');
+  const {writeOrbitFile}=await import('./orbit-file.mjs');
   const frame=data.columns.find(c=>c.id===(format==='aem'?'qx':'x'))?.frame;
   check(frame&&objectId,'Choose an object ID and declare a common reference frame.');
   const indices=arcFields(format,frame).map(({id,unit})=>{
@@ -25,7 +25,7 @@ async function writeArc(format,data,{objectId}){
   return text.encode(writeOrbitFile([{type:format.toUpperCase(),frame,name:data.name,rows,objectId}]));
 }
 async function readArc(format,bytes,{arc}){
-  const {selectedArc}=await import('./orbit-exchange.mjs');
+  const {selectedArc}=await import('./orbit-file.mjs');
   const a=selectedArc(reader.decode(bytes),arc);
   check(a.type===format.toUpperCase(),'Select the matching CCSDS format.');
   return {version:1,kind:'series',time:'time',name:a.name??a.objectId??'Arc',

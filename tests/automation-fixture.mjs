@@ -15,15 +15,24 @@ function backgroundProbe(u){
     u.href==='https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetCapabilities'||
     u.origin==='https://gibs.earthdata.nasa.gov'&&!u.search&&scanWindow.test(u.pathname);
 }
-export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT_ONLY==='yes',liveScience=false}={}){
+export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT_ONLY==='yes',liveScience=false,
+  observeOnly=false,softwareGraphics=liveScience,staticScience=false}={}){
+  if(observeOnly)assert.ok(liveScience&&agentOnly);
+  if(staticScience)assert.ok(!liveScience&&agentOnly);
   if(liveScience)assert.equal(agentOnly,true,'Live science tests use the agent-only workspace');
   const app=liveScience?await (await import('./science-production.mjs')).productionBridge():
+    staticScience?await (await import('../hosting/preview.mjs')).preview(0,'.orbital-cache/pages-public'):
     await (await import('../server.mjs')).start({host:'127.0.0.1',port:0,offline:true,preloadCatalog:!agentOnly});
   let browser,client;
   const errors=[];
   const close=async()=>{try{client?.close();await browser?.close()}finally{await app.close()}};
   try{
-    browser=await chromium.launch(liveScience?{executablePath:launchOptions.executablePath,args:['--disable-gpu','--js-flags=--optimize-for-size']}:launchOptions);
+    // The timing comparison changes only rendering and interception. Preserve
+    // the usual strict route policy for acceptance, including the live smoke.
+    const args=softwareGraphics?['--disable-gpu']:[...launchOptions.args];
+    if(liveScience||softwareGraphics)args.push('--js-flags=--optimize-for-size');
+    if(observeOnly)args.push('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE www.nebulaspacesystems.com, EXCLUDE 127.0.0.1');
+    browser=await chromium.launch({...launchOptions,args});
     client=await (liveScience?app.openAutomation:openAutomation)({origin:app.url});
     if(process.env.NEBULA_VERIFY_SCHEMA==='yes'){
       const {validateToolReply,summary}=await import('../sdk/validate.mjs');
@@ -42,17 +51,25 @@ export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(liveScience?45000:16000);
     if(liveScience)await page.context().grantPermissions(['local-network-access'],{origin:app.url});
-    await (liveScience?page.context():page).route('**/*',r=>{
-      const req=r.request(),u=new URL(req.url());
+    const allowed=req=>{
+      const u=new URL(req.url());
       if(u.origin==='http://127.0.0.1:'+bridge.port&&['POST','OPTIONS'].includes(req.method())&&
-        ['/poll','/reply','/pair','/progress','/close'].includes(u.pathname))return r.continue();
-      if(liveScience&&req.method()==='GET'&&backgroundProbe(u))return r.abort();
+        ['/poll','/reply','/pair','/progress','/close'].includes(u.pathname))return true;
+      if((liveScience||staticScience)&&req.method()==='GET'&&backgroundProbe(u))return false;
       if(u.origin!==app.url||!['GET','HEAD'].includes(req.method())||u.pathname==='/api/studio-study'){
-        errors.push(req.method()+' '+u.pathname);return r.abort();
+        errors.push(req.method()+' '+u.pathname);return false;
       }
-      return r.continue();
-    });
+      return true;
+    };
+    if(observeOnly)page.context().on('request',allowed);
+    else await (liveScience||staticScience?page.context():page).route('**/*',r=>allowed(r.request())?r.continue():r.abort());
     if(!liveScience){
+      if(staticScience){
+        const version=Date.now(),publishedAt=new Date(version).toISOString();
+        const active={elements:[],publishedAt,fetchedAt:publishedAt};
+        const full={...active,elements:[['25544','ISS',version,15.5,.001,51,40,0,0,0,0,0]]};
+        await page.route(app.url+'/feeds/catalog.json',r=>r.fulfill({json:{full,active,labels:{objects:{},owners:{}},version}}));
+      }
       await page.route('**/api/updates',r=>r.fulfill({status:204}));
       await page.route('**/api/catalog',r=>r.fulfill({json:{elements:[],objects:{},owners:{},sources:[],offline:true,version:1}}));
       await page.route('**/api/config',r=>r.fulfill({json:{observer:{label:'Sample',latitude:0,longitude:0}}}));
@@ -89,5 +106,5 @@ export async function automationFixture({agentOnly=process.env.NEBULA_TEST_AGENT
       }
     }
     return {client,page,connect,disconnect,errors,close};
-  }catch(e){await close();throw e}
+  }catch(e){if(errors.length)console.error(errors.slice(0,3));await close();throw e}
 }

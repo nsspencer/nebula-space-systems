@@ -121,12 +121,15 @@ export function bindLive({host,mode,follow,review,signal}){
       await host.showEditor(target,ready);
     },
     subscribe:listener=>host.subscribe(listener),
-    async apply(next,{previous,guard,signal,workspace,selected,view,history,report}){
+    async apply(next,{previous,guard,signal,workspace,selected,view,history,report,scienceOnly}){
       const current=host.snapshot(),replace=current&&current.id!==next.id;
       if(replace||review()&&!view)await confirmChange(previous,next,signal,replace);
       guard();
       if(workspace&&!active())throw failure('VIEW_CONTROL','The operator has retained control of the Studio layout.');
       const latest=host.snapshot();
+      if(scienceOnly&&latest&&latest.id===next.id&&!replace){
+        return host.apply({...latest,science:next.science},{guard,selection:host.read().selected,scienceOnly:true});
+      }
       const restoreDesk=!!(report||history||active()&&(workspace||replace));
       if(latest&&!replace&&(!restoreDesk||report||!active())){
         if(!restoreDesk)next.workspace.desk=latest.workspace.desk;
