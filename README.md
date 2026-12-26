@@ -230,6 +230,8 @@ The gold Sun and silver-blue Moon markers use topocentric positions for the sele
 
 Select a spacecraft and use **Reports & Graphs** to inspect a field or add a partner. **Analysis → Access** defines reusable intervals. **Analysis → Analysis Workbench** opens the component browser. See the [Aurora walkthrough](STUDIO.md#from-an-object-to-a-report) and [implementation checklist](STUDIO-IMPLEMENTATION.md).
 
+**Analysis → Behavior Workbench** lets you coordinate spacecraft attitude, sensors and antennas with state machines, timers and feedback equations. Open the [coordinated survey scenario](examples/behavior-survey.scenario.json) and inspect the **supervisor** at +399 s. Advance one tick to see the camera interrupt a pass for calibration. The [controller guide](BEHAVIOR-WORKBENCH.md) covers daylight and eclipse rules, PID, LQR, quaternion stabilization, reusable templates and MCP.
+
 Create a scenario with **Analysis**, set the UTC epoch and interval, then use **Insert** to add objects. **Windows** controls named 2D and 3D views. **Coverage** defines studies. **Results** opens reports, plots and maps. **Live** returns to the full catalog. Save projects in the browser or export them from **Scenario**.
 
 Choose **Analysis → Build analysis** or select an object and choose **Use in calculation**. Search for an operation, connect its inputs and use the result in another calculation. **Formula** combines named scalar values with arithmetic, functions and comparisons. Preview the channels, then choose a plot, table, event list or spatial map. **Save as tool** lets you reuse the analysis with different objects and parameters. The [builder guide](STUDIO.md#calculation-builder) walks through a complete example.

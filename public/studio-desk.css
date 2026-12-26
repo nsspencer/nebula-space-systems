@@ -29,6 +29,29 @@
 #studio .sd-body .field :is(input,select) {padding:6px 8px}
 #studio .sd-body .field :is(input,select):focus {border-color:var(--blue)}
 #studio .sd-body :is(button,select,input){font-size:11px}
+#sd-behavior{container-type:inline-size}
+#sd-behavior :is(.bw-toolbar,.bw-four,.bw-gate,.bw-port,.bw-three){display:grid;align-items:end;gap:8px;grid-template-columns:minmax(0,1fr) auto auto auto}
+#sd-behavior .bw-four{grid-template-columns:2fr 1.3fr .9fr 1.3fr}
+#sd-behavior .bw-gate{grid-template-columns:2fr 1fr .7fr .7fr}
+#sd-behavior .bw-port{grid-template-columns:1fr 1.7fr auto}
+#sd-behavior .bw-three{grid-template-columns:repeat(3,1fr)}
+#studio #sd-behavior .field{margin:0;min-width:0}
+#sd-behavior .field :is(input,select){min-width:0;width:100%}
+#sd-behavior .bw-rule{border:var(--rule);border-left:2px solid #609abd;background:#07131e;padding:10px;border-radius:6px;margin:8px 0}
+#sd-behavior :is(.bw-port,.bw-gate,.sd-families,details){margin-top:8px}
+#sd-behavior .sd-families span{margin-right:auto;color:#ffc786}
+#sd-behavior .bw-result{color:#85eadb;overflow-wrap:anywhere;position:sticky;bottom:0;background:#0e2132;z-index:1}
+#sd-behavior .bw-result:not(:empty){padding:8px;margin-top:10px;border-left:2px solid currentColor}
+#sd-behavior .bw-result.bw-error{color:#ffaf91}
+#sd-behavior .bw-trace{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:5px}
+#sd-behavior .bw-cell{padding:8px;background:#06111c;overflow-wrap:anywhere;color:var(--dim);font-size:11px}
+#sd-behavior .bw-cell strong{display:block;color:#c6eee7;margin-top:4px;font:13px monospace}
+#sd-behavior textarea{width:100%;min-height:32vh;resize:vertical;line-height:1.5;font:13px monospace}
+#sd-behavior pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#sd-behavior input[name=seconds]{width:100px}
+@container (max-width:570px){
+  #sd-behavior :is(.bw-toolbar,.bw-four,.bw-gate,.bw-port,.bw-three){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .sd-notice:not(:empty){border-top:var(--rule);padding:10px 16px;color:var(--bright)}
 .sd-actions,.sd-families,.sd-tools,.sd-tablist,.sd-tabs,.sd-legend {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .sd-actions {margin:8px 0}

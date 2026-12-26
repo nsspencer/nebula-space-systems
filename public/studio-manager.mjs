@@ -789,7 +789,7 @@ export function createManager(ctx){
     const timing=el(output,'div','','sd-timing');
     const domain=select(timing,'Time selection','intervalId',{'':'Full period',...list([...g.objects.values()].filter(isEvent))},priorDomain);
     const initialTiming=reportTiming(p,report,!!priorDomain);
-    const step=field(timing,'cadence','Sample · s',initialTiming.stepSeconds,{min:.1,max:86400});
+    const step=field(timing,'cadence','Sample · s',options.stepSeconds??initialTiming.stepSeconds,{min:.1,max:86400});
     const searchStep=field(timing,'eventStep','Event search · s',initialTiming.eventStep,{min:.1,max:86400});
     const estimateLabel=el(output,'p','','sd-source');
     function matrixSize(columns){

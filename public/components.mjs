@@ -1,6 +1,7 @@
 import {gimbalPath,gimbalOptions,mountSignals,rayMargin,validateDriveParent,inDriveWindow} from './gimbal.mjs';
 import {engineeringScalars} from './mission-sequence.mjs';
 import {installAttitudeEvaluator} from './attitude-program.mjs';
+import {compileBehavior,behaviorHistory} from './behavior.mjs';
 import * as attitudeAstronomy from './assets/astronomy.mjs';
 import { satelliteRecord, stateAt, geometricSun, busSolution, busInspection, busSchedule, busDriveTasks, busSystems } from './astro.mjs';
 import {radioObservables,pathQuantities,carrierQuantities,carrierOptions,liveRadioValue} from './studio-link-budget.mjs';
@@ -110,12 +111,15 @@ export function validateComponent(node,objects) {
   return result;
 }
 
+function controllerSpec(node,objects,params=node.params){
+  return compileBehavior(params,Object.fromEntries(Object.entries(node.refs??{}).map(([k,id])=>[k,objects.get(id)?.type])));
+}
 function prepareComponent(node,objects) {
   check(node && Object.hasOwn(operations,node.op),'Unknown operation.');
   if(node.external!=null)checkProvider(node);
   const schema=operations[node.op];
   check(!node.type||node.type===schema.type,'Component output type does not match the operation.');
-  if(!schema.dynamicInputs) {
+  if(!schema.dynamicInputs&&!schema.behaviorInputs) {
     for(const key of Object.keys(node.refs??{})) check(schema.slots.some(f=>f.key===key)||
       schema.params.some(f=>paramRef(f.key)===key&&canBind({...node,type:schema.type},f)),'Unknown input '+key+' on '+schema.label+'.');
   }
@@ -129,6 +133,7 @@ function prepareComponent(node,objects) {
       'Check '+field.label+'.');
     else if (field.type==='select') check(typeof value==='string'&&Object.hasOwn(field.options,value),'Choose a valid '+field.label+'.');
     else if (field.key==='unit') check(typeof value==='string'&&value.length<=24&&!/[<>\x00-\x1f]/.test(value),'Use a unit label of up to 24 characters.');
+    else if(field.key==='program'&&schema.behaviorInputs)check(typeof value==='string','Use JSON text for the controller program.');
     else if(field.key!=='formula'&&field.key!=='csv')check(typeof value==='string'&&value.length<=(['profile','obstructions'].includes(field.key)?8192:256),'Check '+field.label+'.');
     params[field.key]=value;
   }
@@ -213,6 +218,14 @@ function prepareComponent(node,objects) {
     profile=pairedProfile(params.profile,'horizon');
     const station=objects.get(node.refs?.station)?.point;
     check(!params.site||!station||stationKey(station)===params.site,'Station moved. Recompute or clear the terrain mask in device properties.');
+  }
+  if(schema.behaviorInputs)fn=controllerSpec(node,objects,params);
+  if(['behaviorValue','behaviorMode','behaviorDirection'].includes(node.op)){
+    const root=objects.get(node.refs?.controller);
+    check(root?.op==='behavior','Choose a stateful controller.');
+    const model=controllerSpec(root,objects);
+    const names=node.op==='behaviorMode'?model.states:node.op==='behaviorDirection'?model.vectorKeys:model.names;
+    check(names.includes(params.key),'Unknown behavior output “'+params.key+'”. Choose '+names.join(', ')+'.');
   }
   if(schema.dynamicInputs)fn=compileScalar(params.formula,Object.keys(node.refs??{}));
   else if(node.op==='formula'||node.op==='expression')fn=compileScalar(params.formula,node.op==='expression');
@@ -531,11 +544,16 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
   function switchingCommand(primary){
     let root=prepare(primary);
     if(root.op==='mountAxis')root=prepare(root.refs.primary);
-    if(root.op!=='selectDirection')return null;
+    if(root.op!=='selectDirection'&&root.op!=='behaviorDirection')return null;
     const cuts=new Set(),seen=new Set();
+    const ticks=new Set();
     function visit(node){
       if(seen.has(node.id))return;
       seen.add(node.id);
+      if(node.op==='behaviorMode'||node.op==='behaviorDirection'){
+        ticks.add(prepare(node.refs.controller).fn.step);
+        return;
+      }
       if(node.op==='window'){
         for(const s of [node.params.startSeconds,node.params.endSeconds])cuts.add(start+Math.round(s*1000));
       }
@@ -543,6 +561,18 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
         for(const id of Object.values(node.refs))if(id)visit(prepare(id));
     }
     visit(root);
+    // Merge controller knots lazily. Never expand a multi-day run into an
+    // array of clock times just to display its first camera frame.
+    // Keep the number of intermediate commands per history knot bounded
+    // even when a fine controller drives a comparatively slow mount.
+    if(ticks.size)cuts.maxStepMs=Math.min(...ticks);
+    if(ticks.size)cuts.between=(a,b)=>{
+      const times=new Set();
+      for(const dt of ticks){
+        for(let i=Math.floor((a-start)/dt)+1;start+i*dt<=b;i++)times.add(start+i*dt);
+      }
+      return times;
+    };
     return {cuts,selection(t){
       let node=root;
       while(node.op==='selectDirection'){
@@ -700,7 +730,7 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       } else if (!isNative) {
         for(const slot of node.slots) {
           const dep=prepare(node.refs[slot.key]);
-          if (node.op==='selectDirection'||node.op==='directionRule'||node.op==='rfEnvironment'||node.type==='interval'||node.op==='property'||node.op==='modelInput'||node.op==='available'||(node.op==='pointing'&&slot.key==='target'&&node.params.law!=='target')||
+          if (node.op==='behavior'||node.op==='selectDirection'||node.op==='directionRule'||node.op==='rfEnvironment'||node.type==='interval'||node.op==='property'||node.op==='modelInput'||node.op==='available'||(node.op==='pointing'&&slot.key==='target'&&node.params.law!=='target')||
             (node.op==='attitudePath'&&node.params.mode!=='law'&&slot.key!=='satellite')) continue;
           node.start=Math.max(node.start,dep.start); node.end=Math.min(node.end,dep.end);
         }
@@ -951,12 +981,24 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     cache.set(node.id,result);
     return result;
   }
+  const controllers=new Map();
+  function control(node,time){
+    if(!controllers.has(node.id))controllers.set(node.id,behaviorHistory(node.fn,start,(k,t)=>at(node.refs[k],t)));
+    return controllers.get(node.id)(time);
+  }
   function calculate(node,ctx) {
     const {op,refs:r}=node;
     const {time,gmst}=ctx;
     if(node.external&&(time<node.start||time>node.end))return null;
     if(native.has(node.type))return state(node.id,time)?.p??null;
     if(node.reader)return node.reader.at(time);
+    if(op==='behavior')return control(node,time).values?.mode??null;
+    if(op==='behaviorMode'||op==='behaviorDirection'||op==='behaviorValue'){
+      const root=prepare(r.controller),sample=control(root,time),key=node.params.key;
+      if(!sample.values)return null;
+      if(op==='behaviorMode')return root.fn.states[sample.values.mode-1]===key?1:-1;
+      return op==='behaviorDirection'?sample.directions[key]:sample.values[key];
+    }
     if(op==='vehicleBus')return systemsAt(systems(node),time,'charge');
     if(op==='vehicleValue')return systemsAt(systems(prepare(r.bus)),time,node.params.quantity);
     if(op==='vehicleAxis')return systemsAxis(systems(prepare(r.bus)),time,node.params.bodyAxis);
@@ -1428,6 +1470,20 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     let result;
     if(node.reader&&node.type==='interval'){
       result=node.reader.intervalSets(stepSeconds);
+    }else if(node.op==='behaviorMode'){
+      const root=prepare(node.refs.controller),known=[],yes=[];
+      function append(rows,t){
+        const stop=Math.min(end,t+root.fn.step);
+        if(rows.at(-1)?.end===t)rows.at(-1).end=stop;
+        else rows.push({start:t,end:stop});
+      }
+      for(let t=start;t<end;t+=root.fn.step){
+        const row=control(root,t);
+        if(!row.values)continue;
+        append(known,t);
+        if(root.fn.states[row.values.mode-1]===node.params.key)append(yes,t);
+      }
+      result={known,yes};
     }else if(node.op==='pointingPhase'){
       result={known:domain,yes:pointingWindows(id)[node.params.phase]};
     }else if(node.op==='assignmentWindow'){
@@ -1566,6 +1622,14 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
   const siteSets=(id,pointId,sites,stepSeconds)=>overSites(id,pointId,sites,Math.ceil((end-start)/offsetStep(stepSeconds)),true,e=>e.intervalSets(id,stepSeconds));
   function explain(id,time){
     const node=prepare(id);
+    if(node.op==='behavior'){
+      const sample=control(node,time);
+      if(sample.missing)return [{label:'Missing input · '+sample.missing,value:null,unit:''}];
+      return [{label:'State · '+node.fn.states[sample.values.mode-1],value:sample.values.mode,unit:'1'},
+        ...Object.entries(sample.values).map(([label,value])=>({label,value,unit:['dt','elapsed','t'].includes(label)?'s':''})),
+        ...sample.streak.map((n,i)=>({label:'Rule '+(i+1)+' · matching ticks',value:n,unit:''})),
+        ...Object.entries(sample.directions).flatMap(([name,d])=>['X','Y','Z'].map((axis,i)=>({label:name+'.'+axis,value:d?.[i]??null,unit:''})))];
+    }
     if(node.op==='pntClock'){
       const p=parameters(node,time);
       return clockDetails(p,p?(time-start-Math.round(p.offsetS*1000))/1000:null);

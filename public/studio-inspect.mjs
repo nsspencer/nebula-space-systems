@@ -111,6 +111,18 @@ export function selectionInspector(ctx,time){
       btn(host,'Results by location…',()=>ctx.ui.outputForm('table',n.coverageId),'wide');
       return;
     }
+    if(n.op==='behavior'){
+      const row=el(host,'div','','sd-actions');
+      const outputs=[...ctx.graph.objects.values()].filter(o=>o.refs?.controller===n.id);
+      btn(row,'Edit controller…',()=>ctx.properties(n.id),'primary');
+      btn(row,'Controller history…',()=>manager('reports',{owner:n.id,domain:'',
+        title:(n.name+' · Controller history').slice(0,100),
+        channels:[n.id,...outputs.filter(o=>o.op==='behaviorValue').map(o=>o.id)],
+        stepSeconds:Math.max(.1,Math.min(86400,n.params.stepSeconds))}));
+      const modes=outputs.filter(o=>o.op==='behaviorMode').map(o=>o.id);
+      if(modes.length)btn(row,'Show mode timeline',()=>time.pin(modes,{focus:true}));
+      el(host,'p','Use modes as eligibility conditions, direction outputs as pointing commands and scalar channels in formulas.','sd-source');
+    }
     if(n.record||n.point||n.type==='body'){
       const row=el(host,'div','','sd-actions');
       btn(row,'Browse data',()=>manager('reports',{owner:n.id}),'primary').id='sd-browse';

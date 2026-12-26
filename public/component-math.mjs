@@ -123,6 +123,7 @@ const functions = Object.freeze({
   min:Math.min,max:Math.max,clamp,pow:Math.pow,hypot:Math.hypot,
   floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,mod:(x,y)=>x-y*Math.floor(x/y),
 });
+export {functions as scalarMath};
 export const formulaFunctions=Object.freeze({
   ...Object.fromEntries(Object.entries(functions).map(([name,fn])=>[name,fn.length])),if:3,
 });

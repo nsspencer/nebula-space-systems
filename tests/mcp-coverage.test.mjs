@@ -99,7 +99,7 @@ test('each Studio menu entry has a reviewed MCP route or a documented UI boundar
   const menu=source('studio-actions').split('const dictionary={')[1].split('function objects()')[0];
   const actions=Array.from(menu.matchAll(/\b(\w+):\s*\[['"]/g),m=>m[1]);
   const routes={
-    'of_catalog.section.kinds':'insertMenu object','of_catalog.section.operations':'analysisMenu workbench',
+    'of_catalog.section.kinds':'insertMenu object','of_catalog.section.operations':'analysisMenu workbench behavior',
     'of_catalog.section.objects':'find explore','of_catalog.section.units':'units',
     'of_results':'results','of_new':'new','of_export.kind.project':'file',
     'of_export.kind.table':'data','of_export.kind.properties':'propertyData',

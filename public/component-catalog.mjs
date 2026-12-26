@@ -181,6 +181,15 @@ export const operations = {
   groundVelocity:vec('Earth-relative velocity','km/s',[object]),
   vector:vec('Displacement','km',pair),
   relativeVelocity:vec('Relative velocity','km/s',pair),
+  behavior:{...op('Behavior','Stateful controller','scalar','1',[],[
+    {key:'program',label:'Version 1 controller JSON',type:'text',default:'{"version":1,"states":["Idle"]}'},
+    n('stepSeconds','Control tick · s',1,.001),pick('engine','Runtime','auto',{auto:'WebAssembly or JS',wasm:'WebAssembly',js:'JavaScript'})]),
+    behaviorInputs:true,description:'One-based mode. Named scalar, condition, interval and vector inputs. See of_catalog guides behavior for the versioned program and examples.'},
+  behaviorMode:{...condition('Controller in state',[slot('controller','Controller',num)],[{key:'key',label:'State name',type:'text',default:'Idle'}]),group:'Behavior'},
+  behaviorValue:op('Behavior','Controller channel','scalar','',[slot('controller','Controller',num)],[
+    {key:'key',label:'Channel',type:'text',default:'elapsed'},dimension]),
+  behaviorDirection:{...vec('Controller direction','1',[slot('controller','Controller',num)],[
+    {key:'key',label:'Vector name',type:'text',default:'zAxis'}]),group:'Behavior'},
   axis:vec('Frame axis','1',[object],[frame,axis]),
   fixedVector:vec('Vector in frame','',[object],[frame,n('x','X',1),n('y','Y',0),n('z','Z',0)]),
   unitVector:vec('Direction','1',[vector]),
@@ -403,6 +412,7 @@ export const operations = {
 // name is independent of the source component's title or stable object ID.
 export function componentSlots(node) {
   const schema=operations[node.op];
+  if(schema.behaviorInputs)return Object.keys(node.refs??{}).map(key=>slot(key,key,['scalar','vector','condition','interval']));
   if(schema.dynamicInputs)return Object.keys(node.refs??{}).map(key=>slot(key,key,num));
   return [...schema.slots.filter(f=>!f.optional||node.refs?.[f.key]),...schema.params.filter(f=>node.refs?.['parameter-'+f.key])
     .map(f=>slot('parameter-'+f.key,'Linked '+f.label,num))];

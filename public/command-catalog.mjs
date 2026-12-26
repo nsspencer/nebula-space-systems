@@ -556,6 +556,7 @@ const requestSchema=obj({id,mode:choice('at','explain','intervals','routes','run
   block:note(open({offset:{type:'integer',minimum:0},count},['offset','count']),'Requested report block, using zero-based offset.')},['id']);
 const documentSchema={$schema:'https://json-schema.org/draft/2020-12/schema',
   ...obj({version:{const:1},commands:list({oneOf:commands.map(c=>c.inputSchema)}),request:nullable(requestSchema)},['version','commands'])};
+import {surveyCommands} from './behavior-library.mjs';
 const examples=[
   {title:'Query one look angle',commands:look,request:{mode:'at',id:'el',time:epoch}},
   {title:'Look angle report',commands:[...look,telemetry],request:{mode:'run',id:'angles',block:{offset:0,count:5}}},
@@ -568,7 +569,9 @@ const examples=[
     insert('device','camera',{name:'Survey camera',kind:'sensor',parent:sat,target:site,law:'nadir',pointingRules:[{when:'@visible',law:'target'}],
       halfCone:5,mask:5,rateDegS:3,acceleration:1,stepSeconds:.5,limitFrame:'body'}),
     insert('report','pointing',{name:'Sensor behavior',channels:['camera-visible','camera-rule','camera-mount-rate','camera-mount-acceleration','camera-command-error','camera'],stepSeconds:1})],
-    request:{mode:'run',id:'pointing',block:{offset:270,count:10}}}
+    request:{mode:'run',id:'pointing',block:{offset:270,count:10}}},
+  {title:'Coordinated survey · Behavior Workbench spacecraft attitude and sensor pointing in sunlight, eclipse and scheduled calibration',
+    commands:surveyCommands(epoch),request:{mode:'run',id:'flight-log',block:{offset:399,count:2}}}
 ].map(({title,...doc})=>({title,document:{version:1,...doc}}));
 
 // Expose detached data so a consumer cannot change subsequent validation.
@@ -613,7 +616,7 @@ export function operationCatalog(operations,canBind){
       parameters[p.key]={...schema,description:p.label,default:p.default};
     }
     const inputSchema=obj({op:{const:op},name:text,
-      refs:obj(inputRefs,required,entry.dynamicInputs||!canBind?id:false),params:obj(parameters)},required.length?['op','refs']:['op']);
+      refs:obj(inputRefs,required,entry.dynamicInputs||entry.behaviorInputs||!canBind?id:false),params:obj(parameters)},required.length?['op','refs']:['op']);
     rows.push({op,...entry,inputSchema});
   }
   return structuredClone(rows);

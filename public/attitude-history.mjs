@@ -163,7 +163,7 @@ export function slewPath(start,end,settings,axesAt,events=[]){
 // Integrate only on the fixed grid, independently of the order in which
 // render frames, report samples or event refinements request times.
 export function createAttitudePath({start,end,epoch=start,params:p,command,initial,events=[]}){
-  const step=Math.round(1000*p.stepSeconds),recorded=p.mode==='playback';
+  const step=Math.min(Math.round(1000*p.stepSeconds),events.maxStepMs??Infinity),recorded=p.mode==='playback';
   const table=p.mode==='law'?null:attitudeTable(p.csv,epoch);
   if(table){start=Math.max(start,table.rows[0].t);end=Math.min(end,table.rows.at(-1).t);}
   check(step>0&&Number.isSafeInteger(step),'Use an attitude step of at least 0.001 seconds.');
@@ -180,7 +180,13 @@ export function createAttitudePath({start,end,epoch=start,params:p,command,initi
     cuts.get(i).push(t);
   }
   function next(i,last){
-    const t=Math.min(end,start+i*step),bounds=cuts.get(i);
+    const t=Math.min(end,start+i*step);
+    let bounds=cuts.get(i);
+    if(events.between){
+      const merged=events.between(last.t,t);
+      for(const fixed of bounds??[])merged.add(fixed);
+      bounds=[...merged].sort((a,b)=>a-b);
+    }
     const pieces=[];
     function switchAt(cut,left,right){
       const before=evaluate(cut,last,left);

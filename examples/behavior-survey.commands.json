@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "vehicle",
+      "id": "sat:3000000701",
+      "spec": {
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "name": "Survey",
+        "perigeeKm": 550,
+        "inclination": 51.6,
+        "anomaly": 15.615872688076593,
+        "raan": 331.4154844234457,
+        "propagator": "two-body"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "point",
+      "id": "point:dc",
+      "spec": {
+        "label": "Washington DC",
+        "latitude": 38.9,
+        "longitude": -77.036,
+        "heightKm": 0
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "sunlit",
+      "spec": {
+        "op": "sunlit",
+        "name": "sunlit",
+        "params": {},
+        "refs": {
+          "satellite": "sat:3000000701"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "visibility",
+      "spec": {
+        "op": "access",
+        "name": "visibility",
+        "params": {
+          "mask": 5
+        },
+        "refs": {
+          "from": "sat:3000000701",
+          "to": "point:dc"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "calibration",
+      "spec": {
+        "op": "window",
+        "name": "calibration",
+        "params": {
+          "startSeconds": 400,
+          "endSeconds": 460
+        },
+        "refs": {}
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "supervisor",
+      "spec": {
+        "op": "behavior",
+        "name": "supervisor",
+        "params": {
+          "stepSeconds": 1,
+          "engine": "auto",
+          "program": "{\"version\":1,\"states\":[\"Sun\",\"Eclipse\",\"Survey\",\"Calibrate\"],\"memory\":{\"captures\":0},\"rules\":[{\"to\":\"Calibrate\",\"when\":\"cal\"},{\"from\":\"Calibrate\",\"to\":\"Sun\",\"when\":\"min(1-cal,lit)\"},{\"from\":\"Calibrate\",\"to\":\"Eclipse\",\"when\":\"1-max(cal,lit)\"},{\"to\":\"Survey\",\"when\":\"min(contact,1-cal)\",\"hold\":3},{\"to\":\"Sun\",\"when\":\"min(lit,1-max(contact,cal))\"},{\"to\":\"Eclipse\",\"when\":\"1-max(lit,max(contact,cal))\"}],\"enter\":{\"Survey\":{\"captures\":\"captures+1\"}},\"signals\":{\"payloadOn\":\"mode==3\"}}"
+        },
+        "refs": {
+          "lit": "sunlit",
+          "contact": "visibility",
+          "cal": "calibration"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "mode1",
+      "spec": {
+        "op": "behaviorMode",
+        "name": "mode1",
+        "params": {
+          "key": "Sun"
+        },
+        "refs": {
+          "controller": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "mode2",
+      "spec": {
+        "op": "behaviorMode",
+        "name": "mode2",
+        "params": {
+          "key": "Eclipse"
+        },
+        "refs": {
+          "controller": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "mode3",
+      "spec": {
+        "op": "behaviorMode",
+        "name": "mode3",
+        "params": {
+          "key": "Survey"
+        },
+        "refs": {
+          "controller": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "mode4",
+      "spec": {
+        "op": "behaviorMode",
+        "name": "mode4",
+        "params": {
+          "key": "Calibrate"
+        },
+        "refs": {
+          "controller": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "visits",
+      "spec": {
+        "op": "behaviorValue",
+        "name": "visits",
+        "params": {
+          "key": "captures"
+        },
+        "refs": {
+          "controller": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "replace",
+      "kind": "vehicle",
+      "id": "sat:3000000701",
+      "spec": {
+        "kind": "ideal",
+        "epoch": 1797292800000,
+        "name": "Survey",
+        "perigeeKm": 550,
+        "inclination": 51.6,
+        "anomaly": 15.615872688076593,
+        "raan": 331.4154844234457,
+        "propagator": "two-body",
+        "attitudeProgram": {
+          "version": 1,
+          "epoch": 1797292800000,
+          "schedule": {
+            "start": 1797292800000,
+            "end": 1797294000000,
+            "mode": "priority",
+            "step": 1
+          },
+          "rules": [
+            {
+              "name": "Survey",
+              "kind": "target",
+              "target": "point:dc",
+              "constrain": "normal",
+              "priority": 8,
+              "conditionId": "mode3"
+            },
+            {
+              "name": "Calibrate",
+              "kind": "fixed",
+              "frame": "LVLH",
+              "roll": 45,
+              "priority": 9,
+              "conditionId": "mode4"
+            },
+            {
+              "name": "Charge",
+              "kind": "align",
+              "align": "sun",
+              "constrain": "normal",
+              "priority": 4,
+              "conditionId": "mode1"
+            },
+            {
+              "name": "Rest",
+              "kind": "fixed",
+              "frame": "LVLH"
+            }
+          ]
+        },
+        "busRateDegS": 2,
+        "busAcceleration": 0.5,
+        "busStepSeconds": 0.5
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "device",
+      "id": "camera",
+      "spec": {
+        "parent": "sat:3000000701",
+        "target": "point:dc",
+        "kind": "sensor",
+        "name": "Camera",
+        "law": "nadir",
+        "mask": 5,
+        "halfCone": 5,
+        "pointingRules": [
+          {
+            "when": "mode4",
+            "law": "velocity"
+          },
+          {
+            "when": "mode3",
+            "law": "target"
+          }
+        ],
+        "rateDegS": 3,
+        "acceleration": 1,
+        "stepSeconds": 0.5,
+        "limitFrame": "body",
+        "availability": "mode3"
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "bus-mode",
+      "spec": {
+        "op": "pointingRule",
+        "name": "bus-mode",
+        "params": {},
+        "refs": {
+          "satellite": "sat:3000000701"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "bus-rate",
+      "spec": {
+        "op": "busRate",
+        "name": "bus-rate",
+        "params": {},
+        "refs": {
+          "satellite": "sat:3000000701"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "flight-log",
+      "spec": {
+        "name": "Coordinated survey",
+        "channels": [
+          "supervisor",
+          "bus-mode",
+          "camera-rule",
+          "visits",
+          "bus-rate",
+          "camera-mount-rate",
+          "camera-command-error",
+          "camera-visible",
+          "camera-pointing",
+          "camera"
+        ],
+        "stepSeconds": 1
+      }
+    }
+  ]
+}

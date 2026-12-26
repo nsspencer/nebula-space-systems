@@ -43,8 +43,10 @@ const calibration={
     }}
   ]
 };
+import {behaviorGuide} from './behavior-library.mjs';
 export function guides(){
   return [
+    behaviorGuide(),
     {id:'science',title:'Create a reusable custom analysis',
       steps:['Call of_catalog section science for typed bindings, a NumPy fit and a workflow v2 example. Prefer a native solver, then a declarative transform.',
         'Use of_custom capture for datasets and define for reusable analyses. Preview then commit at the same revision. Verify IDs before running the example in an empty project.',

@@ -132,6 +132,7 @@ export function propertyEditor(ctx){
   return function open(id,preferred,recovered){
     const n=ctx.graph.items.get(id);
     if(id&&!n)throw new Error('The object was removed.');
+    if(n?.op==='behavior')return import('./behavior-editor.mjs').then(m=>m.openBehavior(ctx,id));
     const target=propertyTarget(n,ctx.graph);
     if(!recovered&&ctx.resumeProperties?.(n?target.id:id,preferred,target.tool))return;
     switch(target.tool){
