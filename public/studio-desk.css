@@ -47,6 +47,10 @@
 #sd-behavior .bw-cell{padding:8px;background:#06111c;overflow-wrap:anywhere;color:var(--dim);font-size:11px}
 #sd-behavior .bw-cell strong{display:block;color:#c6eee7;margin-top:4px;font:13px monospace}
 #sd-behavior textarea{width:100%;min-height:32vh;resize:vertical;line-height:1.5;font:13px monospace}
+#sd-behavior [hidden]{display:none!important}
+#sd-behavior textarea[name=pythonSource]{box-sizing:border-box;font:13px/1.55 Consolas,monospace;color:#d5ebfa;background:#06121e;padding:12px;tab-size:4;white-space:pre;overflow:auto}
+#sd-behavior .bw-trace pre{grid-column:1/-1;max-height:150px;overflow:auto}
+#sd-behavior .bw-result{max-height:10em;overflow:auto}
 #sd-behavior pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #sd-behavior input[name=seconds]{width:100px}
 @container (max-width:570px){

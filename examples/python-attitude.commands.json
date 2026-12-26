@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "control",
+      "spec": {
+        "name": "control",
+        "op": "behavior",
+        "params": {
+          "engine": "python",
+          "stepSeconds": 0.05,
+          "program": "{\"version\":1,\"states\":[\"Slew\",\"Locked\"],\"constants\":{\"kp\":0.12,\"kd\":0.55},\"memory\":{\"stable\":0},\"plant\":{\"inertia\":[1,1.3,1.5],\"q\":[0,0.25881904510252074,0,0.9659258262890683],\"omega\":[0,0,0]},\"python\":{\"channels\":[\"errorDeg\",\"torqueY\"],\"directions\":[],\"packages\":[],\"seed\":0,\"source\":\"import math\\n\\ndef step(sample, memory):\\n    q, omega = sample[\\\"q\\\"], sample[\\\"omega\\\"]\\n    c = sample[\\\"constants\\\"]\\n    error = math.degrees(2 * math.acos(min(1, abs(q[3]))))\\n    gain = math.copysign(-2 * c[\\\"kp\\\"], -q[3])\\n    torque = [gain * q[i] - c[\\\"kd\\\"] * omega[i] for i in range(3)]\\n    memory[\\\"stable\\\"] = memory[\\\"stable\\\"] + 1 if error < 0.1 else 0\\n    locked = (memory[\\\"stable\\\"] - 1) * sample[\\\"dt\\\"] >= 2\\n    return {\\n        \\\"mode\\\": \\\"Locked\\\" if locked else \\\"Slew\\\",\\n        \\\"values\\\": {\\\"errorDeg\\\": error, \\\"torqueY\\\": torque[1]},\\n        \\\"torque\\\": torque\\n    }\"}}"
+        },
+        "refs": {}
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "locked",
+      "spec": {
+        "name": "locked",
+        "op": "behaviorMode",
+        "params": {
+          "key": "Locked"
+        },
+        "refs": {
+          "controller": "control"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "errorDeg",
+      "spec": {
+        "name": "errorDeg",
+        "op": "behaviorValue",
+        "params": {
+          "key": "errorDeg",
+          "unit": "°"
+        },
+        "refs": {
+          "controller": "control"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "axisZ",
+      "spec": {
+        "name": "axisZ",
+        "op": "behaviorDirection",
+        "params": {
+          "key": "zAxis"
+        },
+        "refs": {
+          "controller": "control"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "component",
+      "id": "axisX",
+      "spec": {
+        "name": "axisX",
+        "op": "behaviorDirection",
+        "params": {
+          "key": "xAxis"
+        },
+        "refs": {
+          "controller": "control"
+        }
+      }
+    },
+    {
+      "action": "insert",
+      "kind": "report",
+      "id": "control-log",
+      "spec": {
+        "name": "Python feedback",
+        "channels": [
+          "control",
+          "locked",
+          "errorDeg",
+          "axisZ"
+        ],
+        "stepSeconds": 0.1
+      }
+    }
+  ]
+}

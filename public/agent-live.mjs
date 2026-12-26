@@ -14,11 +14,15 @@ function confirmChange(previous,next,signal,replace){
   dialog.querySelector('p').textContent=previous.name+' → '+next.name+(replace?' · The current mission will close. Save your work before allowing this.':'');
   const {changes}=compareMissions(previous,previous,next);
   const list=document.createElement('select'),details=dialog.querySelector('pre');
+  // Keep the submitted controller source and trace receipt reviewable
+  // without allocating a second, pretty-printed copy of every tick.
+  const preview=(key,value)=>key==='pythonTrace'&&Array.isArray(value?.pages)?
+    {...value,pages:value.pages.length+' saved pages',hashes:undefined}:value;
   list.setAttribute('aria-label','Proposed changes');
   let start=0;
   const show=()=>{
     const c=changes[Number(list.value)];
-    details.textContent=c?'Current\n'+JSON.stringify(c.ours,null,2)+'\nProposed\n'+JSON.stringify(c.theirs,null,2):'Reset mission identity';
+    details.textContent=c?'Current\n'+JSON.stringify(c.ours,preview,2)+'\nProposed\n'+JSON.stringify(c.theirs,preview,2):'Reset mission identity';
   };
   const fill=()=>{
     list.replaceChildren(...changes.slice(start,start+100).map((c,i)=>new Option((start+i+1)+' / '+changes.length+' · '+c.kind+' '+c.path,start+i)));

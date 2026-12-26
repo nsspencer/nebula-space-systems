@@ -2,6 +2,7 @@ import {gimbalPath,gimbalOptions,mountSignals,rayMargin,validateDriveParent,inDr
 import {engineeringScalars} from './mission-sequence.mjs';
 import {installAttitudeEvaluator} from './attitude-program.mjs';
 import {compileBehavior,behaviorHistory} from './behavior.mjs';
+import {pythonHistory} from './behavior-trace.mjs';
 import * as attitudeAstronomy from './assets/astronomy.mjs';
 import { satelliteRecord, stateAt, geometricSun, busSolution, busInspection, busSchedule, busDriveTasks, busSystems } from './astro.mjs';
 import {radioObservables,pathQuantities,carrierQuantities,carrierOptions,liveRadioValue} from './studio-link-budget.mjs';
@@ -983,7 +984,10 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
   }
   const controllers=new Map();
   function control(node,time){
-    if(!controllers.has(node.id))controllers.set(node.id,behaviorHistory(node.fn,start,(k,t)=>at(node.refs[k],t)));
+    if(!controllers.has(node.id)){
+      const read=(k,t)=>at(node.refs[k],t);
+      controllers.set(node.id,node.fn.python?pythonHistory(node.fn,start,end,definitions.get(node.id),read):behaviorHistory(node.fn,start,read));
+    }
     return controllers.get(node.id)(time);
   }
   function calculate(node,ctx) {
@@ -1479,6 +1483,7 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
       }
       for(let t=start;t<end;t+=root.fn.step){
         const row=control(root,t);
+        if(row.reason)break; // Missing or stale Python trace for the entire span.
         if(!row.values)continue;
         append(known,t);
         if(root.fn.states[row.values.mode-1]===node.params.key)append(yes,t);
@@ -1624,6 +1629,7 @@ export function createEvaluator({project,library,objects,astronomy,eventStepSeco
     const node=prepare(id);
     if(node.op==='behavior'){
       const sample=control(node,time);
+      if(sample.reason)return [{label:sample.reason,value:null,unit:''}];
       if(sample.missing)return [{label:'Missing input · '+sample.missing,value:null,unit:''}];
       return [{label:'State · '+node.fn.states[sample.values.mode-1],value:sample.values.mode,unit:'1'},
         ...Object.entries(sample.values).map(([label,value])=>({label,value,unit:['dt','elapsed','t'].includes(label)?'s':''})),

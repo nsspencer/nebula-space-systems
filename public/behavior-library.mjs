@@ -34,11 +34,53 @@ export function behaviorLibrary(){
   ];
 }
 
+export function pythonTemplate(){
+  return {id:'python',engine:'python',name:'Python · attitude feedback',stepSeconds:.05,units:{errorDeg:'°',torqueY:'N m',wy:'rad/s'},
+    about:'Python commands a rigid body from a 30° initial error. Run Python to review the script and compute a trace. Inspect ticks, then save. Playback never executes code.',
+    program:{version:1,states:['Slew','Locked'],constants:{kp:.12,kd:.55},memory:{stable:0},
+      plant:{inertia:[1,1.3,1.5],q:[0,Math.sin(Math.PI/12),0,Math.cos(Math.PI/12)],omega:[0,0,0]},
+      python:{channels:['errorDeg','torqueY'],directions:[],packages:[],seed:0,source:`import math
+
+def step(sample, memory):
+    q, omega = sample["q"], sample["omega"]
+    c = sample["constants"]
+    error = math.degrees(2 * math.acos(min(1, abs(q[3]))))
+    gain = math.copysign(-2 * c["kp"], -q[3])
+    torque = [gain * q[i] - c["kd"] * omega[i] for i in range(3)]
+    memory["stable"] = memory["stable"] + 1 if error < 0.1 else 0
+    locked = (memory["stable"] - 1) * sample["dt"] >= 2
+    return {
+        "mode": "Locked" if locked else "Slew",
+        "values": {"errorDeg": error, "torqueY": torque[1]},
+        "torque": torque
+    }`}}};
+}
+
+export function pythonGuide(){
+  const sample=pythonTemplate(),id='control';
+  const add=(name,op,params,refs={controller:id})=>({action:'insert',kind:'component',id:name,spec:{name,op,params,refs}});
+  return {id:'python-controller',title:'Custom Python attitude or sensor control · per-tick feedback and command replay',
+    steps:['Use of_new for a fresh scenario or inspect an existing one. Preview and commit the example via of_commands at the current revision. No Python runs on import.',
+      'Insert op behavior with params.engine python and program as JSON text. Bind refs by alias to independent scalar, event or TEME vector inputs. The optional plant accepts inertia, q and omega. Omit plant and torque for a state machine or sensor-only policy.',
+      'Define step(sample, memory). The dict has tick, t, dt, utc_ms, mode (name), elapsed, inputs and constants. The plant adds q (xyzw), omega (rad/s), inertia (kg m²). Memory and globals persist across pages. Missing inputs suspend the tick.',
+      'Return a dict with optional mode name, values keyed by python.channels, directions keyed by python.directions (TEME triples), and with a plant, torque (three N m). State outputs hold between ticks. Set python.packages to supported Python dependencies. No browser or network access.',
+      'Call of_custom mode controllerPlan then controllerRun with id control and optional limits. Only the local operator can approve execution. Use of_wait then of_results for compact rows in summary.columns order. A missing row is the zero-based missing input index.',
+      'Preview of_custom mode controllerApply with job and revision, then commit:true at the same revision. Use of_commands inspect mode explain on the controller or run a report. Changed inputs require a new approved run.',
+      'Bind mode conditions to attitude rules or device pointingRules. Use a behaviorDirection as device command or workbench:<id> alignment. Timelines replay cached data. No immediate feedback through dependent Workbench consumers.'],
+    sample,example:{version:1,commands:[
+      add(id,'behavior',{engine:'python',stepSeconds:sample.stepSeconds,program:JSON.stringify(sample.program)},{}),
+      add('locked','behaviorMode',{key:'Locked'}),add('errorDeg','behaviorValue',{key:'errorDeg',unit:'°'}),
+      add('axisZ','behaviorDirection',{key:'zAxis'}),add('axisX','behaviorDirection',{key:'xAxis'}),
+      {action:'insert',kind:'report',id:'control-log',spec:{name:'Python feedback',channels:[id,'locked','errorDeg','axisZ'],stepSeconds:.1}}
+    ]}};
+}
+
 export function behaviorGuide(){
   const library=behaviorLibrary(),sample=library[0];
   const component=(id,op,params,refs={})=>({action:'insert',kind:'component',id,spec:{name:id,op,params,refs}});
   return {id:'behavior',title:'Behavior Workbench · state machines, timers, feedback controllers, PID, LQR and quaternion control',
-    steps:['Search of_catalog section examples for coordinated survey to try a working bus and camera with daylight, target access, calibration and eclipse modes.',
+    steps:['For arbitrary Python logic, call of_catalog section guides id python-controller for step(sample, memory) and the approved controller run protocol.',
+      'Search of_catalog section examples for coordinated survey to try a working bus and camera with daylight, target access, calibration and eclipse modes.',
       'Insert a component op behavior. Bind refs by alias to scalar, vector, interval or condition IDs. Vectors expand to aliasX, aliasY and aliasZ. Supply params.program as JSON text, stepSeconds and engine auto, wasm or js.',
       'Program v1 uses states in one-based order, optional initial state name, numeric constants and memory. At each tick t in seconds, evaluate sense equations in order. Use mode, elapsed, tick and dt. Conditions are 0 or 1. Use nested if(), min(), max() and comparisons.',
       'First eligible rule wins. Fields are from, when, to, edge (level, rising or falling), hold and after in seconds, and set. On a transition run exit[old], set, enter[new] then ordered signals. Read transition (one-based or 0) and entered. Simultaneous update equations write memory for the next tick. vectors are named triples, normalized in TEME.',

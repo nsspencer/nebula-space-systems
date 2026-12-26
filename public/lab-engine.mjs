@@ -1,4 +1,5 @@
 import {nativeObjects,normalizeLab,gridLayout} from './lab-model.mjs';
+import {bindControllers} from './behavior-trace.mjs';
 import {operations,createEvaluator,validateComponent,componentUnit} from './components.mjs';
 import {validateTimeSelection,sampleSchedule,clipIntervals,peakTimes,eventGroups} from './studio-time.mjs';
 import {parseMeasurements} from './measurement-data.mjs';
@@ -382,6 +383,7 @@ export function buildGraph(project) {
   const graph={lab,items,objects,inputs,users,walk,signature,unit,endpointLimits:project.workspace?.constraints??{}};
   if(lab.nodes.some(n=>n.specialist))checkSpecialists(project,graph);
   if(lab.nodes.some(n=>Object.hasOwn(n,'scienceLink')))bindScienceLinks(project,graph);
+  if(lab.nodes.some(n=>n.params?.engine==='python'))bindControllers(graph,project);
   return graph;
 }
 

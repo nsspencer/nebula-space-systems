@@ -1062,7 +1062,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         !(name==='of_workflow'&&['status','list','pause','checkpoint','cancel'].includes(args.mode)))
         throw problem('PAUSED','Operator paused the session.','','Wait for the operator to resume.');
       signal.throwIfAborted();
-      const scienceEdit=name==='of_custom'&&['define','retain','capture','style','remove','reclaim','link','detach','purge','batch','patch','decode'].includes(args.mode);
+      const scienceEdit=name==='of_custom'&&['define','retain','capture','style','remove','reclaim','link','detach','purge','batch','patch','decode','controllerApply'].includes(args.mode);
       const edit=scienceEdit||artifactEdit(name,args)||name==='of_engineering'&&args.mode==='promote'||name==='of_reports'&&!['list','read'].includes(args.action)||name==='of_satellites'&&args.mode==='commit'||name==='of_compute'&&['configure','reset'].includes(args.mode)||tool.scope==='write'||name==='of_schedule'&&!['estimate','run','list'].includes(args.mode)||name==='of_commands'&&args.mode!=='inspect'||name==='of_study'&&args.mode!=='estimate';
       if(edit){
         if(busy)throw problem('BUSY','Another transaction is pending.','','Retry after it finishes and refresh of_status.');

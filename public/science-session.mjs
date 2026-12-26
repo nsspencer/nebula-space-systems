@@ -16,6 +16,7 @@ const MiB=1048576;
 let exchangeHandler;
 const sharing=['id','runId','output','format','columns','includeAxes','includeCode','variable','objectId','name'];
 const accepted={
+  controllerPlan:['id'],controllerRun:['id'],controllerApply:['job'],
   figure:['id','runId','output','figure','columns','format','dataOnly','includeAxes'],
   disclosure:sharing,encode:[...sharing,'disclosure'],decode:['id','name','format','transfer','variable','arc'],
   batch:['edits'],patch:['id','changes'],plan:['id','edits','study','useDefaultStudy','parameters','testId','exampleId'],
@@ -124,8 +125,13 @@ export async function executeScience(a,ctx){
   }
   if(a.revision!=null)checkRevision(a.revision);
   if(a.commit){
-    ensure(['define','retain','capture','style','remove','reclaim','link','detach','purge','patch','batch','decode'].includes(mode),'Only edit operations can be committed.');
+    ensure(['define','retain','capture','style','remove','reclaim','link','detach','purge','patch','batch','decode','controllerApply'].includes(mode),'Only edit operations can be committed.');
     ctx.check('write');checkRevision(a.revision);
+  }
+  if(['controllerPlan','controllerRun','controllerApply'].includes(mode)){
+    const {controllerAction}=await import('./behavior-python.mjs');
+    guard();
+    return controllerAction(a,ctx,apply);
   }
   if(['disclosure','encode','decode','figure'].includes(mode)){
     const exchange=exchangeHandler??=(await import('./science-exchange.mjs')).exchange;

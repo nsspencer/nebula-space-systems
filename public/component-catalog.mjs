@@ -183,8 +183,8 @@ export const operations = {
   relativeVelocity:vec('Relative velocity','km/s',pair),
   behavior:{...op('Behavior','Stateful controller','scalar','1',[],[
     {key:'program',label:'Version 1 controller JSON',type:'text',default:'{"version":1,"states":["Idle"]}'},
-    n('stepSeconds','Control tick · s',1,.001),pick('engine','Runtime','auto',{auto:'WebAssembly or JS',wasm:'WebAssembly',js:'JavaScript'})]),
-    behaviorInputs:true,description:'One-based mode. Named scalar, condition, interval and vector inputs. See of_catalog guides behavior for the versioned program and examples.'},
+    n('stepSeconds','Control tick · s',1,.001),pick('engine','Runtime','auto',{auto:'WebAssembly or JS',wasm:'WebAssembly',js:'JavaScript',python:'Python · approved runs'})]),
+    behaviorInputs:true,description:'One-based mode. Named scalar, condition, interval and vector inputs. See of_catalog guides behavior or python-controller. Python requires of_custom controllerRun then controllerApply.'},
   behaviorMode:{...condition('Controller in state',[slot('controller','Controller',num)],[{key:'key',label:'State name',type:'text',default:'Idle'}]),group:'Behavior'},
   behaviorValue:op('Behavior','Controller channel','scalar','',[slot('controller','Controller',num)],[
     {key:'key',label:'Channel',type:'text',default:'elapsed'},dimension]),

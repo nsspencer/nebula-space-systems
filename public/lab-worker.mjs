@@ -9,7 +9,7 @@ let engine=newEngine(library,astronomy),runtime,signature;
 // A timeline map owns a separate worker for as long as it is open. The
 // geometry, graph and orbital records are pinned once. Only a timestamp goes
 // in and a transferred array of values comes out on subsequent clock ticks.
-let sample,streamProject,pathEvents;
+let sample,streamProject,pathEvents,controllerInputs;
 function mapSession(project,id) {
   const graph=buildGraph(project);
   const item=graph.items.get(id);
@@ -32,7 +32,7 @@ async function evaluate({project,request,serial,compute}){
   const execution=()=>workerReport(runtime,'Workbench',started);
   try {
     // Drawing event windows alone does not need a coverage worker pool.
-    if(project&&request.mode!=='pathEvents'){
+    if(project&&request.mode!=='pathEvents'&&request.mode!=='controllerInputs'){
       const key=JSON.stringify([compute,!!project.coverageDefinitions?.some(d=>d.settings?.grid)]);
       if(key!==signature){
         runtime?.close();
@@ -40,6 +40,16 @@ async function evaluate({project,request,serial,compute}){
         if(signature)engine=newEngine(library,astronomy);
         signature=key;
       }
+    }
+    if(request.mode==='controllerInputs'){
+      if(project){
+        const {objects}=buildGraph(project);
+        const evaluator=createEvaluator({project,objects,library,astronomy});
+        const node=objects.get(request.id),refs=Object.values(node.refs),step=Math.round(node.params.stepSeconds*1000);
+        controllerInputs=i=>refs.map(id=>evaluator.at(id,project.start+i*step));
+      }
+      const rows=Array.from({length:request.count},(_,j)=>controllerInputs(request.offset+j));
+      self.postMessage({serial,rows});return;
     }
     if(request.mode==='releasePathEvents'){pathEvents=null;return;}
     if(request.mode==='pathEvents'){

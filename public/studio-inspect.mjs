@@ -112,6 +112,11 @@ export function selectionInspector(ctx,time){
       return;
     }
     if(n.op==='behavior'){
+      if(n.params.engine==='python'){
+        const active=n.pythonTrace&&n.pythonTrace.key===n.controllerKey;
+        el(host,'p',active?'Python · '+n.pythonTrace.count.toLocaleString()+' saved ticks · playback only':
+          (n.pythonTrace?'Inputs changed. ':'')+'Open the controller and run Python to generate its commands.','sd-source');
+      }
       const row=el(host,'div','','sd-actions');
       const outputs=[...ctx.graph.objects.values()].filter(o=>o.refs?.controller===n.id);
       btn(row,'Edit controller…',()=>ctx.properties(n.id),'primary');

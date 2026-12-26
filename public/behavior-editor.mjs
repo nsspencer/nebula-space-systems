@@ -1,5 +1,5 @@
 import {compileBehavior} from './behavior.mjs';
-import {behaviorLibrary} from './behavior-library.mjs';
+import {behaviorLibrary,pythonTemplate} from './behavior-library.mjs';
 import {getCompute,labWorker} from './compute-settings.mjs';
 import {download} from './studio-plot.mjs';
 
@@ -15,7 +15,7 @@ export function openBehavior(ctx,id=ctx.selected){
   const old=graph.objects.get(id)?.op==='behavior'?graph.objects.get(id):null;
   const w=ctx.windowFor('behavior','Behavior Workbench','wide'),host=w.body;
   if(old)w.propertyId=old.id;
-  const library=behaviorLibrary();
+  const library=[...behaviorLibrary(),pythonTemplate()];
   const options=Object.fromEntries([...graph.objects].filter(([k,n])=>k!==old?.id&&['condition','interval','scalar','vector'].includes(n.type))
     .map(([k,n])=>[k,n.name+' · '+n.type]));
   const line=(parent,cls='sd-pair')=>el(parent,'div','',cls);
@@ -37,12 +37,13 @@ export function openBehavior(ctx,id=ctx.selected){
   const identity=input(setup,'Controller ID','id',old?.id??nextId());
   identity.disabled=!!old;
   const step=input(setup,'Tick · s','step',old?.params.stepSeconds??1,'number',{min:.001});
-  const engine=select(setup,'Runtime','engine',{auto:'Automatic',wasm:'WebAssembly',js:'JavaScript'},old?.params.engine);
+  const engine=select(setup,'Runtime','engine',{auto:'Automatic',wasm:'WebAssembly',js:'JavaScript',python:'Python'},old?.params.engine);
   const tabs=line(host,'sd-families'),body=line(host,'bw-content');
   const result=el(host,'div','','bw-result');result.setAttribute('role','status');
   const footer=actions(host),trace=el(host,'div','','bw-trace');
   let program=old?JSON.parse(old.params.program):library[0].program,units={},tab='Logic',sync=()=>{},worker;
   let bindings=pairs(old?.refs).map(([key,source])=>({key,source}));
+  let staged=old?.pythonTrace,limits={},priorRuntime=engine.value;
   function nextId(){
     let k=1;
     while(graph.items.has('control'+k))k++;
@@ -65,11 +66,12 @@ export function openBehavior(ctx,id=ctx.selected){
     if(!t||t.program?.version!==1||!Number.isFinite(t.stepSeconds)||!Array.isArray(t.program.states)||!t.program.states.length||
       !(t.ports??[]).every(k=>typeof k==='string'))throw Error('Choose a version 1 controller template.');
     program=structuredClone(t.program);units={...t.units};
-    if(['auto','js','wasm'].includes(t.engine))engine.value=t.engine;
+    nativeDraft=pythonDraft=undefined;
+    engine.value=priorRuntime=t.engine??(program.python?'python':'auto');
     step.value=t.stepSeconds;title.value=t.name;
     bindings=(t.ports??[]).map(key=>({key,source:bindings.find(b=>b.key===key)?.source??''}));
     info.textContent=t.about??'Choose sources for imported inputs. Importing a template does not run it.';
-    invalidate();draw(bindings.length?'Inputs':'Logic');
+    invalidate();draw(bindings.length?'Inputs':program.python?'Python':'Logic');
   }
   file.onchange=async()=>{
     try{
@@ -82,7 +84,7 @@ export function openBehavior(ctx,id=ctx.selected){
   };
   const display=el(tabs,'span');
   const nav={};
-  for(const k of ['Logic','Inputs','Equations','Rigid body','Outputs','JSON']){
+  for(const k of ['Logic','Python','Inputs','Equations','Rigid body','Outputs','JSON']){
     nav[k]=btn(tabs,k,()=>{sync();draw(k);});
   }
   function set(row,key,name,initial,type='text',label=key){
@@ -90,9 +92,45 @@ export function openBehavior(ctx,id=ctx.selected){
     return element;
   }
   function draw(page){
+    const python=engine.value==='python';
+    nav.Logic.hidden=nav.Equations.hidden=python;
+    nav.Python.hidden=runButton.hidden=planButton.hidden=!python;
     tab=page;body.replaceChildren();sync=()=>{};
     for(const [k,b] of pairs(nav))b.setAttribute('aria-pressed',String(k===tab));
     display.textContent=program.states.length+' modes';
+    if(tab==='Python'){
+      const p=program.python;
+      hint(body,'Write step(sample, memory). Each tick receives t, dt, tick, utc_ms, mode, elapsed, inputs and constants. Memory persists across ticks. Return mode, values, directions and, for a rigid body, torque.');
+      const script=el(body,'textarea');
+      script.name='pythonSource';script.spellcheck=false;script.value=p.source;
+      script.setAttribute('aria-label','Python controller code');
+      script.addEventListener('keydown',event=>{
+        if(event.key==='Tab'&&!event.shiftKey){event.preventDefault();script.setRangeText('    ',script.selectionStart,script.selectionEnd,'end');invalidate();}
+      });
+      const csv=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+      const stateRow=line(body),outputs=line(body),fields=line(body),settings=line(body);
+      const states=input(stateRow,'States in order','states',program.states.join(', '));
+      const initial=input(stateRow,'Initial state','initial',program.initial??program.states[0]);
+      const values=set(outputs,'Value names','channels',(p.channels??[]).join(', '));
+      const dirs=set(outputs,'Direction names','directions',(p.directions??[]).join(', '));
+      const constants=set(fields,'Constants · JSON','constants',JSON.stringify(program.constants??{}));
+      const memory=set(fields,'Initial numeric memory · JSON','memory',JSON.stringify(program.memory??{}));
+      const packages=set(settings,'Packages · comma separated','packages',(p.packages??[]).join(', '));
+      const seed=set(settings,'Random seed','seed',p.seed??0,'number');
+      const advanced=el(body,'details');el(advanced,'summary','Run limits and input details');
+      const budget=line(advanced,'bw-three');
+      const timeout=set(budget,'Timeout · s','timeout',(limits.timeoutMs??60000)/1000,'number');
+      const memoryLimit=set(budget,'Memory · MiB','memoryLimit',limits.memoryMiB,'number');
+      const output=set(budget,'Output · MiB','outputLimit',limits.outputBytes?limits.outputBytes/1048576:'','number');
+      hint(advanced,'Blank budgets use device settings. Input aliases are keys in sample["inputs"]. Rigid body adds q (xyzw), omega (rad/s) and inertia (kg m²). Return torque in N m. Numeric memory and named values are available for reports.');
+      sync=()=>{
+        program.states=csv(states.value);program.initial=initial.value.trim();
+        program.constants=JSON.parse(constants.value||'{}');program.memory=JSON.parse(memory.value||'{}');
+        program.python={source:script.value,channels:csv(values.value),directions:csv(dirs.value),packages:csv(packages.value),seed:seed.valueAsNumber};
+        limits={timeoutMs:Math.round(timeout.valueAsNumber*1000),...(memoryLimit.value&&{memoryMiB:memoryLimit.valueAsNumber}),
+          ...(output.value&&{outputBytes:Math.round(output.valueAsNumber*1048576)})};
+      };
+    }
     if(tab==='Inputs'){
       hint(body,'Use independent quantities. Conditions are 1 or 0. Vector ports expand to X, Y and Z suffixes, such as targetX. A missing input suspends the controller.');
       const fields=bindings.map(({key,source},i)=>{
@@ -189,12 +227,12 @@ export function openBehavior(ctx,id=ctx.selected){
       const p=program.plant??{};
       const items=[['inertia','Principal moments · kg m²',[1,1,1]],['q','Initial body to TEME quaternion · xyzw',[0,0,0,1]],
         ['omega','Initial angular rate · rad/s',[0,0,0]]].map(([k,label,init])=>[k,input(section,label,k,(p[k]??init).join(', '))]);
-      const tau=['X','Y','Z'].map((k,i)=>input(section,'Body torque '+k+' · expression in N m','tau'+k,p.torque?.[i]??'0'));
-      hint(section,'Use qx, qy, qz, qw and wx, wy, wz as feedback. Torques are constant per tick. Reduce the step and compare results for convergence.');
+      const tau=python?[]:['X','Y','Z'].map((k,i)=>input(section,'Body torque '+k+' · expression in N m','tau'+k,p.torque?.[i]??'0'));
+      hint(section,python?'Use sample["q"] and sample["omega"] in Python. Return torque as [x, y, z] in N m.':'Use qx, qy, qz, qw and wx, wy, wz as feedback. Torques are constant per tick. Reduce the step and compare results for convergence.');
       active.onchange=()=>section.hidden=active.value==='off';active.onchange();
       sync=()=>{
         if(active.value==='off')delete program.plant;
-        else program.plant={...Object.fromEntries(items.map(([k,f])=>[k,f.value.split(',').map(Number)])),torque:tau.map(f=>f.value)};
+        else program.plant={...Object.fromEntries(items.map(([k,f])=>[k,f.value.split(',').map(Number)])),...(!python&&{torque:tau.map(f=>f.value)})};
       };
     }
     if(tab==='Outputs'){
@@ -208,11 +246,13 @@ export function openBehavior(ctx,id=ctx.selected){
         return ()=>[name.value.trim(),xyz.map(f=>f.value)];
       });
       sync=()=>{
+        if(python)return;
         const list=fields.map(f=>f());program.vectors=Object.fromEntries(list);
         if(list.length!==Object.keys(program.vectors).length)throw Error('Use distinct vector names.');
       };
-      btn(actions(body),'Add direction',()=>{sync();let i=1;while(program.vectors['aim'+i])i++;program.vectors['aim'+i]=[0,0,1];invalidate();draw(tab);});
-      const unitFields=[...Object.keys(program.memory??{}),...Object.keys(program.signals??{}),...(program.plant?['wx','wy','wz']:[])].map(k=>[k,set(body,k+' · unit','unit-'+k,units[k]??(program.plant&&['wx','wy','wz'].includes(k)?'rad/s':''))]);
+      if(python)hint(body,'Declare value and direction names on the Python tab. Return the corresponding values and directions from step().');
+      else btn(actions(body),'Add direction',()=>{sync();let i=1;while(program.vectors['aim'+i])i++;program.vectors['aim'+i]=[0,0,1];invalidate();draw(tab);});
+      const unitFields=[...Object.keys(program.memory??{}),...(program.python?.channels??Object.keys(program.signals??{})),...(program.plant?['wx','wy','wz']:[])].map(k=>[k,set(body,k+' · unit','unit-'+k,units[k]??(program.plant&&['wx','wy','wz'].includes(k)?'rad/s':''))]);
       const vectors=sync;
       sync=()=>{vectors();units=Object.fromEntries(unitFields.map(([k,f])=>[k,f.value]));};
       el(body,'pre',outputs().map(c=>c.id+'   '+c.spec.name).join('\n'));
@@ -236,9 +276,9 @@ export function openBehavior(ctx,id=ctx.selected){
       params:{key,...(unit&&{unit})},refs:{controller:prefix}}});
     return [
       ...program.states.map((s,i)=>add('state-'+(i+1),'behaviorMode',s)),
-      ...['transition','elapsed',...Object.keys(program.memory??{}),...Object.keys(program.signals??{}),...(program.plant?['qx','qy','qz','qw','wx','wy','wz']:[])]
+      ...['transition','elapsed',...Object.keys(program.memory??{}),...(program.python?.channels??Object.keys(program.signals??{})),...(program.plant?['qx','qy','qz','qw','wx','wy','wz']:[])]
         .map(k=>add('value-'+k,'behaviorValue',k,units[k]??(k==='elapsed'?'s':program.plant&&['wx','wy','wz'].includes(k)?'rad/s':undefined))),
-      ...[...Object.keys(program.vectors??{}),...(program.plant?['xAxis','yAxis','zAxis']:[])].map(k=>add('dir-'+k,'behaviorDirection',k))
+      ...[...(program.python?.directions??Object.keys(program.vectors??{})),...(program.plant?['xAxis','yAxis','zAxis']:[])].map(k=>add('dir-'+k,'behaviorDirection',k))
     ];
   }
   if(old)for(const n of graph.objects.values())if(n.op==='behaviorValue'&&n.refs.controller===old.id)units[n.params.key]=n.params.unit;
@@ -281,27 +321,70 @@ export function openBehavior(ctx,id=ctx.selected){
     }
     return {version:1,commands};
   }
-  function run(save){
+  function run(save,action){
     invalidate();
     const doc=prepare(),id=identity.value.trim(),offset=Math.round(seconds.valueAsNumber*1000);
     if(!save&&!(offset>=0&&offset<=ctx.project.end-ctx.project.start))throw Error('Choose a time inside the scenario.');
-    if(!save)doc.request={id,mode:'explain',time:ctx.project.start+offset};
+    const python=engine.value==='python',query={id,mode:'explain',time:ctx.project.start+offset};
+    if(!save&&!python)doc.request=query;
     const count=Math.floor(offset/Math.round(step.valueAsNumber*1000))+1;
-    status(save?'Validating controller and outputs…':'Replaying '+count.toLocaleString()+' ticks in the browser…');
+    status(save||python?'Validating controller and outputs…':'Replaying '+count.toLocaleString()+' ticks in the browser…');
     const task=worker=labWorker();stopButton.disabled=false;
     task.onerror=()=>{stop();status('Controller worker stopped. Check browser memory and tick duration.',true);};
+    let note='';
     task.onmessage=async({data})=>{
       if(task!==worker)return;
       stop();
       try{
         if(data.error)throw Error(data.error);
         if(graph!==ctx.graph)throw Error('Scenario changed during preview. Reopen the controller.');
+        if(python){
+          const abort=new AbortController(),token=worker={terminate:()=>abort.abort()};
+          stopButton.disabled=false;
+          const guard=()=>{
+            abort.signal.throwIfAborted();
+            if(graph!==ctx.graph)throw Error('Scenario changed. Reopen the controller.');
+          };
+          try{
+            const {controllerPlan,simulateController,attachTrace}=await import('./behavior-python.mjs');
+            guard();
+            let project=data.result.project;
+            const plan=controllerPlan(project,id,limits);
+            if(action==='plan'){
+              status(plan.ticks.toLocaleString()+' ticks · '+plan.pages+' pages · estimated '+plan.estimate.memoryMiB+' MiB · budget '+plan.estimate.budgetMiB+' MiB');
+              return;
+            }
+            if(action==='run'){
+              const result=await simulateController(project,id,{limits,signal:abort.signal,guard,
+                progress:(f,label)=>{if(worker===token)status(label+' · '+Math.round(100*f)+'%')}});
+              guard();
+              staged=result.trace;
+              note=plan.ticks.toLocaleString()+' ticks · '+result.summary.simulationMs.toFixed(0)+' ms · '+result.summary.missing+' missing · ';
+              if(result.summary.log)el(trace,'pre',result.summary.log);
+            }
+            if(staged?.key===plan.key)project=attachTrace(project,id,staged);
+            data.result.project=project;
+            if(!save){
+              const reader=labWorker();
+              const reply=await new Promise((resolve,reject)=>{
+                const cancel=()=>reject(abort.signal.reason);
+                abort.signal.addEventListener('abort',cancel,{once:true});
+                reader.onerror=e=>reject(Error(e.message));
+                reader.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result);
+                reader.postMessage({serial:1,compute:getCompute(),project,request:query});
+              }).finally(()=>reader.terminate());
+              guard();
+              data.result.answer=reply;
+            }
+          }catch(e){if(abort.signal.aborted)return;throw e;}
+          finally{if(worker===token){worker=null;stopButton.disabled=true;}}
+        }
         if(save){
           await ctx.change({...ctx.snapshot(),lab:data.result.project.lab},id,'Behavior · '+title.value);
           w.close();return;
         }
         const row=data.result.answer.rows[0];
-        status('At +'+offset/1000+' s · '+row.details[0].label,row.value==null);
+        status(note+'At +'+offset/1000+' s · '+row.details[0].label,row.value==null);
         for(const {label,value,unit} of row.details.slice(1)){
           const card=line(trace,'bw-cell');el(card,'span',label);
           el(card,'strong',value==null?'—':String(+value.toPrecision(7))+(unit?' '+unit:''));
@@ -312,11 +395,32 @@ export function openBehavior(ctx,id=ctx.selected){
     task.postMessage({serial:1,compute:getCompute(),request:{mode:'actions',document:doc,studyOutputs:[]},project:ctx.snapshot()});
   }
   const seconds=input(footer,'Inspect at +s','seconds',Math.max(0,(ctx.time()-ctx.project.start)/1000),'number');
+  const planButton=btn(footer,'Estimate',()=>run(false,'plan'));
+  const runButton=btn(footer,'Run Python',()=>run(false,'run'),'primary');
   btn(footer,'Inspect',()=>run(false));
   btn(footer,'Next tick',()=>{seconds.value=(Math.floor(seconds.valueAsNumber/step.valueAsNumber+1e-8)+1)*step.valueAsNumber;run(false);});
   const stopButton=btn(footer,'Stop',()=>{stop();status('Stopped');});stopButton.disabled=true;
   btn(footer,'Commands',()=>download(json(prepare()),identity.value+'.commands.json','application/json'));
   btn(footer,old?'Apply changes':'Create controller',()=>run(true),'primary');
-  info.textContent=old?'Changes update linked outputs. Use Inspect before applying.':library[0].about;
-  draw(tab);
+  info.textContent=program.python?'Inspect uses saved commands. Run Python to approve a new simulation. Apply changes to keep the trace. Saving changed code without running it leaves commands unavailable.':
+    old?'Changes update linked outputs. Use Inspect before applying.':library[0].about;
+  let nativeDraft,pythonDraft;
+  engine.onchange=()=>{
+    const next=engine.value;
+    if((next==='python')===(priorRuntime==='python')){priorRuntime=next;return;}
+    engine.value=priorRuntime;
+    try{
+      sync();
+      if(next==='python'){
+        nativeDraft=program;
+        program=pythonDraft??{version:1,states:program.states,initial:program.initial,constants:program.constants,memory:program.memory,
+          python:{source:'def step(sample, memory):\n    return {"mode": sample["mode"]}',channels:[],directions:[]}};
+      }else{
+        pythonDraft=program;
+        program=nativeDraft??{version:1,states:program.states,initial:program.initial,constants:program.constants,memory:program.memory};
+      }
+      engine.value=priorRuntime=next;invalidate();draw(next==='python'?'Python':'Logic');
+    }catch(e){status(e.message,true);}
+  };
+  draw(program.python?'Python':tab);
 }

@@ -35,7 +35,7 @@ function integrate(state,I,tau,dt){
 export function compileBehavior(params,refs={}){
   let p;
   try{p=JSON.parse(params.program);}catch(error){throw Error('Behavior · invalid program JSON. '+error.message);}
-  keys(p,['version','states','initial','constants','memory','sense','rules','enter','exit','signals','update','vectors','plant'],'program');
+  keys(p,['version','states','initial','constants','memory','sense','rules','enter','exit','signals','update','vectors','plant','python'],'program');
   const {states,constants={},memory={},rules=[],plant}=p;
   check(p.version===1&&Array.isArray(states)&&states.length&&states.every(s=>typeof s==='string'&&s.trim())&&
     new Set(states).size===states.length,'Use version 1 and distinct nonempty state names.');
@@ -44,7 +44,8 @@ export function compileBehavior(params,refs={}){
   const step=Math.round(params.stepSeconds*1000);
   check(Number.isSafeInteger(step)&&step>=1&&Math.abs(params.stepSeconds*1000-step)<1e-6,'Use an integer number of milliseconds per tick.');
   const dt=step/1000,engine=params.engine;
-  check(['auto','wasm','js'].includes(engine),'Choose a controller runtime.');
+  check(['auto','wasm','js','python'].includes(engine),'Choose a controller runtime.');
+  check((engine==='python')===Object.hasOwn(p,'python'),'Select the Python runtime for a Python program.');
   for(const v of [constants,memory])check(object(v)&&Object.values(v).every(Number.isFinite),'Use finite initial memory and constants.');
   const inputNames=Object.keys(refs);
   validateVariables(inputNames);
@@ -55,11 +56,26 @@ export function compileBehavior(params,refs={}){
     keys(plant,['inertia','q','omega','torque'],'plant');
     const {q=[0,0,0,1],omega=[0,0,0],inertia,torque}=plant;
     check(triple(inertia)&&inertia.every(x=>Number.isFinite(x)&&x>0)&&triple(omega)&&omega.every(Number.isFinite)&&
-      Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&triple(torque),'Supply three inertias, body rates, torques and a scalar-last quaternion.');
+      Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&(p.python?torque===undefined:triple(torque)),
+      'Supply three inertias, body rates and a scalar-last quaternion. In Python return torque from step().');
     initialPlant=[...normalize(q),...omega];
     names.push(...plantNames);
   }
   validateVariables(names);
+  if(engine==='python'){
+    keys(p,['version','states','initial','constants','memory','plant','python'],'Python program');
+    keys(p.python,['source','channels','directions','packages','seed'],'Python');
+    const {source,channels=[],directions=[],packages=[],seed=0}=p.python;
+    check(typeof source==='string'&&source.trim(),'Define step(sample, memory) in Python.');
+    check(Array.isArray(packages)&&packages.every(x=>typeof x==='string')&&Number.isInteger(seed)&&seed>=0&&seed<2**32,
+      'Supply a package list and unsigned 32-bit seed.');
+    check(Array.isArray(channels)&&Array.isArray(directions),'Use arrays of channel and direction names.');
+    validateVariables([...names,...channels]);
+    const vectorKeys=[...directions,...(plant?axes:[])];
+    validateVariables(vectorKeys);
+    return {python:{source,channels,directions,packages,seed},states,first,refs,step,initialPlant,
+      constants,memory,inertia:plant?.inertia,ports,vectorKeys,names:[...names,...channels,'t']};
+  }
   function expr(text,path){
     try{
       const f=equation(typeof text==='number'?String(text):text,[...names],engine);
@@ -150,6 +166,7 @@ export function compileBehavior(params,refs={}){
 // Retain a short history plus sparse seeds. Evicting a seed only changes the
 // replay cost. A seek never advances a controller twice for the same tick.
 export function behaviorHistory(model,start,read){
+  check(!model.python,'Use an approved Python controller trace.');
   const rows=new Map(),seeds=new Map(),entries=Object.entries(model.refs);
   const estimate=512+model.names.length*64+model.rules*32+model.vectorKeys.length*128;
   const capacity=Math.max(2,Math.floor(2**20/estimate)),stride=Math.max(32,Math.floor(capacity/2));

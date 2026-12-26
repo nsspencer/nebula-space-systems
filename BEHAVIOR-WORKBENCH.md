@@ -67,6 +67,62 @@ A program needs `version: 1` and distinct `states`. The optional `initial` defau
 
 The optional plant integrates Euler rigid-body motion with RK4, diagonal principal `inertia` in kg m², a normalized body-to-TEME `q` in xyzw order, body `omega` in rad/s and three body `torque` expressions in N m held per tick. Read `qx, qy, qz, qw, wx, wy, wz` and use the resulting `xAxis, yAxis, zAxis` vectors as references. The plant is a simulation within the controller. The existing spacecraft and gimbal solvers still determine realized motion. The LQR example uses analytic gains for a unit double integrator with identity state cost and unit input cost. Other plants need their own gains.
 
-The WebAssembly backend compiles the Workbench formula grammar locally. It accepts no executable binaries, user JavaScript or Python callbacks. Automatic mode can fall back to the JavaScript formula interpreter. Python remains available for separate custom analyses. Histories use a bounded sample cache and sparse checkpoints. Long high-rate runs may need significant replay time.
+The WebAssembly backend compiles the Workbench formula grammar locally. Automatic mode can fall back to the JavaScript formula interpreter. These runtimes use a bounded sample cache and sparse checkpoints. Long high-rate runs may need significant replay time. Select Python explicitly to use the isolated controller runtime below.
 
 Run `node --test tests/behavior.test.mjs` for numerical, state, portability and mission checks. The memory-guarded `node tests/behavior.browser.mjs` exercises the editor and a paired MCP session.
+
+## Python controllers
+
+Start with a one-minute scenario. Open **Analysis → Behavior Workbench**, select **Python · attitude feedback** and choose **Load template**. The example starts with a 30° orientation error. It commands torque every 50 ms, using the simulated quaternion and body rates from the preceding integration step. The controller declares lock after the error stays below 0.1° for two seconds.
+
+1. Inspect the source, constants and inputs. Set **Inspect at +s** to 55. **Estimate** checks the resource plan without starting Python.
+2. Choose **Run Python**. Review the code and data in the local permission dialog. Only the operator can approve a run. **Stop** cancels it. The first run loads the pinned runtime assets. The disconnected distribution includes these assets.
+3. Inspect the current state, angular error, torque, rates and axes. Step backward by changing the time or use **Next tick**. **Create controller** or **Apply changes** saves the code and the completed trace. Changes to the simulation inputs, source, interval or cadence invalidate prior commands. A failed or cancelled job cannot publish a partial trace.
+4. Bind the generated zAxis and xAxis directions to spacecraft alignment or feed a direction to a sensor. Save the complete scenario with its Workbench data for replay. The [portable template](examples/python-attitude.behavior.json) contains source, settings and port names. Importing it, opening a project or viewing a report never authorizes a run.
+
+### What runs on each tick
+
+Python owns the mode selection and control logic. You can define classes, helper functions, loops and persistent state. `step(sample, memory)` receives a dictionary and the same mutable memory dictionary on each available tick. Declared numeric memory values appear in reports. Extra internal objects can live in memory or module globals during the run. A new run starts in a fresh interpreter. Use the seed and deterministic inputs for repeatable results.
+
+| Field | Meaning |
+| --- | --- |
+| `sample["tick"]`, `t`, `dt`, `utc_ms` | Zero-based tick, elapsed seconds, control period in seconds, UTC milliseconds |
+| `mode`, `elapsed` | Current state name and time in state before this call |
+| `inputs`, `constants` | Selected Workbench aliases and named numeric settings. A vector input is a three-element sequence. Missing inputs suspend the tick and hold the internal state. |
+| `q`, `omega`, `inertia` | Present with a rigid body. Body-to-TEME quaternion in xyzw order, body rates in rad/s and principal inertias in kg m² |
+
+Return a dictionary. Use `mode` to select a declared state. Return `values` and `directions` matching the declared channel and direction names. Directions are TEME triples and the Workbench normalizes them. With a rigid body, return `torque` in N m. The worker advances the body by one RK4 step under that torque before the next call. A row records the pre-integration plant, chosen mode and updated numeric memory. The transition channel is the new state number on a mode change and zero otherwise.
+
+For example, to track a location only after three seconds of uninterrupted visibility, turn off **Rigid body**, use states **Nadir, Track**, initialize memory with `{"start":-1}`, and declare the direction **aim**. Bind **visible** to an independent access event, **los** to the target line of sight and **down** to the nadir vector. Leave the value names empty. Connect **aim** to the camera command and set physical rate and acceleration limits on the device.
+
+```python
+def step(sample, memory):
+    inputs = sample["inputs"]
+    if not inputs["visible"]:
+        memory["start"] = -1
+    elif memory["start"] < 0:
+        memory["start"] = sample["t"]
+
+    track = memory["start"] >= 0 and sample["t"] - memory["start"] >= 3
+    return {
+        "mode": "Track" if track else "Nadir",
+        "directions": {"aim": inputs["los"] if track else inputs["down"]}
+    }
+```
+
+### MCP execution and review
+
+Use `of_catalog` with `{"section":"guides","id":"python-controller"}`. Its `example` matches the [runnable command document](examples/python-attitude.commands.json). Use a new mission or adapt the IDs before applying it.
+
+1. Preview and commit with `of_commands`. The root operation is `behavior` with `params.engine="python"`. Serialize the program as JSON text in `params.program`. Its `python` object takes `source`, `channels`, `directions`, `packages` and `seed`. Use `states`, optional `initial`, `constants`, `memory` and optional `plant` on the program itself. Bind independent inputs in `refs`.
+2. Call `of_custom` with `{"mode":"controllerPlan","id":"control"}`. Review the tick count, input list, environment, memory estimate and trace status. Call `controllerRun` with the same ID. Optional `limits` include `timeoutMs`, `memoryMiB` and `outputBytes`. Approval is interactive. An agent cannot pass a consent flag.
+3. Use `of_wait` and `of_results` with the returned job. The summary includes the row column order, timing, log, digest and missing count. A row containing only an integer indicates the zero-based missing input index. Use `of_job` to cancel.
+4. Preview `of_custom` with `mode: "controllerApply"`, `job` and the current `revision`. Commit with `commit: true`. This requires write access and matching inputs. Use `of_run` on **control-log**, or inspect **control** with `mode: "explain"`. Outputs flow through the normal Workbench, reports and physical pointing models.
+
+### Performance and boundaries
+
+One isolated Pyodide worker executes an entire approved run. Studio supplies ordered pages of independent inputs. A Python function runs at every valid control tick, with no per-tick browser messaging. After completion the viewer seeks directly to saved commands and decodes a small working set of pages. Budget for the full retained trace when choosing the duration and tick. The report cadence can be coarser than the controller cadence.
+
+The built-in rigid body and your own Python state support feedback within this run. A downstream bus or gimbal solver cannot feed its realized output back into the same controller during the run. Model that feedback in Python or the internal plant. Playback cannot run arbitrary Python on each render frame. Package choices are constrained to the bundled Pyodide distribution, including NumPy, SciPy and pandas. Network requests, arbitrary package installation and direct page access are unavailable. Treat user code and its results as custom, unvalidated analysis.
+
+Run `node --test tests/behavior-python.test.mjs` for deterministic replay, staleness, input guards and import tests. Run `node tests/behavior-python.browser.mjs` with the MCP fixture for a 12,001-tick comparison against the native quaternion controller. Set `NEBULA_CONTROLLER_UI=yes` for a separate guarded GUI run.

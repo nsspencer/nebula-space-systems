@@ -22,6 +22,12 @@ export function requestScienceConsent(plan,signal){
   const main=add(dialog,'section');
   add(main,'h3','Source');
   add(main,'pre',d.source);
+  if(plan.controller){
+    add(main,'p','Python runs once per available controller tick. Its state persists for this run. Studio samples only the named inputs. Saved commands can drive spacecraft and instrument simulations.');
+    const wrapper=add(main,'details');
+    add(wrapper,'summary','Exact Python adapter and source');
+    add(wrapper,'pre',limits.source);
+  }
   if(d.library){
     add(main,'h3','Library · '+d.library.id+' '+d.library.version);
     if(plan.program){

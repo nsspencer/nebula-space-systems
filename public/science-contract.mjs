@@ -48,7 +48,8 @@ const definition=schema({id:str,version:{const:1},name:str,description:str,engin
   source:str,spec:obj,packages:list(str),mode:{enum:['batch','stream']},seed:{type:'integer',minimum:0,maximum:4294967295},
   parameters:list(parameter),inputs:list(port),outputs:list(output),checks:list(test),library,rules:list(rule)},['id','name','version','engine','outputs']);
 export const scienceFields={
-  mode:{enum:['list','inspect','environment','validate','define','capture','run','open','retain','style','remove','reclaim','graph','link','refresh','detach','estimate','storage','purge','resume','plan','batch','patch','summary','compare','package','controls','verify','code','debug','show','figure','disclosure','encode','decode']},
+  mode:{enum:['list','inspect','environment','validate','define','capture','run','open','retain','style','remove','reclaim','graph','link','refresh','detach','estimate','storage','purge','resume','plan','batch','patch','summary','compare','package','controls','verify','code','debug','show','figure','disclosure','encode','decode','controllerPlan','controllerRun','controllerApply'],
+    description:'For custom Python step controllers see of_catalog guides python-controller. Plan or run by behavior ID. Preview then commit controllerApply with job and revision.'},
   dataOnly:flag,figure:{...figure,type:['object','null'],required:[]},format:{enum:[...exchangeFormats,'svg','png']},transfer:str,disclosure:str,includeCode:flag,
   datasetId:str,
   objectId:str,variable:str,arc:natural,

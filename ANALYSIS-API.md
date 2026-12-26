@@ -69,6 +69,8 @@ Choose a unique local key without a system prefix. The `request` accepts an obje
 
 Use `of_catalog` with `section: "guides", id: "behavior"` for the versioned program contract and five templates. Search examples for **coordinated survey** to get a complete mission. The [Behavior Workbench guide](BEHAVIOR-WORKBENCH.md) explains how to connect `behavior`, `behaviorMode`, `behaviorValue` and `behaviorDirection` components to spacecraft schedules, sensors and reports. The [command document](examples/behavior-survey.commands.json) and [saved scenario](examples/behavior-survey.scenario.json) exercise the same controller.
 
+For Python controllers, call `of_catalog` with `section: "guides", id: "python-controller"`. Use the [example commands](examples/python-attitude.commands.json) with `of_commands`, then `of_custom` modes `controllerPlan`, `controllerRun` and `controllerApply`. The [Python controller contract](BEHAVIOR-WORKBENCH.md#python-controllers) describes approval, job results, feedback and replay.
+
 ### Conditional device pointing
 
 In Studio, attach a sensor to a spacecraft and choose a named **Access reference**. Under **Pointing rules**, choose **Track when visible, otherwise nadir**. Enter the rate, acceleration, frame and tracking step under **Mount and tracking**. Add or reorder rules to respond to other Workbench conditions and intervals. **Pointing history** on the saved device compares the request with its physical motion.
