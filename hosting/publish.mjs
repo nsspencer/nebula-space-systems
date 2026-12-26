@@ -78,10 +78,10 @@ export async function publish({publicStore,privateStore,prune,now=Date.now,resum
       }catch(e){e.storage=true;throw e;}
     }
     const context={state,save,read,stage,now,...options};
-    const {base,issues}=await collect(context);
+    const {base,issues,warnings,notices}=await collect({...context,prior});
     // A bad source keeps its own last validated snapshot. An initial
     // publication cannot advertise an incomplete set of files.
-    if(!prior && issues.length)return {changed:false,issues};
+    if(!prior && issues.length)return {changed:false,issues,warnings,notices};
     const assets=await assemble(context,base);
     if(!assets.space||!assets.eop||!state.inputs.active||!state.inputs.full||
         !state.inputs.sites||!state.inputs.classes||!state.inputs.owners)
@@ -110,7 +110,7 @@ export async function publish({publicStore,privateStore,prune,now=Date.now,resum
       state.previous=priorPaths;
     }
     state.sequence=(prior?.sequence??0)+Number(changed);
-    return {changed,sequence:state.sequence,issues,full:assets.catalog.full.publishedAt,active:assets.catalog.active.publishedAt};
+    return {changed,sequence:state.sequence,issues,warnings,notices,full:assets.catalog.full.publishedAt,active:assets.catalog.active.publishedAt};
   }finally{
     state.lockedUntil=0;
     await save();
@@ -133,6 +133,12 @@ if(import.meta.main){
   const stores=await d1Stores(remoteQuery(env));
   const result=await publish({...stores,credentials,live,resume:env.ORBIT_RESUME});
   console.log(result);
+  for(const [level,messages] of [['notice',result.notices],['warning',result.warnings],['error',result.issues]]){
+    for(const message of messages){
+      const safe=message.replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A');
+      console.log('::'+level+' title=Data refresh::'+safe);
+    }
+  }
   for(const key of ['active','full']){
     if(Date.now()-Date.parse(result[key])>day)
       console.warn('::warning::'+key+' publication is over 24 hours old. Check source freshness.');

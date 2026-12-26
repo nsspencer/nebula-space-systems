@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {readSeeds,fetchAbove} from '../server.mjs';
 import {refreshBroad} from './broad-catalog.mjs';
+import {celestrakGet} from './provider-fetch.mjs';
 import {catalogElements} from '../elements.mjs';
 import {pollActive,publicActive} from './active.mjs';
 import {catalogSources,ownerNames,satelliteLabels,catalogMissions,combineLabels} from '../build-metadata.mjs';
@@ -66,14 +67,18 @@ async function directGP(credentials,load,now,previous){
 
 // The state store commits a reservation BEFORE network I/O. If acquisition
 // succeeds but the public upload fails, the next run reuses the private inputs.
-export async function collect({state,save,read,stage,now,load=fetch,credentials,baseline}){
+export async function collect({state,save,read,stage,now,load=fetch,credentials,baseline,prior,sleep}){
   const base=baseline??await bundled();
-  const issues=[];
+  const issues=[],warnings=[],notices=[],attempted=new Set();
   state.failures??={};
+  state.transient??={};
   state.validators??={};
   const request=async(url,options={})=>{
-    const response=await load(url,{...options,signal:AbortSignal.timeout(100000),redirect:'manual',
-      headers:{'User-Agent':'OrbitalField/1.0',...options.headers}});
+    const init={...options,signal:AbortSignal.timeout(100000),redirect:'manual',
+      headers:{'User-Agent':'OrbitalField/1.0',...options.headers}};
+    const response=url.startsWith(csvBase)?
+      await celestrakGet(load,url,init,url===csvBase+tables.space?'Space weather':'Earth orientation',notices,sleep):
+      await load(url,init);
     if(response.status!==200&&response.status!==304){
       if(url.startsWith('https://celestrak.org/'))state.paused.celestrak='HTTP '+response.status;
       if(url.startsWith('https://www.space-track.org/'))state.paused.spacetrack='HTTP '+response.status;
@@ -90,12 +95,17 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
       await save();
     }
     try{
+      attempted.add(key);
       const data=await acquire();
       if(data)await stage(key,data);
+      if(key==='space')state.spaceChecked=now(); // Includes a validated HTTP 304.
       delete state.failures[key];
+      delete state.transient[key];
     }catch(error){
       if(error.storage)throw error;
       if(error.refused)state.paused[provider]='Unexpected response';
+      if(error.temporaryNetwork)state.transient[key]=(state.transient[key]??(state.failures[key]?1:0))+1;
+      else delete state.transient[key];
       // Parser errors may echo upstream fields. Never persist account data.
       state.failures[key]=provider==='spacetrack'?'Check GP access and catalog integrity':error.message.slice(0,240);
     }
@@ -104,7 +114,8 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
   await run('active','celestrak',async()=>{
     const previous=await read('active')??base.active;
     try{
-      const {source}=await pollActive(previous,state.poll,url=>load(url,{redirect:'manual',signal:AbortSignal.timeout(90000)}),
+      const {source}=await pollActive(previous,state.poll,url=>celestrakGet(load,url,
+        {redirect:'manual',signal:AbortSignal.timeout(90000)},url.endsWith('jsonDir.php')?'GP directory':'Active CSV',notices,sleep),
         async(key,data)=>{
           if(key==='active-poll'){
             state.poll=data;
@@ -188,9 +199,21 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
       throw Error('Launch history incomplete or missing models');
     return catalog;
   });
-  for(const [name,error] of Object.entries(state.failures))issues.push(name+': '+error);
+  for(const [name,error] of Object.entries(state.failures)){
+    // A skipped poll is not another failed acquisition. Older ledgers only
+    // stored Node's generic "fetch failed" for an interrupted connection.
+    const misses=state.transient[name]??(!attempted.has(name)&&error==='fetch failed'?1:0);
+    const last=name==='active'?Date.parse(prior?.active):name==='space'?state.spaceChecked??state.changed.space:NaN;
+    const age=now()-last;
+    const next=name==='active'?state.poll?.next:state.next[name];
+    const details=name+': '+error+(attempted.has(name)?'':' (previous attempt)')+
+      (next>now()?'. Next eligible '+iso(next):'');
+    if(prior&&state.inputs[name]&&!state.paused.celestrak&&misses===1&&age>=0&&age<8*hour){
+      warnings.push(details+'. Using verified '+(name==='active'?'publication':'table last checked')+' from '+iso(last));
+    }else issues.push(details);
+  }
   for(const [name,error] of Object.entries(state.paused))issues.push(name+' paused for review: '+error);
-  return {base,issues};
+  return {base,issues,warnings,notices};
 }
 
 export async function assemble({read,state},base){

@@ -14,6 +14,109 @@ const state='/private-data/publisher/state.json';
 const calls=(f,path)=>f.requests.filter(url=>url.includes(path)).length;
 const first=async f=>assert.deepEqual((await f.run()).issues,[]);
 
+const network=code=>new TypeError('fetch failed',{cause:Object.assign(Error('private address'),{code})});
+test('one pre-connect retry uses the original reservation, timeout and validators',async()=>{
+  const f=fixture();
+  await first(f);
+  f.requests.length=0;
+  f.advance(4);f.epoch=f.time;
+  const attempts=new Map();
+  let delays=0;
+  f.respond=(url,options)=>{
+    if(!url.includes('gp.php')&&!url.includes('SW-'))return;
+    assert.equal(options.redirect,'manual');
+    if(url.includes('SW-'))assert.equal(options.headers['If-None-Match'],'"daily"');
+    const next=url.includes('gp.php')?f.ledger().poll.next:f.ledger().next.space;
+    assert.ok(next>f.time);
+    if(!attempts.has(url)){
+      attempts.set(url,{signal:options.signal,next});
+      throw network(url.includes('gp.php')?'UND_ERR_CONNECT_TIMEOUT':'EAI_AGAIN');
+    }
+    assert.equal(next,attempts.get(url).next);
+    assert.equal(options.signal,attempts.get(url).signal);
+  };
+  const result=await f.run({sleep:async()=>{delays++}});
+  assert.deepEqual(result.issues,[]);assert.deepEqual(result.warnings,[]);
+  assert.equal(delays,2);assert.equal(result.notices.length,2);
+  assert.equal(calls(f,'jsonDir'),1);assert.equal(calls(f,'gp.php'),2);assert.equal(calls(f,'SW-'),2);
+  assert.equal(f.ledger().spaceChecked,f.time);
+  assert.equal(result.active,new Date(f.time).toISOString());
+});
+
+test('a missed eligible poll is warned once per run, escalates on a second miss and clears on recovery',async()=>{
+  const f=fixture();
+  await first(f);
+  const old=f.head();
+  f.advance(4);f.epoch=f.time;f.version='v2';f.requests.length=0;
+  f.respond=url=>{
+    if(url.includes('gp.php'))throw network('ECONNRESET');
+    if(url.includes('SW-'))throw network('UND_ERR_CONNECT_TIMEOUT');
+  };
+  const run=()=>f.run({sleep:async()=>{}});
+  const missed=await run();
+  assert.deepEqual(missed.issues,[]);
+  assert.equal(missed.changed,true);
+  assert.equal(missed.active,old.active);
+  assert.equal(missed.full,new Date(f.time).toISOString());
+  assert.equal(missed.warnings.length,2);
+  assert.match(missed.warnings[0],/Active CSV.*ECONNRESET/);
+  assert.match(missed.warnings[1],/Space weather.*after one connection retry/);
+  assert.doesNotMatch(JSON.stringify([missed,f.ledger()]),/private address/);
+  assert.equal(calls(f,'gp.php'),1);assert.equal(calls(f,'SW-'),2);
+  f.advance(1);f.requests.length=0;
+  const held=await run();
+  assert.equal(held.changed,false);assert.deepEqual(held.issues,[]);
+  assert.ok(held.warnings.every(w=>w.includes('previous attempt')));
+  assert.equal(f.requests.length,0);
+  f.advance(2);
+  const repeated=await run();
+  assert.equal(repeated.issues.length,2);assert.deepEqual(repeated.warnings,[]);
+  f.advance(3);f.respond=null;f.epoch=f.time;
+  const recovered=await run();
+  assert.deepEqual(recovered.issues,[]);assert.deepEqual(recovered.warnings,[]);
+  assert.deepEqual(f.ledger().transient,{});
+});
+
+test('bootstrap, stale data, certificate and mixed errors stay hard failures and are never retried blindly',async()=>{
+  const f=fixture();
+  f.respond=url=>{if(url.includes('jsonDir'))throw network('UND_ERR_SOCKET')};
+  const firstTry=await f.run();
+  assert.equal(firstTry.sequence,undefined);
+  assert.match(firstTry.issues.join(),/GP directory.*UND_ERR_SOCKET/);
+  f.advance(2);f.respond=null;f.epoch=f.time;
+  await first(f);
+  f.requests.length=0;f.advance(8);f.epoch=f.time;
+  f.respond=url=>{
+    if(url.includes('jsonDir'))throw network('UND_ERR_SOCKET');
+    if(url.includes('SW-'))throw network('ERR_TLS_CERT_ALTNAME_INVALID');
+  };
+  const expired=await f.run();
+  assert.equal(expired.issues.length,2);assert.deepEqual(expired.warnings,[]);
+  assert.equal(calls(f,'jsonDir'),1);assert.equal(calls(f,'SW-'),1);
+  f.advance(4);f.epoch=f.time;f.requests.length=0;
+  f.respond=url=>{
+    if(url.includes('gp.php'))throw new TypeError('fetch failed',{cause:new AggregateError([
+      network('ENETUNREACH').cause,network('ECONNRESET').cause])});
+  };
+  assert.match((await f.run()).issues.join(),/ENETUNREACH, ECONNRESET/);
+  assert.equal(calls(f,'gp.php'),1);
+});
+
+test('a recent legacy fetch failure stays visible until its reservation expires',async()=>{
+  const f=fixture();await first(f);
+  const row=f.files.get(state),ledger=f.ledger();
+  delete ledger.transient;
+  ledger.failures.active='fetch failed';ledger.poll.next=f.time+3600000;
+  row.body=Buffer.from(JSON.stringify(ledger));
+  f.requests.length=0;
+  const held=await f.run();
+  assert.deepEqual(held.issues,[]);
+  assert.match(held.warnings.join(),/active: fetch failed \(previous attempt\).*Next eligible/);
+  assert.deepEqual(f.requests,[]);
+  f.advance(2);f.epoch=f.time;
+  assert.deepEqual((await f.run()).warnings,[]);
+});
+
 test('only reviewed, explicitly enabled main jobs can write, no data publish on push',()=>{
   const workflow=name=>parse(readFileSync('.github/workflows/'+name+'.yml','utf8'));
   const feeds=workflow('feeds'),app=workflow('production');

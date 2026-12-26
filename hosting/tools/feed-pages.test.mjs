@@ -46,6 +46,26 @@ const workspace=async t=>{
   t.after(()=>rm(dir,{force:true,recursive:true}));
   return dir;
 };
+test('only a fresh, isolated transport miss can leave the Actions error flag unset',async t=>{
+  const f=fixture(),parent=await workspace(t),{publicStore}=f.stores();
+  const env={ORBIT_SITE_ORIGIN:site,ORBIT_FEED_ORIGIN:'https://data.example.org',
+    RUNNER_TEMP:parent,GITHUB_OUTPUT:join(parent,'out')};
+  await f.run();
+  f.advance(2);f.epoch=f.time;f.version='v2';
+  f.respond=url=>{if(url.includes('gp.php'))throw new TypeError('fetch failed',{cause:{code:'ECONNRESET'}})};
+  const prior=f.head();
+  const first=await f.run();
+  await prepareDelivery(env,publicStore,first,prior);
+  assert.equal(first.warnings.length,1);
+  const flags=await readFile(env.GITHUB_OUTPUT,'utf8');
+  assert.match(flags,/directory=/);
+  assert.doesNotMatch(flags,/issues=yes/);
+  f.advance(2);f.epoch=f.time;
+  const current=f.head();
+  const second=await f.run();
+  await prepareDelivery(env,publicStore,second,current);
+  assert.match(await readFile(env.GITHUB_OUTPUT,'utf8'),/issues=yes/);
+});
 test('cached public snapshots survive outages, failed delivery, traffic and integrity errors with no database reads per visitor',async t=>{
   const f=fixture(),parent=await workspace(t);
   const stores=f.stores();
