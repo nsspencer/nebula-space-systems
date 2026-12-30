@@ -6,6 +6,7 @@ import {inspectPathEvent} from './workspace-markers.mjs';
 import {liveGeometryRenderer,explainLiveGeometry} from './studio-settings.mjs';
 import {pathEventSnapshot,applyDisplayPreset,markerConflicts} from './workspace-view.mjs';
 import { createOrbitScene } from './orbit-scene.mjs';
+import {motionEditor} from './ride-motion-editor.mjs';
 import {displayEditor,displayOverlay,workspaceMarkers,compositeViewer,captionSpace,paintCaptions} from './workspace-markers.mjs';
 import {activeWindow,captureSettings,shotCamera,renderedRecords,catalogColors,displaySettings,visualDefaults,explainCatalogMarker,noradKey} from './workspace-view.mjs';
 import { Quaternion, Vector3 } from 'three';
@@ -26,7 +27,7 @@ const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const boardingMs = 1620;
 const timestamp = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
 
-export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError,satellitePanel, deferEarth=false }) {
+export async function createFlight({ timeNow, isLive, scenarioWindow, selectionChanged, onReport, openLocation, enterSky, playbackRate, setPlaybackRate, limitPlayback, loadObjects, loadRecord, loadStatus, loadPins, queryGroups,groupFacets,catalogUpdates,findObjects, showTrails, zoomChart, wakeSky, onError,satellitePanel, deferEarth=false }) {
   const get = id => document.getElementById(id);
   const shell = get('orbit-view');
   const windowLayer = get('orbit-window');
@@ -175,12 +176,69 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     attitude.add(new Option(label,key));
     attitudes[key]=[label.split(' · ')[0],label+'.'];
   }
+  let rideStatus,rideReady,rideVersion=0,lastMotionLabel;
+  const motionPanel=get('ride-motion');
+  const motionControls=motionEditor(motionPanel,timeNow,async spec=>{
+    if(globe||!selectedRecord)throw Error('Choose a spacecraft to ride.');
+    const id=selectedRecord[0],version=rideVersion;
+    if(scenarioWindow()?.workspace)await studioView.saveMotion(id,spec);
+    else{
+      const key='nebula-motion:'+id;
+      if(spec.mode==='auto')localStorage.removeItem(key);
+      else localStorage.setItem(key,JSON.stringify(spec));
+    }
+    if(version!==rideVersion||globe)return;
+    attitude.value='auto';
+    loadMotion();
+    applyFlightSettings();
+    lastUpdate=-Infinity;
+  });
+  function loadMotion(reload=true){
+    if(globe||!selectedRecord)return;
+    const studio=!!scenarioWindow()?.workspace,id=selectedRecord[0];
+    let spec;
+    if(studio)spec=activeWindow(scenarioWindow())?.tracks?.['sat:'+id]?.motion;
+    else try{spec=JSON.parse(localStorage.getItem('nebula-motion:'+id))??undefined}catch{}
+    let model;
+    try{model=scene.setRideMotion(selectedRecord,rideStatus,spec,timeNow());}
+    catch{model=scene.setRideMotion(selectedRecord,rideStatus,undefined,timeNow());}
+    if(reload)motionControls.load(model,studio);
+    lastMotionLabel=null;
+    showMotion();
+  }
+  function checkStatus(record){
+    const version=++rideVersion;
+    rideReady=null;
+    if(record[16]||!loadStatus)return;
+    rideReady=loadStatus(record[0]).then(status=>{
+      if(version!==rideVersion||globe||selectedRecord!==record||status===rideStatus)return;
+      rideStatus=status;
+      loadMotion(!motionPanel.open);
+      lastUpdate=-Infinity;
+    }).catch(()=>{ /* Keep catalog type and known identity when offline. */ });
+  }
+  function showMotion(guidance){
+    const motion=scene.rideMotion;
+    if(globe||!motion||attitude.value!=='auto')return;
+    const source=motion.source;
+    const name=source==='estimated'?'Tumble · est.':source==='custom'?'Tumble · custom':
+      source==='measured'?'Measured':source==='outside arc'?'Outside arc':
+      guidance?'Auto · '+(guidance.mode??attitudes[guidance.attitude]?.[0]??'Program'):'Auto';
+    if(name===lastMotionLabel)return;
+    lastMotionLabel=name;
+    get('orbit-attitude-mode').textContent=name;
+    get('attitude-note').textContent=source==='estimated'?motion.info().title+' · Estimated free rotation. The catalog has no measured attitude.':
+      source==='custom'?'Simulated rigid-body rotation. Solar joints stay fixed.':
+      source==='measured'?'Using supplied attitude samples. Solar joints stay fixed.':
+      (source==='outside arc'?'Outside measured coverage. ':'')+scene.autoNote+' Attitude is simulated.';
+  }
   function applyFlightSettings() {
     const [name, note] = attitudes[attitude.value];
     get('orbit-attitude-mode').textContent = name;
     const tracking = scene.hasArrays ? ' The wings track the Sun independently.' : '';
     get('attitude-note').textContent = (note ? note + tracking : scene.autoNote) + ' Attitude is simulated.';
     scene.setAttitude(attitude.value);
+    lastMotionLabel=null;showMotion();
     scene.setAurora(+aurora.value);
     const layers=activeWindow(scenarioWindow())?.layers ?? (globe ? liveLayers.globe : undefined);
     scene.setLightning(layers?layers.lightning:lightning.checked);
@@ -618,8 +676,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
         get('globe-telemetry').textContent = number.format(state.focus.altitude) + ' km · ' + value + (!isFlat() && controls.inertial ? ' ECI' : ' ECEF');
       }
     } else {
-      if(attitude.value==='auto'&&state.guidance)
-        get('orbit-attitude-mode').textContent='Auto · '+(state.guidance.mode??attitudes[state.guidance.attitude]?.[0]??'Program');
+      showMotion(state.guidance);
       if (selectedRecord?.[16]?.samples) {
         const source = time < selectedRecord[16].insertion ? 'PROJECT · Recorded ascent' : identity(selectedRecord);
         if (get('orbit-norad').textContent !== source) get('orbit-norad').textContent = source;
@@ -1883,6 +1940,10 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     back.querySelector('span').textContent = !globeView ? 'Sky map' : globeView.flat ? '2D map' : '3D Earth';
     selectedRecord = record;
     satelliteId = record[0];
+    rideStatus=undefined;
+    motionPanel.open=false;
+    loadMotion();
+    checkStatus(record);
     satellitePanel?.select('orbit',record);
     lastUpdate=-Infinity;
     selectionChanged();
@@ -1891,7 +1952,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     resetView();
     get('orbit-name').textContent = record[1];
     get('orbit-norad').textContent = identity(record);
-    if (record[16]) {
+    if (record[16] || scenarioWindow()?.workspace || scene.rideMotion?.spec.mode!=='auto') {
       attitude.dataset.previous ??= attitude.value;
       attitude.value = 'auto';
     } else if (attitude.dataset.previous) {
@@ -1919,7 +1980,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     }
   }
 
-  async function rideSelected(instant=false) {
+  async function rideSelected(instant=false,allowed=()=>true) {
     instant=instant===true;
     if (!globe || !selectedRecord || fly.disabled || shell.dataset.phase!=='orbit') return;
     if (!canRide(selectedRecord, timeNow())) return;
@@ -1936,6 +1997,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       if(prep&&controls.approach!==prep)throw new DOMException('Approach canceled','AbortError');
       if(controls.approach===prep)controls.approach=null;
       if (version !== selectionVersion || record!==selectedRecord || shell.dataset.phase !== 'orbit') return;
+      if(!allowed()){fly.disabled=false;fly.textContent='Fly alongside ↗';return;}
       const flat=isFlat();
       if(flat&&!instant&&!(await outgoingFrame()))return;
       if (version !== selectionVersion || record!==selectedRecord || shell.dataset.phase !== 'orbit') return;
@@ -2257,6 +2319,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
     get liveGroups(){return groups;},
     refreshRideGraphics(){
       if(!globe){
+        loadMotion();
         syncLayers();
         scene.setCloudShadows(controls.layers.clouds&&controls.layers.shadows);
         scene.setLightning(controls.layers.lightning);
@@ -2337,6 +2400,13 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
       saveDisplay(settings);editor.load(settings,!globe);
     },
     get riding(){return !globe;},
+    get rideReady(){return rideReady;},
+    get rideMotion(){
+      if(globe||!scene.rideMotion)return null;
+      const state=scene.rideMotion.info();
+      if(attitude.value!=='auto'){state.source='view override';state.quaternion=null}
+      return {objectId:'sat:'+satelliteId,viewOverride:attitude.value,...state};
+    },
     focusLocation(point) {
       followFootprint(false);
       if(isFlat())world.center(point,4);
@@ -2431,6 +2501,7 @@ export async function createFlight({ timeNow, isLive, scenarioWindow, selectionC
         if (analysis.visible) analysis.update();
       }
       scene.setRecord(record);
+      if(!globe){loadMotion(!motionPanel.open);checkStatus(record);}
       requestedView = null;
     },
   };

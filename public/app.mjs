@@ -882,6 +882,7 @@ function loadFlight(deferEarth=false) {
     timeNow, openLocation, enterSky: id => select(id ? { id } : null), playbackRate, isLive, scenarioWindow, selectionChanged, setPlaybackRate, limitPlayback, wakeSky, onError: showFlightError,satellitePanel,
     loadObjects: options => talk('orbit-frame', options), showTrails: () => pressed('trails'),
     loadRecord: satelliteId => talk('ride-elements', { satelliteId }),loadPins,queryGroups,groupFacets,catalogUpdates,
+    loadStatus:async satelliteId=>(await talk('satellite-info',{satelliteId}))?.status,
     findObjects: (filters,live=false) => talk('catalog-page', { filters,live }),
     zoomChart: value => { art.setFlightZoom(value); art.render(view, appearance); },
   })).catch(error => { flightLoading = null; throw error; });

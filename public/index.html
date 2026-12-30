@@ -351,15 +351,43 @@
                 <a class="repo-link" href="https://github.com/nsspencer/nebula-space-systems" target="_blank" rel="noopener noreferrer" aria-label="Nebula Space Systems on GitHub (opens in a new tab)">GitHub <span aria-hidden="true">↗</span></a>
                 <button id="sources-close" type="button" aria-label="Close view settings" popovertarget="orbit-sources" popovertargetaction="hide">×</button>
               </header>
-              <label class="orbit-setting">Attitude
+              <label class="orbit-setting">View override
                 <select id="attitude-control">
-                  <option value="auto">Auto · Mission attitude</option>
+                  <option value="auto">Auto · Object attitude</option>
                   <option value="lvlh">LVLH · Earth pointing</option>
                   <option value="solar">Sun pointing</option>
                   <option value="inertial">Inertial hold</option>
                 </select>
               </label>
               <p id="attitude-note"></p>
+              <details id="ride-motion">
+                <summary>Object rotation</summary>
+                <p data-motion="scope"></p>
+                <label class="orbit-setting">Motion
+                  <select data-motion="mode">
+                    <option value="auto">Auto · From object</option>
+                    <option value="mission">Mission / stabilized</option>
+                    <option value="tumble">Custom tumble</option>
+                    <option value="measured">Measured attitude</option>
+                  </select>
+                </label>
+                <div data-motion="clock" hidden>
+                  <label>Epoch · UTC<input type="text" data-motion="epoch" spellcheck="false"></label>
+                  <button type="button" data-motion="now">Use viewer time</button>
+                </div>
+                <div data-motion="pulse" hidden>
+                  <div data-motion="vectors"></div>
+                  <label>Torque duration · s<input type="number" step="any" min="0" data-motion="duration"></label>
+                  <p>Initial values are estimates from the model. Torque acts from the epoch for the duration above. Set all torques to zero for free rotation.</p>
+                </div>
+                <div data-motion="arc" hidden>
+                  <label>Model to TEME · CSV<input type="file" accept=".csv,text/csv" data-motion="file"></label>
+                  <textarea data-motion="csv" rows="4" aria-label="Measured attitude CSV" placeholder="utc,qx,qy,qz,qw"></textarea>
+                  <p>Use UTC ending in Z or elapsed seconds from the epoch. Outside the arc, mission or model pointing resumes.</p>
+                </div>
+                <div class="motion-actions"><button type="button" data-motion="reset">Reset to auto</button><button type="button" data-motion="apply">Apply motion</button></div>
+                <output data-motion="status" aria-live="polite"></output>
+              </details>
               <label class="orbit-setting">Frame rate
                 <select id="orbit-fps">
                   <option value="auto">Auto · 30 / 60 fps</option>

@@ -223,7 +223,7 @@ export function solarArrays(model, key, center) {
   const offset = key === 'starlink-v1' ? center.clone().sub(drives[0].node.position) : null;
   let last = null;
 
-  function update(body, sun, now) {
+  function update(body, sun, now, passive=false) {
     if (!drives.length) return;
     const step = last === null ? Infinity : THREE.MathUtils.clamp((now - last) / 1000, 0, 0.15) * 1.8;
     bodySun.copy(sun).applyQuaternion(inverse.copy(body).invert());
@@ -232,7 +232,8 @@ export function solarArrays(model, key, center) {
       // irradiance, holding the previous angle when the Sun is along the shaft.
       d.local.copy(d.parent ? d.parent.local : bodySun);
       const x = d.local.dot(d.face), y = d.local.dot(d.tangent);
-      if (x * x + y * y > 1e-10) {
+      if (passive) d.angle=0;
+      else if (x * x + y * y > 1e-10) {
         let goal = Math.atan2(y, x);
         if (offset) goal = THREE.MathUtils.clamp(goal, -Math.PI / 2, Math.PI / 2);
         const diff = goal - d.angle;
@@ -249,7 +250,7 @@ export function solarArrays(model, key, center) {
       const hinge = drives[0].node;
       model.position.copy(offset).applyQuaternion(hinge.quaternion).add(hinge.position).negate();
     }
-    last = now;
+    last = passive?null:now;
   }
 
   return {

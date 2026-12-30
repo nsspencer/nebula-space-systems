@@ -2,6 +2,7 @@
 // not initialize an engine, solver or browser worker. Semantic checks requiring
 // scenario state are deliberately left to applyActions on its detached copy.
 import {systemsFields} from './systems-schema.mjs';
+import {rideMotionSchema} from './ride-motion.mjs';
 import {yawFields} from './gnss-yaw.mjs';
 import {bodyProfiles,profileKinds} from './attitude-history.mjs';
 import {gimbalKeys} from './gimbal.mjs';
@@ -454,7 +455,10 @@ const displayPreset=obj({
 },['preset']);
 const viewer=obj({id,name:label,camera:pose,displayPreset:note(displayPreset,'Apply selected sections before explicit layer and display edits.'),display:nullable(windowDisplay),
   appendBlocks:note({...windowDisplay.properties.blocks,minItems:1},'Append readouts after display edits, preserving existing blocks.'),
-  layers:obj({},[],bool),graphics:obj({},[],nullable(displayStyle)),tracks:open(),bindings:note(obj({},[],nullable(graphicsBinding)),'Effects by @satellites, @locations, group ID or individual ID. Use null to remove a stack.')},['id']);
+  layers:obj({},[],bool),graphics:obj({},[],nullable(displayStyle)),
+  tracks:note(obj({},[],nullable(obj({interval:text,color:text,scale:number,roll:number,pitch:number,yaw:number,motion:rideMotionSchema}))),
+    'Track settings keyed by sat:ID. Supply motion for object rotation in ride view. Use null to remove a track.'),
+  bindings:note(obj({},[],nullable(graphicsBinding)),'Effects by @satellites, @locations, group ID or individual ID. Use null to remove a stack.')},['id']);
 const workspaceControl=note({oneOf:[
   obj({action:choice('show','hide'),ids,window:id},['action','ids']),
   obj({action:{const:'focus'},id,window:id,aspect:note(positive,'Map viewport width / height, default 1. Resolves a static pose at the current scenario time.')},['action','id']),

@@ -108,7 +108,7 @@ export const assets = new Map([
   ['/workspace.css', ['public/workspace.css', 'text/css; charset=utf-8']],
   ['/panel-layout.css',['public/panel-layout.css','text/css; charset=utf-8']],
   ...['world-map', 'earth-picking', 'surface-geodesy', 'geographiclib-geodesic', 'analysis-panel', 'orbit-analysis', 'analysis-worker',
-    'panel-layout','panel-controls','panel-controller',
+    'panel-layout','panel-controls','panel-controller','free-spin','ride-motion','ride-motion-editor',
     'mission', 'scenarios','portable-project','portable-dialog', 'timeline', 'trajectory', 'design', 'vehicles', 'studies',
     'coverage', 'coverage-worker', 'reports', 'study-panel', 'region-map', 'orbit-inputs',
     'delivery','delivery-coverage','delivery-editor','delivery-results','coverage-stages','coverage-chain',

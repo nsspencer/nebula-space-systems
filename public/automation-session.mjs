@@ -436,7 +436,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         if(a.window==='coverage'&&job&&job.type!=='coverage')throw problem('INVALID_ARGUMENT','Choose the original coverage job.','jobId');
         if(job&&!current(job))throw problem('STALE','This result belongs to earlier inputs.');
         const guard=()=>{signal.throwIfAborted();checkRevision(expected);if(paused||!live.follow())throw problem('VIEW_CONTROL','View control is paused.')};
-        if(a.objectId?.startsWith('sat:')&&['2d','3d'].includes(a.window))check('run');
+        if(a.window==='ride'||a.objectId?.startsWith('sat:')&&['2d','3d'].includes(a.window))check('run');
         guard();
         const view=report&&a.window!=='table'?withChart(a,job?.input.view?.chart):a;
         let chartData;
@@ -449,7 +449,7 @@ export function createAutomationSession({initial,grants=['read'],notify=()=>{},w
         }
         const shown=await live.view(view,{job,guard,signal,chartData,
           page:options=>{check('run');if(!current(job))throw problem('STALE','Inputs changed. Refresh this result.');return results(job,options)},
-          publish:next=>publish(next,expected,signal,{workspace:true,selected:a.objectId,view:a.window!=='coverage'})});
+          publish:next=>publish(next,expected,signal,{workspace:true,selected:a.objectId,view:a.window!=='coverage'&&!a.motion})});
         return {window:a.window,...(job&&{jobId:job.id}),...(chartData&&{chart:chartData.metadata}),...shown};
       }
       case 'of_status':{

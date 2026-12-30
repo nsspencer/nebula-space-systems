@@ -15,6 +15,7 @@ import { createLightningLayer } from './orbit-lightning.mjs';
 import { attitudeController, attitudeNote, batchRigidParts, localFrame, mountFor, solarArrays } from './orbit-attitude.mjs';
 import { CAMERA_FOV, EARTH_RADIUS_KM, MODEL_RADIUS, RADIUS_METERS, chaseCamera, descentPose, exposureMeter, flightPose, globeDistance, globeFov, globePose, transferPose, glide } from './orbit-camera.mjs';
 import { modelTransfer, spacecraftFor } from './spacecraft.mjs';
+import {createRideMotion} from './ride-motion.mjs';
 import { pickEarth, projectEarth } from './earth-picking.mjs';
 
 const DEGREES = Math.PI / 180;
@@ -27,13 +28,13 @@ function finishSurface(object, key, earth) {
   const material = object.material;
   const { name, userData } = material;
   const foil = userData.foil || object.name.startsWith('foil') || name.startsWith('foil');
-  const cells = userData.panel || object.name.startsWith('solar-panel') ||
+  const cells = key==='debris-solar-shard' || userData.panel || object.name.startsWith('solar-panel') ||
     /^(shiny_panel|ArrayCells|solar-cell|cell\d+)$/.test(name);
   const flat = material.roughness === 1 && material.metalness === 0;
   if (material.map) material.map.anisotropy = 4;
   if (cells) {
     const starlink = key.startsWith('starlink-');
-    if (flat || name === 'ArrayCells') {
+    if (flat || name === 'ArrayCells' || key==='debris-solar-shard') {
       material.metalness = 0.32;
       material.roughness = 0.255;
     }
@@ -144,7 +145,7 @@ async function loadSpacecraft(key, earth, reduced, bytes) {
   if (mount === 'spin' || longest === size.y) span.y = 1;
   else if (longest === size.x) span.x = 1;
   else span.z = 1;
-  craft.userData = { mount, fill, arrays, span };
+  craft.userData = { mount, fill, arrays, span, size:size.toArray() };
   return craft;
 }
 
@@ -295,6 +296,10 @@ export async function createOrbitScene(canvas,{defer=false}={}) {
   let globe = false;
   const lightning = createLightningLayer(scene);
   const attitude = attitudeController();
+  let motion,automatic=true,passive=false;
+  const temeToWorld=new THREE.Quaternion(),modelPose=new THREE.Quaternion();
+  const equator=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
+  const spinPole=new THREE.Vector3(0,1,0);
   let profileOverride;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const chase = chaseCamera();
@@ -431,6 +436,7 @@ export async function createOrbitScene(canvas,{defer=false}={}) {
     camera.updateProjectionMatrix();
     stars.rotation.y = 0;
     attitude.reset();
+    motion=null;passive=false;
     spacecraft?.userData.arrays.reset();
     if (globe) temporal.release();
     globeObjects.clear();
@@ -644,8 +650,18 @@ export async function createOrbitScene(canvas,{defer=false}={}) {
     const command=profileOverride||state.guidance?.realized?state.guidance:analysisLayer?.bodyCommand?.(trackId,time)??state.guidance;
     const missionFrame=command?localFrame(worldVector(command.primary).negate(),worldVector(command.reference)):null;
     if(command?.realized)missionFrame.realized=true;
-    spacecraft.quaternion.copy(attitude.update(frame, sun, sidereal, mount, now, time, missionFrame));
-    arrays.update(spacecraft.quaternion, sun, now);
+    // Free rotation follows simulation UTC exactly, including reverse and seeks.
+    // The camera continues to orbit the center in its own orbital frame.
+    const q=automatic&&motion?.sample(time,!!command);
+    if(q){
+      temeToWorld.setFromAxisAngle(spinPole,-sidereal).multiply(equator);
+      spacecraft.quaternion.copy(temeToWorld).multiply(modelPose.fromArray(q));
+    }else{
+      if(passive)attitude.reset();
+      spacecraft.quaternion.copy(attitude.update(frame, sun, sidereal, mount, now, time, missionFrame));
+    }
+    passive=!!q;
+    arrays.update(spacecraft.quaternion, sun, now, passive);
     const display=controls.orbitStyle,degree=Math.PI/180;
     spacecraft.userData.originalScale??=spacecraft.scale.x;
     spacecraft.scale.setScalar(spacecraft.userData.originalScale*(display?.scale??1));
@@ -957,10 +973,17 @@ export async function createOrbitScene(canvas,{defer=false}={}) {
       if (!smoothing) temporal.release();
     },
     get hasArrays() { return Boolean(spacecraft?.userData.arrays.count); },
+    get rideMotion(){return motion;},
+    setRideMotion(record,status,spec,time){
+      motion=createRideMotion(record,status,spacecraft.userData.size,spec);
+      motion.sample(time,!!track?.mission);
+      return motion;
+    },
     get autoNote() { return track?.mission?
       'Follows mission sequence attitude commands. Model turns are smoothed. Other modes override the display only.':
       attitudeNote(spacecraft?.userData.mount, this.hasArrays); },
     setAttitude(mode){
+      automatic=mode==='auto';
       profileOverride=['auto','lvlh','solar','inertial'].includes(mode)?null:mode;
       attitude.setMode(profileOverride?'auto':mode);
     }, setLightning: lightning.setEnabled,

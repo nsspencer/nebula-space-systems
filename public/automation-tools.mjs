@@ -14,6 +14,7 @@ import {scienceFields,description as scienceDescription} from './science-contrac
 import {transformSchema} from './report-transform-schema.mjs';
 import {contract} from './automation-contracts.mjs';
 import {renderFields,liveViewFields} from './agent-camera.mjs';
+import {rideMotionSchema} from './ride-motion.mjs';
 import {plotSchema,traceOutline} from './plot-schema.mjs';
 import {reportMapSchema} from './report-map.mjs';
 import {anchors,panelActions,validRect} from './panel-layout.mjs';
@@ -35,10 +36,11 @@ function tool(name,scope,description,properties={},required=[]){
 tool('of_status','read','Start with compact:true for scenario, revision, grants, jobs, selection and visible windows in one read. Omit for workflow guidance and full job details.',{
   compact:{type:'boolean',description:'Small context snapshot. Use of_live for layers, camera and event history.'}
 });
-tool('of_live','read','Read Studio mode, operator selection, clock, camera, layers, windows including hidden panels, and activity since an optional sequence. Use windows[].id and actions with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
+tool('of_live','read','Read Studio mode, operator selection, clock, camera, rideMotion (object rotation and source during a ride), layers, windows including hidden panels, and activity since an optional sequence. Use windows[].id and actions with of_windows. Refresh before editing.',{since:int(0,'Last activity sequence received')});
 tool('of_view','write','Present results when the operator follows you. Use objectId or typed jobId for report/table/plot/dashboard or coverage. Use chart for a complete job plot (see of_catalog section charts), or flat series for one page. Set timeSec from scenario start. Use of_commands configureWorkspace for persistent layers and layouts.',{
   ...liveViewFields,
-  window:enumeration('objects','properties','timeline','2d','3d','coverage','report','table','plot','dashboard','dismiss'),
+  window:enumeration('objects','properties','timeline','2d','3d','ride','coverage','report','table','plot','dashboard','dismiss'),
+  motion:{...rideMotionSchema,description:'Only with window ride and objectId sat:ID. Saves this object’s display rotation in the active window. Omit to show existing motion. Read of_live.rideMotion. No change to analytical attitude.'},
   objectId:string('Graph object ID'),jobId:job,resultId:string('Saved output ID'),timeSec:{type:'number',minimum:0},
   latitudeDeg:{type:'number',minimum:-90,maximum:90},longitudeDeg:{type:'number',minimum:-180,maximum:180},zoom:{type:'number',exclusiveMinimum:0},
   revision

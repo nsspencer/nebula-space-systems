@@ -1,4 +1,5 @@
 import {named,markerStyle,appearance,markerBinding,turnSettings} from './workspace-view.mjs';
+import {validateMotion} from './ride-motion.mjs';
 import {normalizeLink} from './link-geometry.mjs';
 import {normalizeSpectrum} from './rf-spectrum.mjs';
 import {normalizeRFStudy} from './rf-study.mjs';
@@ -70,6 +71,12 @@ function viewSettings(view,v,keys){
       check(typeof interval==='string'&&/^#[a-f0-9]{6}$/i.test(color)&&Number.isFinite(scale)&&scale>=.25&&scale<=2&&
         [roll,pitch,yaw].every(v=>Number.isFinite(v)&&Math.abs(v)<=360),'Check the selected orbit and model offsets.');
       view.tracks[id]={interval,color,scale,roll,pitch,yaw};
+      const motion=v.tracks[id].motion;
+      if(motion!==undefined){
+        check(id.startsWith('sat:'),'Ride motion requires a spacecraft.');
+        validateMotion(motion);
+        if(motion.mode!=='auto')view.tracks[id].motion=structuredClone(motion);
+      }
     }
   }
   if(v.bindings){

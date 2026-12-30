@@ -96,6 +96,11 @@ export function tableSpec(table,v,total,path=''){
   });
 }
 export function validateLiveView(a){
+  if(a.motion&&a.window!=='ride')invalid('Choose the ride window for motion.','motion');
+  if(a.window==='ride'){
+    if(!a.objectId?.startsWith('sat:'))invalid('Choose a scenario spacecraft, e.g. sat:25544.','objectId');
+    for(const k of ['latitudeDeg','longitudeDeg','zoom','jobId','resultId'])if(a[k]!=null)invalid('Remove '+k+' for a ride.',k);
+  }
   if(a.chart)withChart(a);
   const result=['plot','table','report','dashboard'].includes(a.window);
   const target=['compare','replace'].includes(a.placement)||a.window==='dismiss';
@@ -106,7 +111,7 @@ export function validateLiveView(a){
   }
   for(const key of Object.keys(a)){
     if(!Object.hasOwn(liveViewFields,key))continue;
-    const supported=key==='viewId'?['2d','3d'].includes(a.window):key==='tabId'?target:
+    const supported=key==='viewId'?['2d','3d','ride'].includes(a.window):key==='tabId'?target:
       result&&!(a.window==='table'&&Object.hasOwn(chartFields,key))&&!(a.window==='plot'&&['fields','digits'].includes(key));
     if(!supported)invalid('Remove '+key+' for this window.',key);
   }

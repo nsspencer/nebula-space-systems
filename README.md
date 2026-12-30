@@ -464,6 +464,18 @@ The map shares the globe’s Blue Marble overview, 8,192 pixels wide on larger d
 
 Press **H** or select the frame icon at the upper right to hide the instruments, borders and other satellites for an uninterrupted view. Repeat to bring them back. A flight launched in **Wall mode** starts with those overlays hidden. Select the attitude button (initially **Auto**) or the weather status above the satellite name to open flight controls and imagery credits.
 
+### Object rotation
+
+Try an [ECHO 1 fragment](https://www.nebulaspacesystems.com/?fly=51), a [Vanguard upper stage](https://www.nebulaspacesystems.com/?fly=12) or [Envisat](https://www.nebulaspacesystems.com/?fly=27386). In a ride, click **Tumble · est.** or **Auto** above the object name, then expand **Object rotation**. In Studio, choose **Object rotation** next to **End ride**.
+
+**Auto** uses a repeatable, estimated free rotation for debris, spent rocket bodies and catalog payloads marked nonoperational. Fragments tend to turn faster. Stages can roll or turn end over end. Solar joints stay fixed as the body rotates through sunlight and shadow. Mission commands take priority. The catalog describes orbits and current status, so these rotations are illustrative. A TLE alone cannot establish a spacecraft's orientation or predict a particular glint.
+
+- Choose **Custom tumble** to set the epoch, body rates, principal moments of inertia, starting quaternion and an optional finite torque. Click **Use viewer time** to start from the frame you are inspecting. For simple spin, set just one rate and leave torque at zero.
+- Choose **Measured attitude** to paste or load time-tagged model-to-TEME quaternions. The viewer interpolates inside the supplied time span and returns to the usual pointing model outside it.
+- **Mission / stabilized** disables the estimate for this object. **Reset to auto** clears the object override. Leave **View override** on **Auto** to see object settings.
+
+Live Explorer stores the setting on this browser for the selected catalog ID. Studio saves it per object and window, including any supplied sample data. These are display settings. They leave orbit propagation, sensor access, power and other mission calculations unchanged. See [MCP examples, units and model assumptions](docs/agent-platform/VISUALS.md#spacecraft-rotation).
+
 ### Lighting and camera
 
 [Open the sky chart’s location from above](https://www.nebulaspacesystems.com/?view=earth&frame=ecef&clouds=local). At night, thin cloud softens city lights. Under a dense deck the street pattern disappears and a broad, faint glow can remain, as seen in [VIIRS nighttime imagery](https://cimss.ssec.wisc.edu/satellite-blog/archives/10823). The viewer estimates how much direct light gets through using the infrared cloud field along the camera’s line of sight. The diffuse component samples nearby cities over a wider area as the cloud thickens. The 2D map uses the overhead estimate when both Clouds and Day/night are on.

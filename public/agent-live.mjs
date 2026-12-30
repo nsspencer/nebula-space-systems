@@ -172,7 +172,25 @@ export function bindLive({host,mode,follow,review,signal}){
       if(!p)throw Error('Create a mission first with of_new.');
       const at=a.timeSec==null?null:p.start+Math.round(1000*a.timeSec);
       if(at!=null&&at>p.end)throw Error('The requested time is outside the scenario.');
-      if(['2d','3d'].includes(a.window)){
+      if(a.window==='ride'){
+        const record=p.records.find(r=>'sat:'+r[0]===a.objectId);
+        if(!record)throw failure('INVALID_ARGUMENT','Choose a spacecraft in the current scenario.');
+        const pane=p.workspace.views.find(v=>v.id===(a.viewId??p.workspace.activeView));
+        if(!pane)throw failure('INVALID_ARGUMENT','Choose an existing viewer.');
+        const spec={activeView:pane.id};
+        if(at!=null)spec.time=at;
+        if(a.motion)spec.views=[{id:pane.id,tracks:{[a.objectId]:{motion:a.motion}}}];
+        const next=await host.configure(spec);
+        next.selectedId=record[0];
+        guard();await publish(next);
+        signal.throwIfAborted();
+        if(!active())throw failure('VIEW_CONTROL','Operator retains view control.');
+        if(at!=null)host.seek(at);
+        host.revealViewer();
+        const rideMotion=await host.ride(record[0],signal,active);
+        const {selected,time}=host.read();
+        return {selected,time,rideMotion};
+      }else if(['2d','3d'].includes(a.window)){
         const spec=cameraSpec(p,a);
         if(at!=null)spec.time=at;
         const next=await host.configure(spec);

@@ -209,8 +209,23 @@ html:has(.orbit-view:not([hidden])) { overflow: hidden; }
 #orbit-sources .orbit-setting { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #fff4db; min-height: 34px; }
 #orbit-sources input { accent-color: var(--gold); width: 16px; height: 16px; }
 #orbit-sources select { font: inherit; padding: 6px 4px; background: #0e1a2b; color: #edf3ff; border: 1px solid #a0bee744; }
+#orbit-sources #attitude-control {min-width:0;width:62%}
 #orbit-sources #orbit-model { border-top: 1px solid #b6d6ef38; padding-top: 13px; }
 #attitude-note, #lightning-note { color: #a9c7dc; }
+.globe-mode #ride-motion {display:none}
+#ride-motion {margin:10px 0;padding:8px 0;border-block:1px solid #9cc5e333}
+#ride-motion summary {cursor:pointer;color:var(--gold);padding:3px 0}
+#ride-motion p {color:#a9c7dc}
+#ride-motion fieldset {border:0;padding:0;display:flex;gap:5px;margin:8px 0;min-width:0}
+#ride-motion legend {padding:0;color:#fff4db}
+#ride-motion label {min-width:0;flex:1;color:#b5d7ed}
+#ride-motion input[type=number] {appearance:textfield;-moz-appearance:textfield}
+#ride-motion input::-webkit-inner-spin-button {appearance:none}
+#orbit-sources #ride-motion :is(input,textarea) {box-sizing:border-box;width:100%;height:auto;display:block;font:inherit;color:#edf6ff;background:#0e1a2b;padding:5px;border:1px solid #a0bee744;border-radius:3px}
+#ride-motion button {color:var(--gold);padding:6px 9px;border:1px solid #ffc46366;border-radius:4px;margin:5px 0}
+#ride-motion [data-motion=apply] {background:var(--gold);color:#0b1728}
+#ride-motion .motion-actions {display:flex;justify-content:space-between;gap:8px}
+#ride-motion output {display:block;color:#ffdfad}
 #orbit-observations { white-space: pre-line; color: #b7d4eb; }
 #orbit-weather-title { color: var(--gold); text-transform: uppercase; letter-spacing: .12em; }
 #globe-clouds, #globe-shadows { color: var(--gold); padding-block: 9px; }

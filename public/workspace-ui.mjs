@@ -697,6 +697,12 @@ export function workspaceUI(ctx) {
     const signal=btn(row,'Footprint',()=>ctx.signalView(flight().record));
     signal.id='st-active-link';signal.hidden=true;
     const back=btn(row,'End ride',()=>switchView(p.workspace.activeView));back.id='st-end-ride';back.hidden=!flight().riding;
+    const rotation=btn(row,'Object rotation…',()=>{
+      document.getElementById('ride-motion').open=true;
+      document.getElementById('orbit-sources').scrollTop=0;
+    });
+    rotation.id='st-ride-motion';rotation.hidden=back.hidden;
+    rotation.setAttribute('popovertarget','orbit-sources');
     row.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   async function switchView(id) {

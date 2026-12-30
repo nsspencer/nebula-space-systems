@@ -160,10 +160,11 @@ export function bindingPage(ctx,node,add,view=activeWindow(ctx.project)){
     const scale=input(f,'Ride model scale','scale',spec.scale??1,'number',{min:.25,max:2});
     const angles=['roll','pitch','yaw'].map(k=>input(f,'Display '+k+' · °',k,spec[k]??0,'number',{min:-360,max:360}));
     el(f,'p','The visual offset is applied after attitude and panel tracking. It does not change the physical pointing model.');
+    el(f,'p','Rotation · '+(spec.motion?.mode??'auto')+'. Fly alongside and choose Object rotation next to End ride to edit this object’s motion in this window.');
     return next=>{
       const dest=next.workspace.views.find(v=>v.id===view.id);
       dest.tracks??={};
-      dest.tracks[node.id]={interval:mask.value,color:color.value,scale:scale.valueAsNumber,...Object.fromEntries(angles.map(a=>[a.name,a.valueAsNumber]))};
+      dest.tracks[node.id]={interval:mask.value,color:color.value,scale:scale.valueAsNumber,...Object.fromEntries(angles.map(a=>[a.name,a.valueAsNumber])),...(spec.motion&&{motion:spec.motion})};
     };
   });
   add('Data graphics',f=>{

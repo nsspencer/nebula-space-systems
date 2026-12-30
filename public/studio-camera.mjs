@@ -4,7 +4,7 @@ import * as sat from '/assets/satellite.mjs';
 import {satelliteRecord,stateAt,eventStateAt,earthGeodetic} from './astro.mjs';
 import {temeToEarthFixed,meanSiderealRotation} from './forces.mjs';
 import {EARTH_RADIUS_KM as R,globeRotation} from './orbit-camera.mjs';
-import {activeWindow,calculationDefaults,cameraAt,cameraTurns,markerQuantities,markerClasses,equipmentParent,geometryInView} from './workspace-view.mjs';
+import {activeWindow,withRideMotion,calculationDefaults,cameraAt,cameraTurns,markerQuantities,markerClasses,equipmentParent,geometryInView} from './workspace-view.mjs';
 import {cloudReadout} from './orbit-imagery.mjs';
 import {comparison,inspectStudioGuide} from './studio-scene.mjs';
 import {createEvaluator} from './components.mjs';
@@ -516,6 +516,16 @@ export function cameras(ctx){
     const pointAt=(id,t)=>positions(t,[id]).get(id);
     ctx.flight()?.setStudioView({statusHost:ctx.statusHost,frame,plotPose,cameraDriver:()=>animate?{keyframes}:tracking,cameraChoices:()=>[...books,...keyframes.map(k=>({name:'Key · '+new Date(k.time).toISOString(),camera:k.camera}))],release,appearance,field,markerPose,editBinding:id=>Object.hasOwn(markerClasses,id)||ctx.graph.items.get(id)?.type==='group'?ctx.command('graphics',id):ctx.properties(id,'Data graphics'),geometry,pointAt,mark,track:id=>tracks['sat:'+id],band:tracks.band,
       notice:message=>ctx.notice(message,true),
+      async saveMotion(id,motion){
+        const next=ctx.snapshot(),view=activeWindow(next),key='sat:'+id;
+        const record=next.records.find(r=>r[0]===id);
+        if(!record)throw Error('The spacecraft is no longer in the scenario.');
+        const tracks=view.tracks??={},prior=tracks[key]??null;
+        view.tracks=tracks;
+        tracks[key]=withRideMotion(prior,record,motion);
+        const edit=value=>({views:[{id:view.id,tracks:{[key]:value}}]});
+        await ctx.change(next,key,'Object rotation',{rideDisplay:true,workspace:edit(tracks[key]),inverse:edit(prior)});
+      },
       inspectGuide:(view,shape,t,rideId,options)=>inspectStudioGuide(project,view,shape,t,field,ctx.graph,geometry,rideId,options),
       error:e=>{release();scenes.clear();ctx.say('Comparison view · '+e.message,true);}});
   }

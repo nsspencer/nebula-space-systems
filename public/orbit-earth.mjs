@@ -432,21 +432,15 @@ const cloudSampling = /* glsl */ `
     float detailed = observed;
     float structure = 0.0;
     if (detail > 0.0) {
-      // Uniform trip count. Evaluate the same filter for the second
-      // advection cycle only while blending across the cycle boundary.
-      int cycles = cloudClock.w > 0. ? 2 : 1;
-      for (int i = 0; i < cycles; ++i) {
-        vec2 rate = i == 0 ? flow.rate.xy : flow.rate.zw;
-        float offset = i == 0 ? cloudClock.z : cloudClock.z - cycleHours;
-        float sampleDensity = cloudDensity(uv, observed, normal, rate, offset);
-        if (i == 0) {
-          detailed = sampleDensity;
-          structure = billows(parcel);
-        } else {
-          nextParcel = cloudParcel(uv - flow.shift.zw);
-          detailed = mix(detailed, sampleDensity, cloudClock.w);
-          structure = mix(structure, billows(nextParcel), cloudClock.w);
-        }
+      // Keep implicit texture derivatives out of dynamic loops on ANGLE.
+      // The second advection cycle is needed only at a blend boundary.
+      detailed = cloudDensity(uv, observed, normal, flow.rate.xy, cloudClock.z);
+      structure = billows(parcel);
+      if (cloudClock.w > 0.) {
+        nextParcel = cloudParcel(uv - flow.shift.zw);
+        float nextDensity = cloudDensity(uv, observed, normal, flow.rate.zw, cloudClock.z - cycleHours);
+        detailed = mix(detailed, nextDensity, cloudClock.w);
+        structure = mix(structure, billows(nextParcel), cloudClock.w);
       }
       structure *= detail;
       detailed = mix(observed, detailed, detail);

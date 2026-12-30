@@ -260,6 +260,7 @@ export function createStudio(api) {
   const agentHost={
     subscribe(listener){liveListener=listener;return ()=>{if(liveListener===listener)liveListener=null}},
     read:()=>missionOpen()?{selected,time:time(),camera:flight().camera,layers:activeWindow(p).layers,windowId:p.workspace.activeView,
+      ...(flight().rideMotion&&{rideMotion:flight().rideMotion}),
       windows:[
         ...api.panels.list(),
         ...p.workspace.views.map(v=>({id:'view:'+v.id,title:v.name,group:'view',kind:v.camera.view==='map'?'2d':'3d',
@@ -271,6 +272,15 @@ export function createStudio(api) {
     panels:args=>api.panels.arrange(args),
     attachResult:entry=>desk.docs.attachResult(entry),
     revealViewer:()=>desk.docs.revealViewer(),
+    async ride(id,signal,following){
+      const view=flight();
+      if(view.record?.[0]!==id)throw Error('Select a visible vehicle in this view.');
+      await view.rideSelected(true,()=>!signal.aborted&&following());
+      await view.rideReady;
+      signal.throwIfAborted();
+      if(!following()||view.rideMotion?.objectId!=='sat:'+id)throw Error('Could not enter the ride at this time. Check visibility and trajectory availability.');
+      return view.rideMotion;
+    },
     tabs:args=>desk.docs.windows(args),
     tools:()=>desk.ctx.openTools(),
     async showEditor(target,guard){
@@ -539,6 +549,7 @@ export function createStudio(api) {
   function sync() {
     if(root.hidden||!p||root.classList.contains('starting'))return;
     if(get('end-ride'))get('end-ride').hidden=!flight().riding;
+    if(get('ride-motion'))get('ride-motion').hidden=!flight().riding;
     if(!paused&&flight().inOrbit&&!flight().riding&&!flight().record) {
       if(panel?.signal)closeResult();
       const button=get('active-link');

@@ -357,6 +357,14 @@ export function* markerConflicts(project,view=activeWindow(project),ids=markerCo
   for(const row of project.records)yield* details('sat:'+row[0],row[1],row);
   if(view.camera.view!=='sky')for(const point of project.targets)yield* details('point:'+point.id,point.label,null);
 }
+// Merge a partial ride edit without changing the orbit style. Full motion
+// validation, including any supplied samples, belongs to workspace-model.
+export function withRideMotion(track,record,motion){
+  const next={interval:'',color:record[16]?.color??'#ffca7d',scale:1,roll:0,pitch:0,yaw:0,...track};
+  if(motion.mode==='auto'&&Object.keys(motion).length===1)delete next.motion;
+  else next.motion=motion;
+  return next;
+}
 export function activeWindow(project) {
   return project?.workspace?.views.find(v=>v.id===project.workspace.activeView);
 }
@@ -778,7 +786,15 @@ export function configureWorkspace(p,graph,spec,runtime={}){
     }
     for(const key of ['graphics','tracks','bindings'])if(edit[key]!=null){
       v[key]??={};
-      for(const [id,value] of Object.entries(edit[key]))if(value==null)delete v[key][id];else v[key][id]=value;
+      for(const [id,value] of Object.entries(edit[key])){
+        if(value==null)delete v[key][id];
+        else if(key==='tracks'&&value.motion){
+          const record=graph.items.get(id)?.record;
+          check(record,'Choose a spacecraft for ride motion.');
+          v[key][id]=withRideMotion({...v[key][id],...value},record,value.motion);
+        }
+        else v[key][id]=value;
+      }
     }
   }
   if(spec.activeView)w.activeView=spec.activeView;

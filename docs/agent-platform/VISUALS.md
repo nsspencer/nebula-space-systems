@@ -19,9 +19,37 @@ Use `of_status` to check the current mission, revision, grants and jobs. Use `of
 | Inspect Studio | `of_live` for current camera, selection and layers. Use `of_commands` in `inspect` mode with the `workspace` action for saved windows. | read |
 | Present a result | `of_view` with `window` set to `report`, `dashboard`, `plot` or `table` and a completed `jobId`. A saved calculation `resultId` can start its own run. | live, Follow agent, write and run |
 | Move a camera | `of_view` with `window` set to `2d` or `3d`. Use an existing `viewId` to target a specific pane. Pass `latitudeDeg` and `longitudeDeg` together, or focus an `objectId`. | live, Follow agent and write. Satellite focus requires run. |
+| Ride a spacecraft | `of_view` with `window: "ride"`, a spacecraft `objectId` and optional `motion`. Inspect `of_live.rideMotion`. | live, Follow agent, write and run |
 | Configure saved views | Preview and commit [configureWorkspace](../../WORKSPACE-CONTROLS.md) through `of_commands` with the same revision. This covers camera tracking, keyframes, comparison scenes, map and globe layers, graphical annotations, readout plots, timeline and layouts. | write, plus run for computed requests and Follow agent for live layout edits |
 | Export imagery | `of_render` for still PNGs, APNG or WebM movies. Set `views` and `columns` for a dashboard. | run and export |
 | Export a full graph or dataset | `of_stream` with `format` set to `svg`, `csv` or `jsonl`. Use `of_export` for formatted table pages and `of_arc` for trajectory OEM or CZML. | run and export |
+
+## Spacecraft rotation
+
+Use the spacecraft ID from the current Studio scenario. This example sets a custom ride display in the active window and shows it ten seconds after scenario start. Substitute your scenario's UTC epoch in milliseconds and pass your current revision. With the example epoch equal to scenario start, the model has turned 60° about Z at the requested time, before any display offsets.
+
+```json
+{
+  "window": "ride",
+  "objectId": "sat:3000000701",
+  "timeSec": 10,
+  "motion": {
+    "mode": "tumble",
+    "epoch": 1767225600000,
+    "quaternion": [0, 0, 0, 1],
+    "rateDegS": [0, 0, 6],
+    "inertiaKgM2": [12, 13, 14]
+  }
+}
+```
+
+Omit `motion` to keep the saved settings. Use `{"mode":"auto"}` to reset or `{"mode":"mission"}` to suppress the estimated spin. To edit without boarding, preview and commit `configureWorkspace` with `views: [{id: viewId, tracks: {[objectId]: {motion}}}]`. This preserves the track style. Live display edits respect operator control, review and undo. Project exports include saved motion data. Live Explorer preferences remain separate.
+
+- `of_live.rideMotion` reports the class, mode, current source and sampled model-to-TEME quaternion before visual offsets. A null quaternion means the regular attitude renderer controls the pose. For a measured arc the summary includes the sample count and bounds. Read the window track for saved inputs. Only the ride display changes. Use the mission attitude program for analysis.
+- Automatic classification uses debris and rocket-body tags or catalog names, payload status `-` and a known Envisat fallback. An unknown status alone does not imply a retired spacecraft. Status reflects the available catalog, even for historical scenarios. Automatic rotation yields to mission guidance.
+- The initial estimates use a repeatable catalog-ID seed and 1 January 2026 UTC. Illustrative starting speeds are 6–48°/s for fragments, 0.45–5.4°/s for stages and 0.18–2.7°/s for retired payloads. Inertia uses the unscaled model bounds as a uniform box, assuming 2, 2,000 or 1,000 kg respectively. Supply physical moments for a specific study. Initial body rates use model XYZ principal axes. Reflections use scene lighting and model materials. Neither the rates nor brightness are measured.
+- Free rotation conserves angular momentum and kinetic energy. The browser tabulates one cycle of body momentum for asymmetric bodies so a timeline seek skips whole cycles. Optional `torqueNm` is a constant body-frame vector from `epoch` for `durationSec` seconds. A nonzero torque requires explicit rates, positive physical moments and duration. A bounded RK4 integration covers the pulse only, with free rotation before and after. Pulses requiring more than 8,192 angular steps are rejected. No environmental torque or damping is inferred.
+- For measured samples use `{"mode":"measured","csv":"elapsed_s,qx,qy,qz,qw\n0,0,0,0,1\n20,1,0,0,0","epoch":1767225600000}` or a `utc` column with ISO timestamps ending in Z. Supply at least two strictly increasing times, unit quaternions with scalar last, and enough samples to resolve rotations between frames. Interpolation follows the shortest rotation. There is no extrapolation. The editor accepts CSV files up to 1 MiB. MCP message limits also apply.
 
 ## Example data
 
