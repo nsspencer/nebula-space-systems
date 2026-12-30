@@ -11,6 +11,16 @@ async function call(name,args={}){
   assert.ok(r.ok,name+' '+JSON.stringify(r.error));revision=r.revision;return r.data;
 }
 try{
+  // A ride also streams close-range surface imagery. Block just those
+  // public tile GETs without permitting off-site traffic in the MCP test.
+  if(liveScience){
+    const tiles=[
+      /^https:\/\/tiles\.maps\.eox\.at\/wmts\/1\.0\.0\/s2cloudless\/default\/WGS84\/\d+\/\d+\/\d+\.jpg$/,
+      /^https:\/\/gibs\.earthdata\.nasa\.gov\/wmts\/epsg4326\/best\/VIIRS_Night_Lights\/default\/2016-01-01\/500m\/\d+\/\d+\/\d+\.png$/,
+      /^https:\/\/gibs\.earthdata\.nasa\.gov\/wmts\/epsg4326\/best\/BlueMarble_NextGeneration\/default\/500m\/\d+\/\d+\/\d+\.jpg$/,
+    ];
+    for(const pattern of tiles)await page.context().route(pattern,r=>r.request().method()==='GET'?r.abort():r.fallback());
+  }
   await connect(['write','run'],'live');
   await q('#of-pair [data-hide]').click();
   const example=(await call('of_catalog',{section:'examples'})).rows.find(r=>r.title==='Look angle report');
