@@ -68,8 +68,8 @@ jobs:
           [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]+$ && -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]
           [[ "$FEEDS" == "$RUNNER_TEMP"/orbital-feeds-* && -f "$FEEDS/feeds/revision.json" ]]
           node hosting/tools/node_modules/wrangler/bin/wrangler.js pages deploy "$FEEDS" --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"
-      - name: Fail on persistent, stale or invalid provider data
+      - name: Flag new or worsening provider incidents
         if: steps.feeds.outputs.issues == 'yes'
         run: |
-          echo '::error::See the provider errors in the refresh step. Only validated snapshots were eligible for publication.'
+          echo '::error::See the refresh summary and provider errors. Only validated snapshots were eligible for publication.'
           exit 1

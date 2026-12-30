@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {fixture} from './fixture.mjs';
 import {d1Stores,remoteQuery} from './d1.mjs';
 import {exportFeeds} from '../feed-pages.mjs';
+import {refreshSummary} from '../publish.mjs';
 
 const env={CLOUDFLARE_ACCOUNT_ID:'0'.repeat(32),ORBIT_D1_ID:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',ORBIT_D1_TOKEN:'test-only'};
 function local(t){
@@ -87,4 +88,40 @@ test('D1 competing publishers cannot double poll or lose a provider pause',async
   f.advance(4);
   assert.match((await run()).issues.join(),/paused/);
   assert.equal(f.requests.filter(url=>url.includes('gp.php')).length,1);
+});
+
+test('a directory refusal survives 35 scheduled restarts with one alert and independent catalog updates',async t=>{
+  const api=local(t),f=fixture();
+  const run=async options=>f.run({...await api.open(),...options});
+  await run();
+  f.advance(2);
+  f.respond=url=>url.includes('jsonDir')?new Response('private details',{status:403}):null;
+  const refusal=await run();
+  assert.match(refusal.issues.join(),/paused.*403/);
+  assert.match(refreshSummary(refusal),/Action required.*celestrak is paused/s);
+  f.requests.length=0;
+  for(let i=0;i<35;i++){
+    f.advance(2);f.epoch=f.time;f.version='next-'+i;
+    const held=await run();
+    assert.deepEqual(held.issues,[]);
+    assert.match(held.warnings.join(),/Ongoing.*paused.*403/);
+    assert.match(refreshSummary(held),/Degraded.*celestrak is paused/s);
+    assert.equal(held.active,refusal.active);
+    assert.equal(held.full,new Date(f.time).toISOString());
+    assert.equal(held.changed,true);
+    assert.doesNotMatch(JSON.stringify(held),/private details/);
+  }
+  assert.ok(!f.requests.some(url=>url.includes('celestrak.org')));
+  const blockedAgain=await run({resume:'celestrak'});
+  assert.match(blockedAgain.issues.join(),/paused.*403/);
+  assert.equal(f.requests.filter(url=>url.includes('celestrak.org')).length,1);
+  const refusalResponse=f.respond;
+  f.advance(2);f.epoch=f.time;f.respond=null;
+  const recovered=await run({resume:'celestrak'});
+  assert.deepEqual(recovered.issues,[]);assert.deepEqual(recovered.warnings,[]);
+  assert.equal(recovered.active,new Date(f.time).toISOString());
+  assert.equal(recovered.checked.owners,f.time);
+  assert.equal(recovered.checked.eop,f.time);
+  f.advance(2);f.respond=refusalResponse;
+  assert.match((await run()).issues.join(),/paused.*403/);
 });

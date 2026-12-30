@@ -32,7 +32,7 @@ export async function celestrakGet(load,url,options,label,notices,sleep=wait){
       // No response text, IP addresses, query parameters or raw exceptions
       // in the private ledger or Actions annotations.
       throw Object.assign(Error(label+' · '+failure.label+(attempt>1?' after one connection retry':'')),
-        {temporaryNetwork:failure.temporary});
+        {temporaryNetwork:failure.temporary,unreachable:attempt===2&&failure.beforeRequest});
     }
   }
 }

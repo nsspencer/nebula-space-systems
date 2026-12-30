@@ -6,6 +6,7 @@ import {supplement,refreshBroad} from '../broad-catalog.mjs';
 import {readFileSync} from 'node:fs';
 import {parse} from 'yaml';
 import {fixture} from './fixture.mjs';
+import {refreshSummary} from '../publish.mjs';
 import {preflight} from '../preflight.mjs';
 import {remoteQuery} from './d1.mjs';
 
@@ -15,6 +16,80 @@ const calls=(f,path)=>f.requests.filter(url=>url.includes(path)).length;
 const first=async f=>assert.deepEqual((await f.run()).issues,[]);
 
 const network=code=>new TypeError('fetch failed',{cause:Object.assign(Error('private address'),{code})});
+test('an unreachable directory defers other CelesTrak files without spending their reservations',async()=>{
+  const f=fixture();
+  await first(f);
+  const before=f.ledger();
+  f.advance(24);f.epoch=f.time;f.version='v2';f.requests.length=0;
+  f.respond=(url,options)=>{
+    if(url.includes('jsonDir')){
+      assert.match(options.headers['User-Agent'],/NebulaSpaceSystems/);
+      throw network('UND_ERR_CONNECT_TIMEOUT');
+    }
+  };
+  const failed=await f.run({sleep:async()=>{}});
+  assert.equal(calls(f,'celestrak.org'),2);
+  assert.equal(failed.full,new Date(f.time).toISOString());
+  assert.match(failed.issues.join(),/GP directory.*outside freshness/);
+  assert.match(failed.warnings.join(),/Deferred.*space, eop, owners/);
+  for(const key of ['space','eop','owners']){
+    assert.equal(f.ledger().next[key],before.next[key]);
+    assert.equal(f.ledger().checked[key],before.checked[key]);
+  }
+  f.respond=null;f.advance(2);f.epoch=f.time;
+  const good=await f.run();
+  assert.deepEqual(good.issues,[]);assert.deepEqual(good.warnings,[]);
+  assert.equal(calls(f,'Last5Years'),2);assert.equal(calls(f,'satcat.csv'),1);
+  assert.equal(good.checked.eop,f.time);
+});
+
+test('daily timeouts retain checked tables through one miss, then escalate once and recover',async()=>{
+  const f=fixture();await first(f);
+  const previous=f.head();
+  f.advance(25);f.epoch=f.time;f.version='v2';f.requests.length=0;
+  f.respond=url=>{
+    if(url.includes('EOP-')||url.endsWith('/satcat.csv'))throw network('ECONNRESET');
+  };
+  const missed=await f.run();
+  assert.deepEqual(missed.issues,[]);
+  assert.match(missed.warnings.join(),/Earth orientation.*SATCAT/);
+  assert.equal(calls(f,'satcat.csv'),1);
+  assert.equal(f.head().files.eop.sha256,previous.files.eop.sha256);
+  assert.equal(f.ledger().changed.owners,missed.checked.owners);
+  f.advance(2);f.epoch=f.time;f.version='v3';
+  assert.deepEqual((await f.run()).issues,[]);
+  assert.equal(calls(f,'satcat.csv'),1);
+  f.advance(22);f.epoch=f.time;f.version='v4';
+  assert.equal((await f.run()).issues.length,2);
+  const held=await f.run();
+  assert.equal(held.issues.length,0);assert.equal(held.warnings.length,2);
+  assert.match(held.warnings.join(),/Ongoing.*previous attempt/);
+  f.advance(4);f.epoch=f.time;f.version='v5';
+  assert.match((await f.run()).issues.join(),/outside freshness/);
+  assert.equal((await f.run()).issues.length,0);
+  f.advance(22);f.epoch=f.time;f.version='v6';f.respond=null;
+  const ok=await f.run();
+  assert.deepEqual(ok.issues,[]);assert.deepEqual(ok.warnings,[]);
+  assert.equal(ok.checked.eop,f.time); // 304 also renews the successful check.
+  assert.equal(ok.checked.owners,f.time);
+  assert.deepEqual(f.ledger().alerted,{});
+});
+
+test('an aging pair of orbital catalogs escalates once even with no provider error',async()=>{
+  const f=fixture();await first(f);
+  f.advance(23);await first(f);
+  f.advance(1.5);
+  const stale=await f.run();
+  assert.equal(stale.issues.length,1);
+  assert.match(stale.issues.join(),/Both orbital publications/);
+  const held=await f.run();
+  assert.deepEqual(held.issues,[]);
+  assert.match(held.warnings.join(),/Ongoing.*Both orbital publications/);
+  f.advance(3);f.epoch=f.time;f.version='v2';f.respond=null;
+  assert.match(refreshSummary(await f.run()),/Healthy/);
+  assert.deepEqual(f.ledger().alerted,{});
+});
+
 test('one pre-connect retry uses the original reservation, timeout and validators',async()=>{
   const f=fixture();
   await first(f);
@@ -115,6 +190,34 @@ test('a recent legacy fetch failure stays visible until its reservation expires'
   assert.deepEqual(f.requests,[]);
   f.advance(2);f.epoch=f.time;
   assert.deepEqual((await f.run()).warnings,[]);
+});
+
+test('a pre-upgrade pause retains old warnings and cannot suppress a fresh failure on another source',async()=>{
+  const f=fixture();await first(f);
+  const row=f.files.get(state),ledger=f.ledger();
+  delete ledger.checked;delete ledger.alerted;
+  ledger.paused.celestrak=ledger.poll.paused='CelesTrak GP directory returned HTTP 403';
+  ledger.failures={active:ledger.poll.paused,eop:'Earth orientation timeout',owners:'fetch failed'};
+  row.body=Buffer.from(JSON.stringify(ledger));
+  f.requests.length=0;
+  f.advance(70);f.epoch=f.time;f.version='v2';
+  const held=await f.run();
+  assert.deepEqual(held.issues,[]);
+  assert.equal(held.checked.space,ledger.spaceChecked);
+  assert.match(held.warnings.join(),/Ongoing.*eop:.*owners:.*paused.*403/);
+  assert.equal(calls(f,'celestrak.org'),0);
+  f.advance(2);
+  f.respond=url=>url.endsWith('manifest.json')?new Response('temporary',{status:503}):null;
+  const firstMiss=await f.run();
+  assert.deepEqual(firstMiss.issues,[]);
+  assert.match(firstMiss.warnings.join(),/full: HTTP 503/);
+  f.advance(2);
+  const repeated=await f.run();
+  assert.equal(repeated.issues.length,1);
+  assert.match(repeated.issues[0],/full: HTTP 503/);
+  f.respond=null;f.advance(2);f.version='v3';f.epoch=f.time;
+  const recovered=await f.run({resume:'celestrak'});
+  assert.deepEqual(recovered.issues,[]);assert.deepEqual(recovered.warnings,[]);
 });
 
 test('only reviewed, explicitly enabled main jobs can write, no data publish on push',()=>{
@@ -234,6 +337,24 @@ test('CelesTrak refusal is durable, never leaks the body, manual resume respects
   await f.run({resume:'celestrak'});
   assert.equal(calls(f,'gp.php'),3);
   assert.equal(f.head().sequence,1);
+});
+
+test('a weather refusal reports only safe diagnostic categories and stops all remaining provider requests',async()=>{
+  const f=fixture();await first(f);
+  f.advance(24);f.epoch=f.time;f.version='v2';f.requests.length=0;
+  f.respond=url=>url.includes('SW-')?new Response('192.0.2.12 temporarily blocked for private details',
+    {status:403,headers:{'Retry-After':'3600'}}):null;
+  const refused=await f.run();
+  assert.match(refused.issues.join(),/Space weather.*403.*temporary block indicated.*Retry-After 3600 s/);
+  assert.doesNotMatch(JSON.stringify([refused,f.ledger()]),/192\.0\.2|private details/);
+  assert.equal(calls(f,'SW-'),1);
+  assert.equal(calls(f,'EOP-'),0);
+  assert.equal(calls(f,'satcat.csv'),0);
+  f.advance(4);f.requests.length=0;
+  const held=await f.run();
+  assert.equal(calls(f,'celestrak.org'),0);
+  assert.deepEqual(held.issues,[]);
+  assert.match(held.warnings.join(),/paused.*403/);
 });
 
 test('partial or bad initial downloads cannot become a release on retry',async()=>{

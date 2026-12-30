@@ -33,7 +33,7 @@ export function publicActive(source){
     version:new Date(source.publishedAt).toISOString().slice(0,19).replace('T',' ')+' UTC'};
 }
 
-async function checked(response,label){
+export async function checkedCelestrak(response,label){
   if(response.status===200)return response;
   // The duplicate response includes the time of the previous download.
   // Extract this known message only, never log the raw body.
@@ -45,7 +45,17 @@ async function checked(response,label){
   }catch{}finally{await reader.cancel().catch(()=>{});}
   const duplicate=response.status===403 && /GP data has not updated since your last successful download of GROUP=active/i.test(snippet);
   const stamp=duplicate && snippet.match(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/)?.[0];
-  const reason=duplicate?' · publication already downloaded'+(stamp?' at '+stamp:''):'';
+  // Only emit fixed diagnostic categories. Block pages can include the
+  // runner address, other users' requests and arbitrary HTML.
+  let reason='';
+  if(duplicate)reason=' · publication already downloaded'+(stamp?' at '+stamp:'');
+  else if(response.status===403){
+    if(/temporar(?:y|ily) (?:blocked|block)|blocked (?:for|until)/i.test(snippet))reason=' · temporary block indicated';
+    else if(/rate limit|too many requests|exceeded .*limit/i.test(snippet))reason=' · request limit indicated';
+    else reason=' · unclassified refusal';
+  }
+  const after=response.headers?.get('retry-after');
+  if(/^\d{1,7}$/.test(after??''))reason+=' · Retry-After '+after+' s';
   throw Object.assign(Error('CelesTrak '+label+' returned HTTP '+response.status+reason),{status:response.status});
 }
 
@@ -86,8 +96,8 @@ export async function refreshActive(cache,seed,request,{now=Date.now,store}={}){
   }
 }
 
-// The R2 publisher uses the same reservation and refusal rules, with an
-// object-store lease instead of the LAN file lock.
+// The D1 publisher uses the same reservation and refusal rules, with a
+// database lease instead of the LAN file lock.
 export async function pollActive(previous,poll,request,store,now=Date.now){
   if(poll?.paused)throw Object.assign(Error(poll.paused),{paused:true});
   let next=Math.max(poll?.next||0,previous?.next||0,(Date.parse(previous?.fetchedAt)||0)+2*hour);
@@ -95,7 +105,7 @@ export async function pollActive(previous,poll,request,store,now=Date.now){
   next=now()+hour;
   await store('active-poll',{next});
   try{
-    const directory=await checked(await request(base+'jsonDir.php'),'GP directory');
+    const directory=await checkedCelestrak(await request(base+'jsonDir.php'),'GP directory');
     const version=(await directory.json()).find(row=>row.FILE_NAME==='gp-data.csv')?.FILE_MTIME;
     const stamp=publication(version);
     if(!Number.isFinite(stamp))throw Error('Missing CelesTrak GP publication time');
@@ -104,7 +114,7 @@ export async function pollActive(previous,poll,request,store,now=Date.now){
     // process exits after the provider counted the download.
     next=now()+2*hour;
     await store('active-poll',{next});
-    const response=await checked(await request(base+'gp.php?GROUP=active&FORMAT=csv'),'Active');
+    const response=await checkedCelestrak(await request(base+'gp.php?GROUP=active&FORMAT=csv'),'Active');
     const records=catalogElements(await response.text());
     const fetched=now();
     next=fetched+2*hour;

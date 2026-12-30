@@ -4,8 +4,9 @@ import {gunzipSync} from 'node:zlib';
 import {readSeeds,fetchAbove} from '../server.mjs';
 import {refreshBroad} from './broad-catalog.mjs';
 import {celestrakGet} from './provider-fetch.mjs';
+import {feedHealth} from './feed-health.mjs';
 import {catalogElements} from '../elements.mjs';
-import {pollActive,publicActive} from './active.mjs';
+import {pollActive,publicActive,checkedCelestrak} from './active.mjs';
 import {catalogSources,ownerNames,satelliteLabels,catalogMissions,combineLabels} from '../build-metadata.mjs';
 import {sources as launchSources,parseTable,buildSites} from '../build-spaceports.mjs';
 
@@ -15,6 +16,11 @@ const iso=ms=>new Date(ms).toISOString();
 const at=s=>Date.parse(s?.publishedAt);
 const csvBase='https://celestrak.org/spacedata/';
 const tables={space:'SW-Last5Years.csv',eop:'EOP-Last5Years.csv'};
+const agent='NebulaSpaceSystems/1.0 (+https://www.nebulaspacesystems.com)';
+const celestrakFiles=new Map([
+  [csvBase+tables.space,'Space weather'],[csvBase+tables.eop,'Earth orientation'],
+  [catalogSources.satcat[1],'SATCAT'],[catalogSources.owners[1],'Owner codes']
+]);
 
 function validateElements(source,previous){
   if(!source?.elements?.length||!Number.isFinite(at(source))||at(source)<at(previous))
@@ -69,20 +75,28 @@ async function directGP(credentials,load,now,previous){
 // succeeds but the public upload fails, the next run reuses the private inputs.
 export async function collect({state,save,read,stage,now,load=fetch,credentials,baseline,prior,sleep}){
   const base=baseline??await bundled();
-  const issues=[],warnings=[],notices=[],attempted=new Set();
+  const notices=[],attempted=new Set(),deferred=[];
+  let unreachable=false;
   state.failures??={};
   state.transient??={};
+  state.checked??={};
+  if(state.spaceChecked)state.checked.space??=state.spaceChecked;
   state.validators??={};
   const request=async(url,options={})=>{
+    const label=celestrakFiles.get(url);
     const init={...options,signal:AbortSignal.timeout(100000),redirect:'manual',
-      headers:{'User-Agent':'OrbitalField/1.0',...options.headers}};
-    const response=url.startsWith(csvBase)?
-      await celestrakGet(load,url,init,url===csvBase+tables.space?'Space weather':'Earth orientation',notices,sleep):
+      headers:{'User-Agent':label?agent:'OrbitalField/1.0',...options.headers}};
+    const response=label?
+      await celestrakGet(load,url,init,label,notices,sleep):
       await load(url,init);
     if(response.status!==200&&response.status!==304){
-      if(url.startsWith('https://celestrak.org/'))state.paused.celestrak='HTTP '+response.status;
+      if(url.startsWith('https://celestrak.org/')){
+        try{await checkedCelestrak(response,label??'catalog');}
+        catch(error){state.paused.celestrak=error.message;throw error;}
+      }
       if(url.startsWith('https://www.space-track.org/'))state.paused.spacetrack='HTTP '+response.status;
-      throw Error('HTTP '+response.status+' from '+new URL(url).hostname);
+      throw Object.assign(Error('HTTP '+response.status+' from '+new URL(url).hostname),
+        {temporaryNetwork:response.status>=500&&!url.startsWith('https://www.space-track.org/')});
     }
     return response;
   };
@@ -90,6 +104,9 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
   async function run(key,provider,acquire,extra=false){
     if(state.paused[provider])return;
     if(!extra&&((state.next[key]??0)>now()||key==='active'&&state.poll?.next>now()))return;
+    // Two failed connections to this host are enough for this runner.
+    // Don't consume other files' daily reservations without a request.
+    if(provider==='celestrak'&&unreachable){deferred.push(key);return;}
     if(interval[key]&&!extra){
       state.next[key]=now()+interval[key];
       await save();
@@ -98,11 +115,13 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
       attempted.add(key);
       const data=await acquire();
       if(data)await stage(key,data);
-      if(key==='space')state.spaceChecked=now(); // Includes a validated HTTP 304.
+      state.checked[key]=now(); // Includes unchanged files and HTTP 304.
+      if(key==='space')state.spaceChecked=state.checked[key];
       delete state.failures[key];
       delete state.transient[key];
     }catch(error){
       if(error.storage)throw error;
+      if(provider==='celestrak'&&error.unreachable)unreachable=true;
       if(error.refused)state.paused[provider]='Unexpected response';
       if(error.temporaryNetwork)state.transient[key]=(state.transient[key]??(state.failures[key]?1:0))+1;
       else delete state.transient[key];
@@ -115,7 +134,8 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
     const previous=await read('active')??base.active;
     try{
       const {source}=await pollActive(previous,state.poll,url=>celestrakGet(load,url,
-        {redirect:'manual',signal:AbortSignal.timeout(90000)},url.endsWith('jsonDir.php')?'GP directory':'Active CSV',notices,sleep),
+        {redirect:'manual',signal:AbortSignal.timeout(90000),headers:{'User-Agent':agent}},
+        url.endsWith('jsonDir.php')?'GP directory':'Active CSV',notices,sleep),
         async(key,data)=>{
           if(key==='active-poll'){
             state.poll=data;
@@ -199,21 +219,7 @@ export async function collect({state,save,read,stage,now,load=fetch,credentials,
       throw Error('Launch history incomplete or missing models');
     return catalog;
   });
-  for(const [name,error] of Object.entries(state.failures)){
-    // A skipped poll is not another failed acquisition. Older ledgers only
-    // stored Node's generic "fetch failed" for an interrupted connection.
-    const misses=state.transient[name]??(!attempted.has(name)&&error==='fetch failed'?1:0);
-    const last=name==='active'?Date.parse(prior?.active):name==='space'?state.spaceChecked??state.changed.space:NaN;
-    const age=now()-last;
-    const next=name==='active'?state.poll?.next:state.next[name];
-    const details=name+': '+error+(attempted.has(name)?'':' (previous attempt)')+
-      (next>now()?'. Next eligible '+iso(next):'');
-    if(prior&&state.inputs[name]&&!state.paused.celestrak&&misses===1&&age>=0&&age<8*hour){
-      warnings.push(details+'. Using verified '+(name==='active'?'publication':'table last checked')+' from '+iso(last));
-    }else issues.push(details);
-  }
-  for(const [name,error] of Object.entries(state.paused))issues.push(name+' paused for review: '+error);
-  return {base,issues,warnings,notices};
+  return {base,notices,...feedHealth({state,prior,attempted,deferred,now:now()})};
 }
 
 export async function assemble({read,state},base){

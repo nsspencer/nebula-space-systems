@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {appendFile} from 'node:fs/promises';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {collect,assemble} from './feeds.mjs';
 import {validateManifest} from '../public/published-feeds.mjs';
@@ -78,10 +79,11 @@ export async function publish({publicStore,privateStore,prune,now=Date.now,resum
       }catch(e){e.storage=true;throw e;}
     }
     const context={state,save,read,stage,now,...options};
-    const {base,issues,warnings,notices}=await collect({...context,prior});
+    const {base,issues,warnings,notices,incidents}=await collect({...context,prior});
     // A bad source keeps its own last validated snapshot. An initial
     // publication cannot advertise an incomplete set of files.
-    if(!prior && issues.length)return {changed:false,issues,warnings,notices};
+    const health={issues,warnings,notices,paused:Object.keys(state.paused),checked:state.checked};
+    if(!prior && issues.length)return {changed:false,...health};
     const assets=await assemble(context,base);
     if(!assets.space||!assets.eop||!state.inputs.active||!state.inputs.full||
         !state.inputs.sites||!state.inputs.classes||!state.inputs.owners)
@@ -110,11 +112,40 @@ export async function publish({publicStore,privateStore,prune,now=Date.now,resum
       state.previous=priorPaths;
     }
     state.sequence=(prior?.sequence??0)+Number(changed);
-    return {changed,sequence:state.sequence,issues,warnings,notices,full:assets.catalog.full.publishedAt,active:assets.catalog.active.publishedAt};
+    const full=assets.catalog.full.publishedAt,active=assets.catalog.active.publishedAt;
+    const stale=Object.entries({active,full}).filter(([,stamp])=>now()-Date.parse(stamp)>day);
+    if(stale.length===2){
+      incidents.catalogs='expired';
+      const message='Both orbital publications are over 24 hours old';
+      if(state.alerted?.catalogs)warnings.push('Ongoing · '+message);
+      else issues.push(message);
+    }else if(stale.length)warnings.push(stale[0][0]+' publication is over 24 hours old. Check source freshness.');
+    // Acknowledge only after verifying the complete staged revision.
+    // Healthy sources disappear from this map and can alert again.
+    state.alerted=incidents;
+    return {changed,sequence:state.sequence,full,active,...health};
   }finally{
     state.lockedUntil=0;
     await save();
   }
+}
+
+export function refreshSummary(result){
+  const status=result.issues.length?'Action required':result.warnings.length?'Degraded':'Healthy';
+  const lines=['## Data refresh · '+status,'',
+    result.sequence?'Revision '+result.sequence+(result.changed?' prepared for publication':' retained'):'No complete revision',
+    '', 'Source | Last successful check (UTC)','--- | ---'];
+  for(const key of ['active','full','space','eop','owners','classes','sites']){
+    const time=result.checked?.[key];
+    lines.push(key+' | '+(time?new Date(time).toISOString():'Unknown'));
+  }
+  if(result.active)lines.push('', 'Active published '+result.active+' · Broad catalog published '+result.full);
+  for(const provider of result.paused??[]){
+    lines.push('', '**'+provider+' is paused.** Review the refusal in the refresh step before using Run workflow → resume → '+provider+'.');
+  }
+  if(result.warnings.length||result.issues.length)
+    lines.push('', 'See refresh step annotations for specific errors, retained data and ongoing incidents.');
+  return lines.join('\n')+'\n';
 }
 
 if(import.meta.main){
@@ -133,15 +164,12 @@ if(import.meta.main){
   const stores=await d1Stores(remoteQuery(env));
   const result=await publish({...stores,credentials,live,resume:env.ORBIT_RESUME});
   console.log(result);
+  if(env.GITHUB_STEP_SUMMARY)await appendFile(env.GITHUB_STEP_SUMMARY,refreshSummary(result));
   for(const [level,messages] of [['notice',result.notices],['warning',result.warnings],['error',result.issues]]){
     for(const message of messages){
       const safe=message.replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A');
       console.log('::'+level+' title=Data refresh::'+safe);
     }
-  }
-  for(const key of ['active','full']){
-    if(Date.now()-Date.parse(result[key])>day)
-      console.warn('::warning::'+key+' publication is over 24 hours old. Check source freshness.');
   }
   await prepareDelivery(env,stores.publicStore,result,live);
   console.log('Private D1 refresh usage',stores.usage());
